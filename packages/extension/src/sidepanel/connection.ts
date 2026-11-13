@@ -62,7 +62,17 @@ export function createPanelConnection(opts: ConnectionOptions = {}): PanelConnec
   let delay = baseDelay;
   let windowId: number | null = null;
   // The hub answers commands in order without ids; remember what we sent.
-  const pending: PanelCommand["kind"][] = [];
+  /** Commands sent and not answered yet, by request id (insertion order = send order). */
+  const pending = new Map<number, PanelCommand["kind"]>();
+  let nextRequestId = 1;
+  /** The command a result belongs to: by its echoed id, else the oldest one still pending. */
+  const takePending = (id: number | undefined): PanelCommand["kind"] | null => {
+    const key = id !== undefined && pending.has(id) ? id : pending.keys().next().value;
+    if (key === undefined) return null;
+    const kind = pending.get(key)!;
+    pending.delete(key);
+    return kind;
+  };
   const cleanups: (() => void)[] = [];
 
   const set = (patch: Partial<PanelSnapshot>) => {
@@ -97,7 +107,7 @@ export function createPanelConnection(opts: ConnectionOptions = {}): PanelConnec
       if (msg.tabId !== snap.tabId) return;
       set({ state: msg.state, received: true });
     } else if (msg.type === "commandResult") {
-      const r = outcomeOf(pending.shift() ?? null, msg);
+      const r = outcomeOf(takePending(msg.requestId), msg);
       for (const cb of resultSubs) cb(r);
     }
   };
@@ -124,7 +134,9 @@ export function createPanelConnection(opts: ConnectionOptions = {}): PanelConnec
       if (port !== p) return;
       port = null;
       // Commands in flight will never be answered.
-      for (const kind of pending.splice(0)) for (const cb of resultSubs) cb({ kind, ok: false, error: "Lost the connection to Quill. Try again." });
+      const lost = [...pending.values()];
+      pending.clear();
+      for (const kind of lost) for (const cb of resultSubs) cb({ kind, ok: false, error: "Lost the connection to Quill. Try again." });
       set({ connected: false });
       scheduleReconnect();
     });
@@ -155,8 +167,9 @@ export function createPanelConnection(opts: ConnectionOptions = {}): PanelConnec
     onCommandResult(cb) { resultSubs.add(cb); return () => resultSubs.delete(cb); },
     send(command) {
       if (snap.tabId === null || !port) return false;
-      const ok = post({ type: "command", tabId: snap.tabId, command });
-      if (ok) pending.push(command.kind);
+      const requestId = nextRequestId++;
+      const ok = post({ type: "command", tabId: snap.tabId, command, requestId });
+      if (ok) pending.set(requestId, command.kind);
       return ok;
     },
     start() {

@@ -94,10 +94,11 @@ export type BackgroundToContent =
 export const PANEL_PORT = "quill-panel";
 export type PanelToBackground =
   | { type: "subscribe"; tabId: number }
-  | { type: "command"; tabId: number; command: PanelCommand };
+  /** `requestId` is echoed in the matching commandResult (replies can finish out of order). */
+  | { type: "command"; tabId: number; command: PanelCommand; requestId?: number };
 export type BackgroundToPanel =
   | { type: "state"; tabId: number; state: DocState | null }
-  | { type: "commandResult"; ok: boolean; error?: string; data?: unknown };
+  | { type: "commandResult"; ok: boolean; error?: string; data?: unknown; requestId?: number };
 
 export function emptyCounts(): Record<Category, number> {
   return { correctness: 0, clarity: 0, engagement: 0, delivery: 0 };

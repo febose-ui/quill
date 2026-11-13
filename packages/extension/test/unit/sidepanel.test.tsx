@@ -191,7 +191,7 @@ describe("panel connection", () => {
     expect(c.getSnapshot().tabUrl).toBe("https://example.com/");
 
     expect(c.send({ kind: "recheck" })).toBe(true);
-    expect(p1.posted.at(-1)).toEqual({ type: "command", tabId: 7, command: { kind: "recheck" } });
+    expect(p1.posted.at(-1)).toEqual({ type: "command", tabId: 7, command: { kind: "recheck" }, requestId: expect.any(Number) });
     const results: unknown[] = [];
     c.onCommandResult((r) => results.push(r));
     p1.drop();
@@ -322,6 +322,26 @@ describe("side panel UI", () => {
     expect(p.$('[data-sid="c1"]')).not.toBeNull();
     expect(p.$('[data-sid="k2"]')).not.toBeNull();
     expect(textOf(p.$(".sp-toast"))).toBe("No active text field.");
+  });
+
+  it("matches out-of-order command results to their command by requestId", async () => {
+    const p = await panel(docState());
+    await click(p.$('[data-sid="c1"] .sp-card-head'));
+    await click(p.$('[data-sid="c1"] .sp-dismiss'));
+    await flush(LEAVE_MS + 30);
+    expect(p.$('[data-sid="c1"]')).toBeNull();
+    const sent = p.port.posted.filter((m) => m.type === "command") as { command: { kind: string }; requestId: number }[];
+    expect(sent.map((m) => m.command.kind)).toEqual(["focus", "dismiss"]);
+    expect(new Set(sent.map((m) => m.requestId)).size).toBe(2);
+    // The dismiss fails and answers first; the earlier focus answers later. Without ids the
+    // failure would be credited to the focus (no toast, card stays gone).
+    await act(async () => p.port.emit({ type: "commandResult", ok: false, error: "No active text field.", requestId: sent[1].requestId }));
+    await flush();
+    expect(p.$('[data-sid="c1"]')).not.toBeNull();
+    expect(textOf(p.$(".sp-toast"))).toBe("No active text field.");
+    await act(async () => p.port.emit({ type: "commandResult", ok: true, data: { applied: true }, requestId: sent[0].requestId }));
+    await flush();
+    expect(p.$('[data-sid="c1"]')).not.toBeNull();
   });
 
   it("does not toast failed focus (hover) commands", async () => {

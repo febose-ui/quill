@@ -132,14 +132,15 @@ chrome.runtime.onConnect.addListener((port) => {
           .then((reply) => {
             // The content script answers {ok, data} or {ok: false, error}; pass that on flat.
             const r = reply as { ok?: boolean; data?: unknown; error?: string } | undefined;
+            const requestId = msg.requestId;
             const out: BackgroundToPanel = !r || typeof r !== "object"
-              ? { type: "commandResult", ok: false, error: "The page did not respond." }
+              ? { type: "commandResult", ok: false, error: "The page did not respond.", requestId }
               : r.ok === false
-                ? { type: "commandResult", ok: false, error: r.error ?? "The page could not do that." }
-                : { type: "commandResult", ok: true, data: r.data };
+                ? { type: "commandResult", ok: false, error: r.error ?? "The page could not do that.", requestId }
+                : { type: "commandResult", ok: true, data: r.data, requestId };
             port.postMessage(out);
           })
-          .catch((e) => port.postMessage({ type: "commandResult", ok: false, error: String(e?.message ?? e) } satisfies BackgroundToPanel));
+          .catch((e) => port.postMessage({ type: "commandResult", ok: false, error: String(e?.message ?? e), requestId: msg.requestId } satisfies BackgroundToPanel));
       }
     });
   }

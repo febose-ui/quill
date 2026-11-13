@@ -43,3 +43,6 @@ Each entry: what was decided and why. Newest at the bottom.
     mock-only.
 18. **No rewrite UI in Google Docs.** The selection lives on Docs' canvas and Docs mode is sidebar-only by design
     (see GOOGLE_DOCS.md); the side panel has no rewrite section. Rewrite/reply cover every DOM editor.
+19. **Side-panel commands carry a `requestId` that the hub echoes in `commandResult`.** Results are matched by id, so
+    two commands that finish out of order (a slow apply and a quick dismiss) can't be credited to each other. A result
+    without an id falls back to the oldest pending command, and a dropped port fails every pending command.
