@@ -62,13 +62,21 @@ cat > "$PLIST_PATH" <<EOF
   <key>StandardErrorPath</key>
   <string>${LOG_FILE}</string>
   <key>ProcessType</key>
-  <string>Background</string>
+  <string>Interactive</string>
 </dict>
 </plist>
 EOF
 
 GUI_DOMAIN="gui/$(id -u)"
-launchctl bootout "${GUI_DOMAIN}/${PLIST_LABEL}" >/dev/null 2>&1 || true
+if launchctl print "${GUI_DOMAIN}/${PLIST_LABEL}" >/dev/null 2>&1; then
+  launchctl bootout "${GUI_DOMAIN}/${PLIST_LABEL}" >/dev/null 2>&1 || true
+  for _ in $(seq 1 20); do
+    if ! launchctl print "${GUI_DOMAIN}/${PLIST_LABEL}" >/dev/null 2>&1; then
+      break
+    fi
+    sleep 0.25
+  done
+fi
 launchctl bootstrap "$GUI_DOMAIN" "$PLIST_PATH"
 launchctl kickstart -k "${GUI_DOMAIN}/${PLIST_LABEL}" >/dev/null 2>&1 || true
 
