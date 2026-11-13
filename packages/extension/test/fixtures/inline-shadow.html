@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Inline shadow</title>
+<style>body { font: 16px/1.5 Georgia, serif; margin: 40px; max-width: 760px; }</style></head>
+<body>
+  <h1>Field inside an open shadow root</h1>
+  <compose-box id="host"></compose-box>
+  <script>
+    customElements.define("compose-box", class extends HTMLElement {
+      constructor() {
+        super();
+        const root = this.attachShadow({ mode: "open" });
+        root.innerHTML = '<style>textarea{display:block;width:600px;height:120px;padding:10px;font:16px/1.5 Georgia,serif;box-sizing:border-box}</style><textarea id="sta"></textarea>';
+      }
+    });
+  </script>
+</body>
+</html>

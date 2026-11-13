@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Home / X</title>
+<style>
+  body { font: 15px/1.4 -apple-system, system-ui, sans-serif; margin: 0; background: #fff; color: #0f1419; }
+  main { max-width: 600px; margin: 0 auto; border-left: 1px solid #eff3f4; border-right: 1px solid #eff3f4; }
+  article { padding: 12px 16px; border-bottom: 1px solid #eff3f4; }
+  [data-testid="User-Name"] { font-weight: 700; }
+  [data-testid="User-Name"] span + span { color: #536471; font-weight: 400; margin-left: 4px; }
+  .composer { padding: 12px 16px; border-bottom: 1px solid #eff3f4; }
+  .DraftEditor-root { min-height: 48px; font-size: 18px; }
+  [data-testid="tweetTextarea_0"] { outline: none; min-height: 48px; }
+  .toolbar { display: flex; justify-content: flex-end; }
+  .toolbar button { background: #1d9bf0; color: #fff; border: 0; border-radius: 999px; padding: 8px 16px; font-weight: 700; }
+</style></head>
+<body>
+  <main role="main">
+    <div aria-label="Timeline: Conversation">
+      <article role="article" data-testid="tweet" id="older">
+        <div data-testid="User-Name"><span>Sam Okafor</span><span>@samokafor</span></div>
+        <div data-testid="tweetText" lang="en"><span>Morning everyone, coffee first, then code.</span></div>
+      </article>
+      <article role="article" data-testid="tweet" id="main-tweet">
+        <div data-testid="User-Name"><span>Priya Natarajan</span><span>@priyabuilds</span></div>
+        <div data-testid="tweetText" lang="en"><span>We just open-sourced our tiny offline-first notes app. </span><span>Would love feedback on the sync engine before v1!</span></div>
+      </article>
+      <div class="composer">
+        <div class="DraftEditor-root">
+          <div class="public-DraftEditor-content" contenteditable="true" role="textbox" aria-label="Post text" aria-multiline="true" data-testid="tweetTextarea_0" spellcheck="true"><div data-contents="true"><div data-block="true"><div class="public-DraftStyleDefault-block"><span><br data-text="true"></span></div></div></div></div>
+        </div>
+        <div class="toolbar"><button type="button">Reply</button></div>
+      </div>
+      <article role="article" data-testid="tweet" id="later">
+        <div data-testid="User-Name"><span>Lee Chen</span><span>@leechen</span></div>
+        <div data-testid="tweetText" lang="en"><span>Congrats! Starred it already.</span></div>
+      </article>
+    </div>
+  </main>
+</body>
+</html>

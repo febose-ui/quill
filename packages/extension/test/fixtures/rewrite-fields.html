@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Rewrite fields</title>
+<style>
+  body { font: 16px/1.5 Georgia, serif; margin: 40px; max-width: 760px; }
+  label { display: block; font: 600 13px/1.2 system-ui, sans-serif; color: #555; }
+  textarea, input, [contenteditable] { display: block; width: 100%; margin: 8px 0 28px; padding: 10px; border: 1px solid #bbb; border-radius: 6px; font: inherit; box-sizing: border-box; }
+  textarea { height: 130px; }
+  [contenteditable] { min-height: 90px; }
+  [contenteditable] p { margin: 0 0 6px; }
+  #outside { color: #333; }
+</style></head>
+<body>
+  <h1>Rewrite playground</h1>
+  <p id="outside">This paragraph is ordinary page text and is not editable at all.</p>
+  <label for="ta">Textarea</label>
+  <textarea id="ta">I recieve teh package yesterday and it was very good. Second sentence stays the same.</textarea>
+  <label for="inp">Input</label>
+  <input id="inp" type="text" value="Thanks for teh update on the launch plan">
+  <label>Contenteditable</label>
+  <div id="ce" contenteditable="true"><p>Hello team, i think we should definately ship it.</p><p>Second line stays here.</p></div>
+  <label for="other">Another field</label>
+  <textarea id="other">Unrelated notes.</textarea>
+</body>
+</html>

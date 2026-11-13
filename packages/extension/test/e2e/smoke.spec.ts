@@ -2,7 +2,7 @@ import { test, expect } from "./harness";
 
 test("extension loads, service worker reaches the engine, content script answers", async ({ page, ext, fixture }) => {
   const health = await ext.sw.evaluate(async () => {
-    const s = (await chrome.storage.local.get("settings")).settings;
+    const s = (await chrome.storage.local.get("settings")).settings as { engineUrl: string };
     const r = await fetch(s.engineUrl + "/health");
     return r.json();
   });

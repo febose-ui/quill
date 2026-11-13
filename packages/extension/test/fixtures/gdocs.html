@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Quill test doc - Google Docs</title>
+<!--
+  A fake Google Docs editor for Quill's e2e tests, served at
+  https://docs.google.com/document/d/TESTDOC/edit via fakeSite().
+  It reproduces the parts of Docs the gdocs module depends on, as far as they
+  are publicly understood (NOT verified against the real app):
+    - text drawn on <canvas> tiles inside .kix-canvas-tile-content, so by
+      default there is no readable document text in the DOM;
+    - the hidden same-origin iframe.docs-texteventtarget-iframe whose
+      contenteditable body receives keystrokes, paste and insertText, and
+      mirrors the current selection's text (as Docs does for copy);
+    - a Find bar (Ctrl/Cmd+F) with a "1 of 3" counter that searches from the
+      cursor, highlights matches and leaves the current match selected on close;
+    - an Edit menu with "Find and replace" opening a dialog without a counter.
+  The export endpoint is not part of this page: tests route
+  /document/d/TESTDOC/export?format=txt to window.__fakeDocs.exportText().
+
+  Query options:
+    mode=canvas (default) | annotated (SVG accessibility layer, rect[aria-label])
+         | legacy (HTML renderer .kix-lineview / .kix-wordhtmlgenerator-word-node)
+    find=shortcut (default; synthetic Ctrl+F works) | menu (only trusted Ctrl+F;
+         automation must use Edit > Find and replace)
+    paste=any (default) | trusted (synthetic paste events are ignored)
+    readonly (all edits ignored)
+    text=<initial document text, "\n" between paragraphs>
+-->
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Arial, sans-serif; background: #f9fbfd; color: #202124; }
+  #docs-chrome { height: 56px; background: #fff; border-bottom: 1px solid #dadce0; display: flex; align-items: center; gap: 4px; padding: 0 16px; position: relative; }
+  #docs-chrome .logo { font-weight: bold; margin-right: 16px; }
+  .menu-button { padding: 4px 8px; border-radius: 4px; cursor: pointer; user-select: none; }
+  .menu-button:hover { background: #f1f3f4; }
+  .goog-menu { position: absolute; top: 44px; left: 90px; min-width: 220px; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.25); padding: 6px 0; z-index: 30; display: none; }
+  .goog-menu.open { display: block; }
+  .goog-menuitem { padding: 6px 24px; cursor: pointer; }
+  .goog-menuitem:hover { background: #f1f3f4; }
+  #docs-findbar-id { position: fixed; top: 64px; right: 40px; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.25); padding: 8px; display: none; gap: 6px; align-items: center; z-index: 40; border-radius: 4px; }
+  #docs-findbar-id.open { display: flex; }
+  .docs-findinput-input { width: 180px; padding: 4px 6px; }
+  .docs-findinput-count { min-width: 50px; color: #5f6368; font-size: 13px; }
+  .docs-findinput-button { padding: 2px 8px; cursor: pointer; border-radius: 4px; user-select: none; }
+  .docs-findinput-button:hover { background: #f1f3f4; }
+  .docs-findandreplacedialog { position: fixed; top: 120px; left: calc(50% - 200px); width: 400px; background: #fff; box-shadow: 0 4px 16px rgba(0,0,0,.3); padding: 16px; z-index: 50; display: none; border-radius: 8px; }
+  .docs-findandreplacedialog.open { display: block; }
+  .modal-dialog-title { display: flex; justify-content: space-between; font-size: 18px; margin-bottom: 12px; }
+  .modal-dialog-title-close { cursor: pointer; padding: 0 6px; }
+  .docs-findandreplacedialog label { display: block; margin: 8px 0 4px; font-size: 13px; }
+  .docs-findandreplacedialog input[type=text] { width: 100%; padding: 4px 6px; }
+  .dialog-buttons { margin-top: 12px; display: flex; gap: 8px; }
+  .jfk-button { padding: 4px 12px; border: 1px solid #dadce0; border-radius: 4px; cursor: pointer; user-select: none; }
+  .kix-appview-editor { height: calc(100vh - 56px); overflow: auto; }
+  .kix-page { width: 816px; margin: 20px auto; background: #fff; box-shadow: 0 1px 3px rgba(60,64,67,.3); position: relative; }
+  .kix-canvas-tile-content { position: relative; }
+  .kix-canvas-tile-content canvas { display: block; cursor: text; }
+  .kix-canvas-tile-content svg { position: absolute; left: 0; top: 0; pointer-events: none; }
+  .kix-canvas-tile-content svg rect { fill: transparent; }
+  .legacy-layer { position: absolute; left: -100000px; top: 0; }
+  iframe.docs-texteventtarget-iframe { position: absolute; top: -10000px; left: 0; width: 20px; height: 20px; border: 0; }
+</style>
+</head>
+<body>
+<div id="docs-chrome">
+  <span class="logo">Docs</span>
+  <div class="menu-button" id="docs-file-menu">File</div>
+  <div class="menu-button" id="docs-edit-menu" role="menuitem" aria-haspopup="true">Edit</div>
+  <div class="menu-button" id="docs-view-menu">View</div>
+  <div class="goog-menu" id="edit-menu-popup" role="menu">
+    <div class="goog-menuitem" role="menuitem"><span class="goog-menuitem-label">Undo</span></div>
+    <div class="goog-menuitem" role="menuitem"><span class="goog-menuitem-label">Redo</span></div>
+    <div class="goog-menuitem" role="menuitem" id="menu-find-replace"><span class="goog-menuitem-label">Find and replace</span></div>
+  </div>
+</div>
+
+<div id="docs-findbar-id" class="docs-findinput-container">
+  <input class="docs-findinput-input" type="text" aria-label="Find in document" autocomplete="off">
+  <span class="docs-findinput-count"></span>
+  <div class="docs-findinput-button docs-findinput-button-previous" role="button" aria-label="Previous">&#8249;</div>
+  <div class="docs-findinput-button docs-findinput-button-next" role="button" aria-label="Next">&#8250;</div>
+  <div class="docs-findinput-button docs-findinput-button-close" role="button" aria-label="Close">&#215;</div>
+</div>
+
+<div class="docs-findandreplacedialog" role="dialog" aria-label="Find and replace">
+  <div class="modal-dialog-title"><span>Find and replace</span><span class="modal-dialog-title-close" role="button" aria-label="Close">&#215;</span></div>
+  <label for="docs-findandreplacedialog-input">Find</label>
+  <input type="text" id="docs-findandreplacedialog-input" autocomplete="off">
+  <label for="docs-findandreplacedialog-replace-input">Replace with</label>
+  <input type="text" id="docs-findandreplacedialog-replace-input" autocomplete="off">
+  <div class="dialog-buttons">
+    <div class="jfk-button" id="docs-findandreplacedialog-button-prev" role="button">Previous</div>
+    <div class="jfk-button" id="docs-findandreplacedialog-button-next" role="button">Next</div>
+  </div>
+</div>
+
+<div class="kix-appview-editor">
+  <div class="kix-page">
+    <div class="kix-canvas-tile-content"><canvas id="tile" width="816" height="1056"></canvas></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const params = new URLSearchParams(location.search);
+  const MODE = params.get("mode") || "canvas";
+  const FIND = params.get("find") || "shortcut";
+  const PASTE = params.get("paste") || "any";
+  const READONLY = params.has("readonly");
+  const DEFAULT_TEXT = [
+    "Quill test document",
+    "I will recieve the package tomorrow and teh team will review it.",
+    "This short paragraph is fine as it is.",
+    "Please send teh report before Friday.",
+  ].join("\n");
+
+  const model = { text: params.get("text") ?? DEFAULT_TEXT, sel: { start: 0, end: 0 } };
+  const log = [];
+
+  // ------------------------------------------------------------ layout + canvas
+  const PAGE_W = 816, MARGIN = 72, LINE_H = 26, FONT = "16px Arial";
+  const canvas = document.getElementById("tile");
+  const g = canvas.getContext("2d");
+  const tile = canvas.parentElement;
+  let lines = [];
+
+  function layout() {
+    g.font = FONT;
+    const maxW = PAGE_W - 2 * MARGIN;
+    lines = [];
+    let off = 0;
+    model.text.split("\n").forEach((para, pi) => {
+      const tokens = para.match(/\S+\s*|\s+/g) || [];
+      let start = off, cur = "";
+      if (!tokens.length) lines.push({ start: off, end: off, text: "", para: pi });
+      for (const tok of tokens) {
+        if (cur && g.measureText(cur + tok.trimEnd()).width > maxW) {
+          lines.push({ start, end: start + cur.length, text: cur, para: pi });
+          start += cur.length;
+          cur = "";
+        }
+        cur += tok;
+      }
+      if (cur) lines.push({ start, end: start + cur.length, text: cur, para: pi });
+      off += para.length + 1;
+    });
+    lines.forEach((l, i) => { l.y = MARGIN + i * LINE_H; });
+  }
+
+  const xAt = (line, offset) => MARGIN + g.measureText(line.text.slice(0, offset - line.start)).width;
+
+  function highlight(start, end, color) {
+    for (const l of lines) {
+      const s = Math.max(start, l.start), e = Math.min(end, l.end);
+      if (s >= e) continue;
+      g.fillStyle = color;
+      g.fillRect(xAt(l, s), l.y - 18, xAt(l, e) - xAt(l, s), LINE_H - 2);
+    }
+  }
+
+  function render() {
+    layout();
+    const h = Math.max(1056, MARGIN * 2 + lines.length * LINE_H);
+    if (canvas.height !== h) canvas.height = h;
+    g.clearRect(0, 0, canvas.width, canvas.height);
+    g.font = FONT;
+    if (find.open && find.q) {
+      find.matches.forEach((m, i) => highlight(m, m + find.q.length, i === find.cur ? "#ff9632" : "#fce8b2"));
+    }
+    if (model.sel.end > model.sel.start) highlight(model.sel.start, model.sel.end, "rgba(66,133,244,.3)");
+    g.fillStyle = "#202124";
+    for (const l of lines) g.fillText(l.text, MARGIN, l.y);
+    if (model.sel.end === model.sel.start && editorFocused) {
+      const l = lineOf(model.sel.start);
+      if (l) { g.fillRect(xAt(l, model.sel.start), l.y - 17, 1.5, 21); }
+    }
+    renderDomLayers();
+  }
+
+  function lineOf(offset) {
+    let found = null;
+    for (const l of lines) if (offset >= l.start && offset <= l.end) { found = l; if (offset < l.end) break; }
+    return found;
+  }
+
+  // Optional DOM layers (strategy (a)): annotated SVG or the legacy HTML renderer.
+  function renderDomLayers() {
+    if (MODE === "annotated") {
+      const NS = "http://www.w3.org/2000/svg";
+      let svg = tile.querySelector("svg");
+      if (!svg) { svg = document.createElementNS(NS, "svg"); svg.setAttribute("class", "kix-canvas-tile-content kix-canvas-tile-selection"); tile.appendChild(svg); }
+      svg.setAttribute("width", String(canvas.width));
+      svg.setAttribute("height", String(canvas.height));
+      svg.textContent = "";
+      let group = null, para = -1;
+      for (const l of lines) {
+        if (l.para !== para) { group = document.createElementNS(NS, "g"); group.setAttribute("role", "paragraph"); svg.appendChild(group); para = l.para; }
+        if (!l.text) continue;
+        const r = document.createElementNS(NS, "rect");
+        r.setAttribute("x", String(MARGIN)); r.setAttribute("y", String(l.y - 18));
+        r.setAttribute("width", String(g.measureText(l.text).width)); r.setAttribute("height", String(LINE_H - 2));
+        r.setAttribute("aria-label", l.text);
+        r.setAttribute("data-font-css", FONT);
+        group.appendChild(r);
+      }
+    } else if (MODE === "legacy") {
+      let layer = tile.querySelector(".legacy-layer");
+      if (!layer) { layer = document.createElement("div"); layer.className = "legacy-layer"; tile.appendChild(layer); }
+      layer.textContent = "";
+      const NBSP = String.fromCharCode(0xa0), ZWNJ = String.fromCharCode(0x200c);
+      let pr = null, para = -1;
+      for (const l of lines) {
+        if (l.para !== para) { pr = document.createElement("div"); pr.className = "kix-paragraphrenderer"; layer.appendChild(pr); para = l.para; }
+        const lv = document.createElement("div"); lv.className = "kix-lineview";
+        const w = document.createElement("span"); w.className = "kix-wordhtmlgenerator-word-node";
+        w.textContent = l.text.replace(/ /g, NBSP) + ZWNJ;
+        lv.appendChild(w); pr.appendChild(lv);
+      }
+    }
+  }
+
+  // ------------------------------------------------------------ text event iframe
+  const ifr = document.createElement("iframe");
+  ifr.className = "docs-texteventtarget-iframe";
+  ifr.tabIndex = -1;
+  ifr.setAttribute("aria-hidden", "true");
+  document.body.appendChild(ifr);
+  const idoc = ifr.contentDocument;
+  const ibody = idoc.body;
+  ibody.contentEditable = "true";
+  ibody.setAttribute("role", "textbox");
+  ibody.setAttribute("aria-label", "Document content");
+  let editorFocused = false;
+  ifr.contentWindow.addEventListener("focus", () => { editorFocused = true; render(); });
+  ifr.contentWindow.addEventListener("blur", () => { editorFocused = false; render(); });
+
+  function focusEditor() { ifr.contentWindow.focus(); ibody.focus(); }
+
+  /** Docs copies the selected content into the contenteditable (so native copy works). */
+  function mirror() {
+    ibody.textContent = "";
+    const { start, end } = model.sel;
+    if (end <= start) return;
+    for (const line of model.text.slice(start, end).split("\n")) {
+      const d = idoc.createElement("div");
+      d.textContent = line;
+      ibody.appendChild(d);
+    }
+  }
+
+  function setSel(start, end) {
+    const n = model.text.length;
+    model.sel = { start: Math.max(0, Math.min(start, n)), end: Math.max(0, Math.min(end, n)) };
+    render(); mirror();
+  }
+
+  function insert(str) {
+    const { start, end } = model.sel;
+    model.text = model.text.slice(0, start) + str + model.text.slice(end);
+    model.sel = { start: start + str.length, end: start + str.length };
+    render(); mirror();
+  }
+
+  function onKey(e) {
+    const mod = e.ctrlKey || e.metaKey;
+    const k = (e.key || "").toLowerCase();
+    log.push({ type: "keydown", key: e.key, mod, trusted: e.isTrusted });
+    if (mod && k === "f") {
+      if (FIND === "menu" && !e.isTrusted) return;
+      e.preventDefault(); openFind("bar"); return;
+    }
+    if (mod && k === "a") { e.preventDefault(); setSel(0, model.text.length); return; }
+    if (mod) return;
+    const editKey = e.key.length === 1 || e.key === "Backspace" || e.key === "Delete" || e.key === "Enter";
+    if (READONLY && editKey) { e.preventDefault(); return; }
+    const { start, end } = model.sel;
+    if (e.key.length === 1) { e.preventDefault(); insert(e.key); }
+    else if (e.key === "Enter") { e.preventDefault(); insert("\n"); }
+    else if (e.key === "Backspace") { e.preventDefault(); if (end > start) insert(""); else if (start > 0) { model.sel = { start: start - 1, end: start }; insert(""); } }
+    else if (e.key === "Delete") { e.preventDefault(); if (end > start) insert(""); else { model.sel = { start, end: start + 1 }; insert(""); } }
+    else if (e.key === "ArrowLeft") { e.preventDefault(); const p = end > start ? start : start - 1; setSel(p, p); }
+    else if (e.key === "ArrowRight") { e.preventDefault(); const p = end > start ? end : end + 1; setSel(p, p); }
+    else if (e.key === "End") { e.preventDefault(); setSel(model.text.length, model.text.length); }
+  }
+  idoc.addEventListener("keydown", onKey);
+  idoc.addEventListener("paste", (e) => {
+    log.push({ type: "paste", trusted: e.isTrusted });
+    if (READONLY) return;
+    if (PASTE === "trusted" && !e.isTrusted) return;
+    e.preventDefault();
+    insert((e.clipboardData && e.clipboardData.getData("text/plain")) || "");
+  });
+  idoc.addEventListener("input", (e) => {
+    log.push({ type: "input", inputType: e.inputType, data: e.data, trusted: e.isTrusted });
+    if (!READONLY && e.inputType === "insertText" && e.data != null) insert(e.data);
+    else mirror();
+  });
+  idoc.addEventListener("copy", (e) => {
+    e.preventDefault();
+    e.clipboardData.setData("text/plain", model.text.slice(model.sel.start, model.sel.end));
+  });
+
+  // ------------------------------------------------------------ mouse selection on the canvas
+  function offsetAt(x, y) {
+    if (!lines.length) return 0;
+    const i = Math.max(0, Math.min(lines.length - 1, Math.floor((y - MARGIN + 18) / LINE_H)));
+    const l = lines[i];
+    let best = l.start;
+    for (let o = l.start; o <= l.end; o++) {
+      if (xAt(l, o) <= x) best = o; else break;
+    }
+    return best;
+  }
+  let dragAnchor = null;
+  canvas.addEventListener("mousedown", (e) => {
+    const r = canvas.getBoundingClientRect();
+    dragAnchor = offsetAt(e.clientX - r.left, e.clientY - r.top);
+    setSel(dragAnchor, dragAnchor);
+    e.preventDefault();
+    focusEditor();
+  });
+  window.addEventListener("mousemove", (e) => {
+    if (dragAnchor === null || !(e.buttons & 1)) return;
+    const r = canvas.getBoundingClientRect();
+    const o = offsetAt(e.clientX - r.left, e.clientY - r.top);
+    setSel(Math.min(dragAnchor, o), Math.max(dragAnchor, o));
+  });
+  window.addEventListener("mouseup", () => { if (dragAnchor !== null) { dragAnchor = null; focusEditor(); } });
+  canvas.addEventListener("dblclick", (e) => {
+    const r = canvas.getBoundingClientRect();
+    const o = offsetAt(e.clientX - r.left, e.clientY - r.top);
+    let s = o, en = o;
+    while (s > 0 && /\w/.test(model.text[s - 1])) s--;
+    while (en < model.text.length && /\w/.test(model.text[en])) en++;
+    setSel(s, en);
+    focusEditor();
+  });
+
+  // ------------------------------------------------------------ Find (bar + dialog)
+  const find = { open: false, ui: null, q: "", matches: [], cur: -1, anchor: 0 };
+  const bar = document.getElementById("docs-findbar-id");
+  const barInput = bar.querySelector(".docs-findinput-input");
+  const barCount = bar.querySelector(".docs-findinput-count");
+  const dialog = document.querySelector(".docs-findandreplacedialog");
+  const dialogInput = document.getElementById("docs-findandreplacedialog-input");
+
+  function openFind(ui) {
+    if (find.open && find.ui !== ui) closeFind(false);
+    find.open = true; find.ui = ui; find.anchor = model.sel.end;
+    (ui === "bar" ? bar : dialog).classList.add("open");
+    const input = ui === "bar" ? barInput : dialogInput;
+    input.value = model.sel.end > model.sel.start && !model.text.slice(model.sel.start, model.sel.end).includes("\n") ? model.text.slice(model.sel.start, model.sel.end) : "";
+    input.focus(); input.select();
+    search(input.value);
+    log.push({ type: "findOpen", ui });
+  }
+
+  function search(q) {
+    find.q = q;
+    find.matches = [];
+    if (q) {
+      const t = model.text.toLowerCase(), ql = q.toLowerCase();
+      for (let i = t.indexOf(ql); i !== -1; i = t.indexOf(ql, i + ql.length)) find.matches.push(i);
+    }
+    // Docs starts at the first match after the cursor, wrapping around.
+    find.cur = find.matches.length ? Math.max(0, find.matches.findIndex((m) => m >= find.anchor)) : -1;
+    updateCount();
+    render();
+  }
+
+  function step(dir) {
+    const n = find.matches.length;
+    if (!n) return;
+    find.cur = (find.cur + dir + n) % n;
+    updateCount(); render();
+  }
+
+  function updateCount() {
+    barCount.textContent = find.q ? `${find.matches.length ? find.cur + 1 : 0} of ${find.matches.length}` : "";
+  }
+
+  /** Closing Find leaves the current match selected and focus back in the document. */
+  function closeFind(keepSelection = true) {
+    if (!find.open) return;
+    const m = find.matches[find.cur];
+    (find.ui === "bar" ? bar : dialog).classList.remove("open");
+    find.open = false;
+    log.push({ type: "findClose", ui: find.ui, match: m ?? null });
+    if (keepSelection && m !== undefined) model.sel = { start: m, end: m + find.q.length };
+    find.q = ""; find.matches = []; find.cur = -1;
+    render(); mirror(); focusEditor();
+  }
+
+  for (const input of [barInput, dialogInput]) {
+    input.addEventListener("input", () => search(input.value));
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); step(e.shiftKey ? -1 : 1); }
+      else if (e.key === "Escape") { e.preventDefault(); closeFind(); }
+    });
+  }
+  bar.querySelector(".docs-findinput-button-next").addEventListener("click", () => step(1));
+  bar.querySelector(".docs-findinput-button-previous").addEventListener("click", () => step(-1));
+  bar.querySelector(".docs-findinput-button-close").addEventListener("click", () => closeFind());
+  document.getElementById("docs-findandreplacedialog-button-next").addEventListener("click", () => step(1));
+  document.getElementById("docs-findandreplacedialog-button-prev").addEventListener("click", () => step(-1));
+  dialog.querySelector(".modal-dialog-title-close").addEventListener("click", () => closeFind());
+
+  // Edit menu (Closure menus open on mousedown).
+  const editMenu = document.getElementById("docs-edit-menu");
+  const popup = document.getElementById("edit-menu-popup");
+  editMenu.addEventListener("mousedown", (e) => { e.preventDefault(); popup.classList.toggle("open"); });
+  document.getElementById("menu-find-replace").addEventListener("click", () => { popup.classList.remove("open"); openFind("dialog"); });
+  document.addEventListener("mousedown", (e) => { if (!popup.contains(e.target) && e.target !== editMenu) popup.classList.remove("open"); });
+  document.addEventListener("keydown", (e) => {
+    if (e.target === barInput || e.target === dialogInput) return;
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && (e.key || "").toLowerCase() === "f") {
+      if (FIND === "menu" && !e.isTrusted) return;
+      e.preventDefault(); openFind("bar");
+    } else if (e.key === "Escape") { popup.classList.remove("open"); }
+  });
+
+  // ------------------------------------------------------------ test API (main world only)
+  window.__fakeDocs = {
+    get text() { return model.text; },
+    get selection() { return { ...model.sel }; },
+    get findOpen() { return find.open ? find.ui : null; },
+    log,
+    setText(t) { model.text = t; setSel(0, 0); },
+    select(start, end) { setSel(start, end); focusEditor(); },
+    /** What the export endpoint would serve (this fake "autosaves" instantly). */
+    exportText() { return model.text; },
+  };
+
+  render();
+  focusEditor();
+})();
+</script>
+</body>
+</html>

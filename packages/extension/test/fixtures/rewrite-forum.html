@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Community forum: offline sync</title>
+<style>
+  body { font: 15px/1.55 system-ui, sans-serif; margin: 0; background: #f4f5f7; }
+  header, nav { background: #223; color: #fff; padding: 12px 24px; }
+  main { max-width: 720px; margin: 24px auto; }
+  article { background: #fff; border-radius: 10px; padding: 16px 20px; margin-bottom: 16px; }
+  .author { font-weight: 700; }
+  textarea { width: 100%; height: 120px; box-sizing: border-box; padding: 10px; font: inherit; border: 1px solid #ccd; border-radius: 8px; }
+  .menu { display: none; }
+</style></head>
+<body>
+  <header>Forum header <span class="menu">Hidden menu text that must never be used</span></header>
+  <main>
+    <article id="post">
+      <div class="author">morgan_dev</div>
+      <h2>Does the app support offline sync?</h2>
+      <p>I travel a lot and need my notes on the plane. Does the desktop app keep working offline and sync later?</p>
+    </article>
+    <article id="answer">
+      <div class="author">support_team</div>
+      <p>Yes! Offline mode is on by default in version 4.2 and later. Changes sync when you reconnect.</p>
+      <blockquote>Tip: check Settings &gt; Sync to see pending changes.</blockquote>
+    </article>
+    <section class="reply">
+      <label for="reply">Your reply</label>
+      <textarea id="reply" placeholder="Write a reply"></textarea>
+    </section>
+  </main>
+</body>
+</html>

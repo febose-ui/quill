@@ -1,0 +1,60 @@
+/* Google Docs mode: one small floating badge (Docs has no inline underlines). */
+.qg-badge {
+  position: fixed;
+  right: 22px;
+  bottom: 84px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  min-width: 32px;
+  padding: 0 11px 0 9px;
+  border: 1px solid var(--q-border, rgba(0, 0, 0, .1));
+  border-radius: 16px;
+  background: var(--q-surface, #fff);
+  color: var(--q-text, #1c2024);
+  font: 600 13px/1 var(--q-font, system-ui, sans-serif);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .14);
+  cursor: pointer;
+  pointer-events: auto;
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+.qg-badge:hover { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(0, 0, 0, .18); }
+.qg-badge:focus-visible { outline: 2px solid var(--q-accent, #1f9d6b); outline-offset: 2px; }
+.qg-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--qg-color);
+  transition: background .2s ease;
+}
+.qg-badge[data-status="checking"] .qg-dot {
+  background: transparent;
+  border: 2px solid var(--qg-color);
+  border-right-color: transparent;
+  animation: qg-spin .8s linear infinite;
+}
+.qg-badge[data-status="offline"] .qg-dot,
+.qg-badge[data-status="error"] .qg-dot { background: var(--q-muted, #8b8d98); }
+.qg-hint {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  white-space: nowrap;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--q-text, #1c2024);
+  color: var(--q-surface, #fff);
+  font-weight: 500;
+  font-size: 12px;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity .18s ease, transform .18s ease;
+  pointer-events: none;
+}
+.qg-badge[data-hint] .qg-hint { opacity: 1; transform: none; }
+@keyframes qg-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .qg-badge, .qg-dot, .qg-hint { transition: none; }
+  .qg-badge[data-status="checking"] .qg-dot { animation: none; }
+}

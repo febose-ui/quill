@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Inline scroll</title>
+<style>
+  body { font: 16px/1.5 Georgia, serif; margin: 40px; max-width: 760px; }
+  textarea, [contenteditable] { display: block; width: 100%; margin: 12px 0 28px; padding: 10px; border: 1px solid #bbb; border-radius: 6px; font: inherit; box-sizing: border-box; }
+  #ta { height: 110px; }
+  #box { height: 160px; overflow: auto; border: 2px solid #ccc; padding: 6px; }
+  #ce2 { height: 90px; overflow-y: auto; }
+  .spacer { height: 1600px; }
+</style></head>
+<body>
+  <h1>Scrolling</h1>
+  <textarea id="ta"></textarea>
+  <div id="box"><div style="height: 40px">scroll container</div><textarea id="inner" style="height: 80px"></textarea><div style="height: 400px"></div></div>
+  <div id="ce2" contenteditable="true"></div>
+  <div class="spacer"></div>
+</body>
+</html>

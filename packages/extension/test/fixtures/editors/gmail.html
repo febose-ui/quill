@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gmail-style compose</title>
+<style>
+  body { font: 16px/1.5 Arial, sans-serif; margin: 24px; color: #111; background: #fff; }
+  #editor, .ProseMirror { width: 620px; padding: 8px; border: 1px solid #999; outline: none; min-height: 120px; }
+  .ProseMirror { white-space: pre-wrap; word-wrap: break-word; }
+  p { margin: 0 0 6px; }
+  pre#state { margin-top: 16px; padding: 8px; background: #f4f4f4; font: 12px/1.4 monospace; white-space: pre-wrap; }
+  #editor { min-height: 200px; }
+</style>
+</head>
+<body data-model="gmail">
+<!-- Gmail compose markup: first line as a bare text node, then a <div> per line, <div><br></div> for empty lines. -->
+<div id="editor" class="Am Al editable" contenteditable="true" role="textbox" aria-label="Message Body" aria-multiline="true" spellcheck="false">Hi Sam,<div><br></div><div>Teh quick brown fox jumps over the lazy dog.</div><div>Thier team will recieve alot of email every day, and some of it is wierd</div><div><br></div><div>We definately need a better plan.</div><div><br></div><div>Thanks,</div><div>Ana</div></div>
+<pre id="state"></pre>
+<script src="../.built/editors/dom-editors.js"></script>
+</body>
+</html>

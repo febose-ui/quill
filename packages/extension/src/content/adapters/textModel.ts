@@ -1,9 +1,32 @@
 // Flattens a contenteditable subtree into a plain string plus a map from string
 // offsets back to DOM positions. Block boundaries and <br> become "\n" so the
-// engine sees sentences and paragraphs the way the user sees them.
+// engine sees sentences and paragraphs the way the user sees them: one "\n"
+// per visual line break, never two for one boundary.
+//
+// Rules (they match what Chromium draws, which is what the user reads):
+//  - Entering or leaving a block element ends the current line, once; boundaries
+//    with nothing in between collapse, and leading/trailing boundaries vanish.
+//  - A <br> followed by content in its block is a line break.
+//  - A <br> that is the last thing in its block only keeps the line box open:
+//    after text it adds nothing (`<p>Hi<br></p>` is one line); on an otherwise
+//    empty line it IS that empty line (`<div><br></div>` in Gmail, `<p><br></p>`
+//    in ProseMirror/Lexical/Quill.js, Draft's `<br data-text>`).
+//  - Empty lines at the very end are dropped (they hold no text to check).
+//  - Caret placeholders (text nodes made only of U+FEFF / U+200B, e.g. Slate's
+//    zero-width spans) and source-formatting whitespace between blocks are not text.
+//  - contenteditable=false islands (mentions, chips) are text, flagged `atomic`.
 
+export type DomPoint = { node: Node; offset: number };
 export type TextSeg = { kind: "text"; node: Text; start: number; end: number; atomic: boolean };
-export type BreakSeg = { kind: "break"; start: number; end: number; /** node just before the break, if any */ after: Node | null };
+export type BreakSeg = {
+  kind: "break"; start: number; end: number;
+  /** Node just before the break, if any. */
+  after: Node | null;
+  /** DOM position of the break: DOM points at or after it map to offsets after the "\n". */
+  at: DomPoint;
+  /** For the break that ends an empty line drawn by a placeholder <br>: that <br>. */
+  br: Element | null;
+};
 export type Seg = TextSeg | BreakSeg;
 
 export type TextModel = { text: string; segs: Seg[]; root: HTMLElement };
@@ -16,61 +39,99 @@ const BLOCK_TAGS = new Set([
 ]);
 const SKIP_TAGS = new Set(["SCRIPT", "STYLE", "TEMPLATE", "NOSCRIPT", "TEXTAREA", "INPUT", "SELECT", "BUTTON", "IFRAME", "OBJECT", "VIDEO", "AUDIO", "CANVAS", "SVG", "MATH", "IMG"]);
 
+const PLACEHOLDER_TEXT = /^[﻿​]+$/;
+const FORMATTING_WS = /^[ \t\n\r\f]+$/;
+
 export function isBlock(el: Element): boolean {
-  return BLOCK_TAGS.has(el.tagName);
+  return BLOCK_TAGS.has(el.tagName.toUpperCase());
 }
 
 function isSkipped(el: Element): boolean {
   if (SKIP_TAGS.has(el.tagName.toUpperCase())) return true;
   if ((el as HTMLElement).hidden) return true;
-  if (el.getAttribute("aria-hidden") === "true" && el.getAttribute("contenteditable") === "false") return true;
+  const ceFalse = el.getAttribute("contenteditable") === "false";
+  if (el.getAttribute("aria-hidden") === "true" && ceFalse) return true;
+  // Placeholder text rendered inside the editable (Slate; some custom editors).
+  if (el.hasAttribute("data-slate-placeholder") || (ceFalse && el.hasAttribute("data-placeholder"))) return true;
   // Our own UI, should it ever be inserted into a page subtree.
   if (el.tagName === "QUILL-ROOT" || el.hasAttribute("data-quill-ui")) return true;
   return false;
 }
 
-/** True for a <br> that only keeps an otherwise-empty or text-final block open. */
-function isTrailingBr(br: Element): boolean {
-  let n: Node | null = br.nextSibling;
-  while (n) {
-    if (n.nodeType === Node.TEXT_NODE) { if ((n as Text).data.length) return false; }
-    else if (n.nodeType === Node.ELEMENT_NODE) {
-      const e = n as Element;
-      if (isBlock(e)) return true;
-      if (e.tagName === "BR" || (e.textContent ?? "").length) return false;
+/** True when nothing with content follows `node` inside its block (or the root). */
+function lastInBlock(node: Node, root: Node): boolean {
+  for (let n: Node = node; n !== root; n = n.parentNode!) {
+    for (let s = n.nextSibling; s; s = s.nextSibling) {
+      if (s.nodeType === Node.TEXT_NODE) {
+        const d = (s as Text).data;
+        if (d.length && !PLACEHOLDER_TEXT.test(d)) return false;
+      } else if (s.nodeType === Node.ELEMENT_NODE) {
+        const e = s as Element;
+        if (isSkipped(e)) continue;
+        if (isBlock(e)) return true;
+        if (e.tagName === "BR" || (e.textContent ?? "").replace(/[﻿​]/g, "").length) return false;
+      }
     }
-    n = n.nextSibling;
+    const p = n.parentNode;
+    if (!p || p === root || (p.nodeType === Node.ELEMENT_NODE && isBlock(p as Element))) return true;
   }
-  // Last thing in its parent: trailing only if the parent is a block (or the root).
-  const p = br.parentElement;
-  return !p || isBlock(p) || p.isContentEditable === false || p.getAttribute("contenteditable") !== null;
+  return true;
 }
+
+/** Whitespace-only text between blocks that HTML collapses away (source formatting). */
+function isFormattingWhitespace(t: Text): boolean {
+  if (!FORMATTING_WS.test(t.data)) return false;
+  const edgeOk = (s: Node | null) => !s || (s.nodeType === Node.ELEMENT_NODE && isBlock(s as Element));
+  if (!edgeOk(t.previousSibling) || !edgeOk(t.nextSibling)) return false;
+  const p = t.parentElement;
+  if (!p) return true;
+  const ws = getComputedStyle(p).whiteSpace;
+  return !(ws.startsWith("pre") || ws === "break-spaces");
+}
+
+const pointBefore = (n: Node): DomPoint => {
+  const p = n.parentNode!;
+  return { node: p, offset: Array.prototype.indexOf.call(p.childNodes, n) };
+};
+const pointAfter = (n: Node): DomPoint => {
+  const b = pointBefore(n);
+  return { node: b.node, offset: b.offset + 1 };
+};
 
 export function buildTextModel(root: HTMLElement): TextModel {
   const segs: Seg[] = [];
   const parts: string[] = [];
   let len = 0;
   let lastChar = "";
-  let pendingBreak = false;
   let lastNode: Node | null = null;
+  /** A block boundary was crossed since the last emitted content; where it was first crossed. */
+  let pending: DomPoint | null = null;
+  /** Empty lines (placeholder <br>s) waiting for content after them. */
+  let emptyLines: Element[] = [];
 
-  const pushBreak = () => {
-    segs.push({ kind: "break", start: len, end: len + 1, after: lastNode });
+  const emit = (at: DomPoint, br: Element | null) => {
+    segs.push({ kind: "break", start: len, end: len + 1, after: lastNode, at, br });
     parts.push("\n");
     len += 1;
     lastChar = "\n";
   };
-  const flushPending = () => {
-    if (pendingBreak && len > 0 && lastChar !== "\n") pushBreak();
-    pendingBreak = false;
+  /** Called right before content (text or a line-breaking <br>) is emitted. */
+  const flush = () => {
+    if (pending) {
+      if (len > 0 && lastChar !== "\n") emit(pending, null);
+      pending = null;
+    }
+    for (const br of emptyLines) emit(pointAfter(br), br);
+    emptyLines = [];
   };
+  const boundary = (at: DomPoint) => { if (!pending) pending = at; };
 
   const walk = (node: Node, atomic: boolean) => {
     if (node.nodeType === Node.TEXT_NODE) {
       const t = node as Text;
       const data = t.data;
-      if (!data.length) return;
-      flushPending();
+      if (!data.length || PLACEHOLDER_TEXT.test(data) || isFormattingWhitespace(t)) return;
+      flush();
       // NBSP is shown as a space; keep length identical so offsets stay 1:1.
       const shown = data.replace(/ /g, " ");
       segs.push({ kind: "text", node: t, start: len, end: len + data.length, atomic });
@@ -84,47 +145,74 @@ export function buildTextModel(root: HTMLElement): TextModel {
     const el = node as HTMLElement;
     if (el !== root && isSkipped(el)) return;
     if (el.tagName === "BR") {
-      if (!isTrailingBr(el)) { flushPending(); pushBreak(); }
-      else if (len > 0) pendingBreak = true;
+      if (!lastInBlock(el, root)) {
+        flush();
+        emit(pointAfter(el), null);
+      } else if (pending || len === 0 || lastChar === "\n" || emptyLines.length) {
+        // Placeholder <br> on an empty line: the line exists once something follows it.
+        emptyLines.push(el);
+      }
       lastNode = el;
       return;
     }
     const block = el !== root && isBlock(el);
     const childAtomic = atomic || (el !== root && el.getAttribute("contenteditable") === "false");
-    if (block) pendingBreak = true;
+    if (block) boundary({ node: el, offset: 0 });
     for (let c = el.firstChild; c; c = c.nextSibling) walk(c, childAtomic);
-    if (block) pendingBreak = true;
+    if (block) boundary(pointAfter(el));
   };
   walk(root, false);
   return { text: parts.join(""), segs, root };
 }
 
-export type DomPoint = { node: Node; offset: number };
-
-function textSegs(m: TextModel): TextSeg[] {
-  return m.segs.filter((s): s is TextSeg => s.kind === "text");
-}
-
 /**
  * DOM point for a string offset. `bias` picks the side at boundaries:
- * "forward" prefers the start of the following text node (use for range starts),
- * "backward" the end of the preceding one (use for range ends).
+ * "forward" prefers the start of the following text (use for range starts),
+ * "backward" the end of the preceding text (use for range ends). Neither ever
+ * jumps across a line break, and an offset on an empty line maps into that line.
  */
 export function pointAt(m: TextModel, offset: number, bias: "forward" | "backward"): DomPoint {
-  const ts = textSegs(m);
-  if (!ts.length) return { node: m.root, offset: 0 };
+  const segs = m.segs;
+  const hasText = segs.some((s) => s.kind === "text");
+  if (!hasText) {
+    const firstBr = segs.find((s): s is BreakSeg => s.kind === "break" && !!s.br);
+    return firstBr && offset <= firstBr.start ? pointBefore(firstBr.br!) : { node: m.root, offset: 0 };
+  }
   if (bias === "forward") {
-    for (const s of ts) {
+    for (let i = 0; i < segs.length; i++) {
+      const s = segs[i];
+      if (s.kind === "break") {
+        if (s.br && s.start === offset) return pointBefore(s.br);
+        continue;
+      }
       if (offset < s.end) return { node: s.node, offset: Math.max(0, offset - s.start) };
+      if (offset === s.end) {
+        const next = segs[i + 1];
+        if (!next || next.kind === "break") return { node: s.node, offset: s.end - s.start };
+      }
     }
-    const last = ts[ts.length - 1];
+    const last = [...segs].reverse().find((s): s is TextSeg => s.kind === "text")!;
     return { node: last.node, offset: last.node.data.length };
   }
-  for (let i = ts.length - 1; i >= 0; i--) {
-    const s = ts[i];
+  for (let i = segs.length - 1; i >= 0; i--) {
+    const s = segs[i];
+    if (s.kind === "break") {
+      if (s.end === offset) {
+        const next = segs[i + 1];
+        if (next && next.kind === "text") return { node: next.node, offset: 0 };
+        if (next && next.kind === "break" && next.br) return pointBefore(next.br);
+        return s.at;
+      }
+      continue;
+    }
     if (offset > s.start) return { node: s.node, offset: Math.min(s.end, offset) - s.start };
+    if (offset === s.start) {
+      const prev = segs[i - 1];
+      if (!prev || prev.kind === "break") return { node: s.node, offset: 0 };
+    }
   }
-  return { node: ts[0].node, offset: 0 };
+  const first = segs.find((s): s is TextSeg => s.kind === "text")!;
+  return { node: first.node, offset: 0 };
 }
 
 export function rangeFor(m: TextModel, start: number, end: number): Range {
@@ -142,20 +230,22 @@ export function rangeFor(m: TextModel, start: number, end: number): Range {
 
 /** String offset for a DOM point inside the model's root (or null if outside). */
 export function offsetOf(m: TextModel, node: Node, offset: number): number | null {
-  if (!m.root.contains(node)) return null;
+  if (node !== m.root && !m.root.contains(node)) return null;
   if (node.nodeType === Node.TEXT_NODE) {
     for (const s of m.segs) if (s.kind === "text" && s.node === node) return s.start + Math.min(offset, s.end - s.start);
   }
-  // Element (or untracked text node): first text segment at/after the point.
+  // Element point, or a text node that is not part of the text (placeholder, formatting):
+  // count everything that lies before the point.
   const probe = document.createRange();
   try { probe.setStart(node, offset); } catch { return null; }
   probe.collapse(true);
+  let off = 0;
   for (const s of m.segs) {
-    if (s.kind !== "text") continue;
-    // comparePoint >= 0: the segment starts at or after the probe point.
-    if (probe.comparePoint(s.node, 0) >= 0) return s.start;
+    const before = s.kind === "text" ? probe.comparePoint(s.node, s.node.data.length) <= 0 : probe.comparePoint(s.at.node, s.at.offset) <= 0;
+    if (!before) break;
+    off = s.end;
   }
-  return m.text.length;
+  return off;
 }
 
 /** True when [start,end) overlaps a non-editable (contenteditable=false) island. */

@@ -1,4 +1,4 @@
-import type { FieldAdapter, FieldKind, Offsets } from "./types";
+import type { ApplyStrategy, FieldAdapter, FieldKind, Offsets } from "./types";
 import { TextMirror } from "./mirror";
 import { buildTextModel, offsetOf, rangeFor, rectsFor, type TextModel } from "./textModel";
 
@@ -47,6 +47,7 @@ export function editableRoot(target: Element | null): HTMLElement | null {
 class ValueFieldAdapter implements FieldAdapter {
   readonly kind: FieldKind;
   text = "";
+  lastStrategy: ApplyStrategy | null = null;
   private mirror: TextMirror;
 
   constructor(readonly el: HTMLTextAreaElement | HTMLInputElement, mirrorHost: HTMLElement) {
@@ -81,12 +82,14 @@ class ValueFieldAdapter implements FieldAdapter {
     if (start < 0 || end > before.length || start > end) return false;
     const expected = before.slice(0, start) + text + before.slice(end);
     const keepScroll = this.el.scrollTop;
+    this.lastStrategy = null;
     this.select(start, end);
     // 1) execCommand keeps native undo and fires beforeinput/input like typing does.
     let ok = false;
     try {
       ok = document.execCommand("insertText", false, text);
     } catch { ok = false; }
+    this.lastStrategy = "execCommand";
     if (!ok || this.el.value !== expected) {
       if (this.el.value !== before && this.el.value !== expected) {
         // Something unexpected changed the field; do not stack a second edit on top.
@@ -98,6 +101,7 @@ class ValueFieldAdapter implements FieldAdapter {
         // React's value tracker sees a change and fires onChange.
         const proto = this.el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
         const setter = Object.getOwnPropertyDescriptor(proto, "value")?.set;
+        this.lastStrategy = "setter";
         this.el.dispatchEvent(new InputEvent("beforeinput", { bubbles: true, cancelable: true, inputType: "insertReplacementText", data: text }));
         if (setter) setter.call(this.el, expected); else this.el.value = expected;
         this.el.setSelectionRange(start + text.length, start + text.length);
@@ -165,86 +169,144 @@ class EditableFieldAdapter implements FieldAdapter {
     return rectsFor(this.model, start, end);
   }
 
-  /** Re-read and check whether `text` now sits at `start` (and something actually changed). */
-  private matches(start: number, text: string, before: string): boolean {
+  /** Strategy that applied the last replaceRange() (diagnostics and tests). */
+  lastStrategy: ApplyStrategy | null = null;
+
+  private async settle() {
+    await tick();
+    await nextFrame();
+  }
+
+  /** Re-read and classify the field against the text we want and the text we had. */
+  private outcome(want: string, before: string): "ok" | "unchanged" | "wrong" {
     this.read();
-    const now = this.text;
-    if (now === before) return false;
     const norm = (s: string) => s.replace(/\u00a0/g, " ");
-    // Multi-line inserts can be represented differently by the editor (paragraphs vs <br>),
-    // so compare the first line only for those.
-    const want = norm(text).split("\n")[0];
-    return norm(now).slice(start, start + want.length) === want;
+    const now = norm(this.text);
+    if (now === norm(want)) return "ok";
+    if (now === norm(before)) return "unchanged";
+    return "wrong";
+  }
+
+  private dispatchPaste(target: HTMLElement, text: string): ClipboardEvent {
+    const dt = new DataTransfer();
+    dt.setData("text/plain", text);
+    const ev = new ClipboardEvent("paste", { bubbles: true, cancelable: true, composed: true, clipboardData: dt });
+    target.dispatchEvent(ev);
+    return ev;
+  }
+
+  private target(): HTMLElement {
+    const n = this.domSelection()?.anchorNode;
+    const el = n ? (n.nodeType === Node.ELEMENT_NODE ? (n as HTMLElement) : n.parentElement) : null;
+    return el && this.el.contains(el) ? el : this.el;
   }
 
   async replaceRange(start: number, end: number, text: string): Promise<boolean> {
     this.read();
     const before = this.text;
+    this.lastStrategy = null;
     if (start < 0 || end > before.length || start > end) return false;
+    if (before.slice(start, end) === text) return true;
+    const want = before.slice(0, start) + text + before.slice(end);
+    const multiline = text.includes("\n");
+    const done = (strategy: ApplyStrategy, ok: boolean) => { this.lastStrategy = strategy; return ok; };
+
     this.select(start, end);
     // Let the editor observe the selection (Slate/Lexical sync it on selectionchange).
-    await tick();
-    await nextFrame();
+    await this.settle();
     // Re-assert the selection in case the editor normalised it.
     this.select(start, end);
+    const target = this.target();
 
-    const multiline = text.includes("\n");
-
-    // 1) beforeinput: editors that own their model (Slate, Lexical, ...) handle and cancel it.
+    // 1) beforeinput: editors that own their model (Slate, Lexical, Quill 2, CKEditor 5...)
+    //    handle it and cancel it. insertReplacementText carries the text in a DataTransfer
+    //    (as Chrome's spellchecker does), which Lexical and Slate insert line by line, so it
+    //    also covers multi-line text. Deletions use deleteContentBackward: an empty
+    //    replacement is a no-op for both, and a backward delete of an expanded selection
+    //    removes exactly the selection.
     const dt = new DataTransfer();
-    dt.setData("text/plain", text);
+    if (text) dt.setData("text/plain", text);
     const bi = new InputEvent("beforeinput", {
       bubbles: true, cancelable: true, composed: true,
-      inputType: multiline ? "insertFromPaste" : "insertReplacementText",
-      data: multiline ? null : text,
-      dataTransfer: dt,
+      inputType: text ? "insertReplacementText" : "deleteContentBackward",
+      data: text && !multiline ? text : null,
+      dataTransfer: text ? dt : null,
     });
-    const target = (this.domSelection()?.anchorNode?.parentElement ?? this.el) as HTMLElement;
     target.dispatchEvent(bi);
     if (bi.defaultPrevented) {
-      await tick();
-      await nextFrame();
-      if (this.matches(start, text, before)) return true;
-      // The editor swallowed the event but did nothing; if the text is unchanged, try the next strategy.
-      if (this.text !== before) return false;
+      await this.settle();
+      const r = this.outcome(want, before);
+      if (r !== "unchanged") return done("beforeinput", r === "ok");
+      // The editor owns its model and declined this edit. Never mutate its DOM behind
+      // its back (Slate would diverge from its model); offer it a paste instead, which
+      // such editors implement themselves.
+      if (!text) return done("declined", false);
       this.select(start, end);
+      const pe = this.dispatchPaste(this.target(), text);
+      if (!pe.defaultPrevented) return done("declined", false);
+      await this.settle();
+      return done("paste", this.outcome(want, before) === "ok");
     }
 
-    // 2) execCommand: native editing, native undo; ProseMirror/Draft/Quill read the DOM mutation.
-    let ok = false;
-    try {
-      if (!multiline) ok = document.execCommand("insertText", false, text);
-      else {
-        ok = document.execCommand("insertText", false, "");
-        const lines = text.split("\n");
-        lines.forEach((line, i) => {
-          if (i > 0) document.execCommand("insertParagraph");
-          if (line) document.execCommand("insertText", false, line);
-        });
+    // 2) Multi-line text: a synthetic paste first. Editors that read the DOM (Draft.js,
+    //    ProseMirror) build their own blocks from it; DOM-level insertParagraph would
+    //    create elements they don't know about (Draft drops lines).
+    if (multiline) {
+      const pe = this.dispatchPaste(target, text);
+      if (pe.defaultPrevented) {
+        await this.settle();
+        const r = this.outcome(want, before);
+        if (r !== "unchanged") return done("paste", r === "ok");
+        this.select(start, end);
       }
-    } catch { ok = false; }
-    await tick();
-    if (ok && this.matches(start, text, before)) return true;
-    if (this.text !== before) return this.matches(start, text, before);
+    }
 
-    // 3) Synthetic paste: most rich editors implement paste themselves.
-    this.select(start, end);
-    const pdt = new DataTransfer();
-    pdt.setData("text/plain", text);
-    const paste = new ClipboardEvent("paste", { bubbles: true, cancelable: true, composed: true, clipboardData: pdt });
-    target.dispatchEvent(paste);
-    await tick();
-    await nextFrame();
-    if (this.matches(start, text, before)) return true;
-    if (this.text !== before) return false;
+    // 3) execCommand: native editing, native undo; ProseMirror/Draft/Quill read the DOM mutation.
+    try {
+      if (!text) document.execCommand("delete", false);
+      else if (!multiline) document.execCommand("insertText", false, text);
+      else {
+        const lines = text.split("\n");
+        document.execCommand("insertText", false, lines[0]);
+        for (const line of lines.slice(1)) {
+          document.execCommand("insertParagraph");
+          if (line) document.execCommand("insertText", false, line);
+        }
+      }
+    } catch { /* outcome() below decides */ }
+    await this.settle();
+    {
+      const r = this.outcome(want, before);
+      if (r !== "unchanged") return done("execCommand", r === "ok");
+    }
 
-    // 4) Last resort for plain contenteditable: edit the DOM directly through the Range API.
-    const r = rangeFor(this.model, start, end);
-    r.deleteContents();
-    if (text) r.insertNode(document.createTextNode(text));
-    this.el.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertReplacementText", data: text }));
+    // 4) Synthetic paste (single-line): some rich editors only implement paste.
+    if (!multiline && text) {
+      this.select(start, end);
+      const pe = this.dispatchPaste(this.target(), text);
+      if (pe.defaultPrevented) {
+        await this.settle();
+        const r = this.outcome(want, before);
+        if (r !== "unchanged") return done("paste", r === "ok");
+      }
+    }
+
+    // 5) Last resort for plain contenteditable: edit the DOM directly through the Range API
+    //    (no native undo entry; the page sees an input event).
+    this.read();
+    const range = rangeFor(this.model, start, end);
+    range.deleteContents();
+    if (text) {
+      const frag = document.createDocumentFragment();
+      text.split("\n").forEach((line, i) => {
+        if (i > 0) frag.appendChild(document.createElement("br"));
+        if (line) frag.appendChild(document.createTextNode(line));
+      });
+      range.insertNode(frag);
+    }
+    this.el.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertReplacementText", data: multiline ? null : text }));
     await tick();
-    return this.matches(start, text, before);
+    return done("range", this.outcome(want, before) === "ok");
   }
 
   destroy() { /* nothing to free */ }

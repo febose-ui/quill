@@ -3,6 +3,17 @@ export type FieldKind = "textarea" | "input" | "contenteditable";
 export type Offsets = { start: number; end: number };
 
 /**
+ * How replaceRange() got the text in (see docs/extension/DECISIONS.md item 8):
+ * beforeinput = the editor handled a synthetic beforeinput itself (Slate, Lexical);
+ * execCommand = native editing command (native undo; ProseMirror/Draft read the mutation);
+ * paste = the editor handled a synthetic paste (Draft/ProseMirror multi-line);
+ * setter = value setter + input event (textarea/input fallback);
+ * range = direct DOM edit (last resort, no native undo);
+ * declined = a model-owning editor refused the edit and nothing was changed.
+ */
+export type ApplyStrategy = "beforeinput" | "execCommand" | "paste" | "setter" | "range" | "declined";
+
+/**
  * Uniform view of one editable field. Offsets are UTF-16 indexes into the
  * string returned by read()/text, the same string that is sent to the engine.
  */
@@ -26,6 +37,8 @@ export interface FieldAdapter {
    * afterwards contains the replacement at `start`.
    */
   replaceRange(start: number, end: number, text: string): Promise<boolean>;
+  /** Strategy used by the last replaceRange() call, null before the first one or on a no-op. */
+  readonly lastStrategy?: ApplyStrategy | null;
   /** Stop observing / free the mirror. */
   destroy(): void;
 }

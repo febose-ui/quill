@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Slack-style editor</title>
+<style>
+  body { font: 16px/1.5 Arial, sans-serif; margin: 24px; color: #111; background: #fff; }
+  #editor, .ProseMirror { width: 620px; padding: 8px; border: 1px solid #999; outline: none; min-height: 120px; }
+  .ProseMirror { white-space: pre-wrap; word-wrap: break-word; }
+  p { margin: 0 0 6px; }
+  pre#state { margin-top: 16px; padding: 8px; background: #f4f4f4; font: 12px/1.4 monospace; white-space: pre-wrap; }
+  .mention { background: #e8f0fe; color: #1d4ed8; border-radius: 3px; padding: 0 2px; }
+</style>
+</head>
+<body data-model="paragraphs">
+<!-- Quill.js-style markup (Slack / LinkedIn): one <p> per line, <p><br></p> for empty lines. -->
+<div id="editor" class="ql-editor" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true"><p>Teh quick brown fox jumps over the lazy dog.</p><p>Thier team will recieve alot of email every day, and some of it is wierd</p><p>We definately need a better plan.</p></div>
+<pre id="state"></pre>
+<script src="../.built/editors/dom-editors.js"></script>
+</body>
+</html>

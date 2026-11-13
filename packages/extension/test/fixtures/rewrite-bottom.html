@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Field near the bottom</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  body { font: 16px/1.5 system-ui, sans-serif; }
+  .spacer { height: 2400px; background: linear-gradient(#fafafa, #eee); }
+  #dock { position: fixed; left: 24px; right: 24px; bottom: 12px; }
+  #dock textarea { width: 100%; height: 64px; box-sizing: border-box; padding: 8px; font: inherit; border: 1px solid #aaa; border-radius: 8px; }
+  #scrolly { margin: 40px 24px; width: 600px; height: 60px; padding: 8px; font: inherit; box-sizing: border-box; }
+</style></head>
+<body>
+  <textarea id="scrolly">This scrolling field sits at the very top of a long page with lots of room.</textarea>
+  <div class="spacer"></div>
+  <div id="dock"><textarea id="ta">Please review the draft and send me your notes by friday afternoon.</textarea></div>
+</body>
+</html>

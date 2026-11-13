@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Notion-style page</title>
+<style>
+  body { font: 16px/1.5 Arial, sans-serif; margin: 24px; color: #111; background: #fff; }
+  #editor, .ProseMirror { width: 620px; padding: 8px; border: 1px solid #999; outline: none; min-height: 120px; }
+  .ProseMirror { white-space: pre-wrap; word-wrap: break-word; }
+  p { margin: 0 0 6px; }
+  pre#state { margin-top: 16px; padding: 8px; background: #f4f4f4; font: 12px/1.4 monospace; white-space: pre-wrap; }
+  .notion-page-content { width: 640px; } [data-block-id] { padding: 3px 2px; } [data-block-id] [contenteditable] { outline: none; white-space: pre-wrap; word-break: break-word; } h1 { font-size: 28px; margin: 0 0 8px; }
+</style>
+</head>
+<body data-model="blocks">
+<!-- Notion markup: the page is not editable; every block has its own contenteditable leaf. -->
+<div id="page" class="notion-page-content">
+  <div data-block-id="b0" class="notion-header-block"><h1><div contenteditable="true" spellcheck="false" data-content-editable-leaf="true" placeholder="Untitled">Weekly notes</div></h1></div>
+  <div data-block-id="b1" class="notion-text-block"><div contenteditable="true" spellcheck="false" data-content-editable-leaf="true">Teh quick brown fox jumps over the lazy dog.</div></div>
+  <div data-block-id="b2" class="notion-text-block"><div contenteditable="true" spellcheck="false" data-content-editable-leaf="true">Thier team will recieve alot of email every day, and some of it is wierd</div></div>
+  <div data-block-id="b3" class="notion-text-block"><div contenteditable="true" spellcheck="false" data-content-editable-leaf="true">We definately need a better plan.</div></div>
+</div>
+<pre id="state"></pre>
+<script src="../.built/editors/dom-editors.js"></script>
+</body>
+</html>

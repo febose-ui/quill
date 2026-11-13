@@ -129,7 +129,16 @@ chrome.runtime.onConnect.addListener((port) => {
       } else if (msg.type === "command") {
         const cur = tabs.get(msg.tabId);
         void sendToTab(msg.tabId, { type: "panelCommand", command: msg.command }, cur?.frameId)
-          .then((data) => port.postMessage({ type: "commandResult", ok: true, data } satisfies BackgroundToPanel))
+          .then((reply) => {
+            // The content script answers {ok, data} or {ok: false, error}; pass that on flat.
+            const r = reply as { ok?: boolean; data?: unknown; error?: string } | undefined;
+            const out: BackgroundToPanel = !r || typeof r !== "object"
+              ? { type: "commandResult", ok: false, error: "The page did not respond." }
+              : r.ok === false
+                ? { type: "commandResult", ok: false, error: r.error ?? "The page could not do that." }
+                : { type: "commandResult", ok: true, data: r.data };
+            port.postMessage(out);
+          })
           .catch((e) => port.postMessage({ type: "commandResult", ok: false, error: String(e?.message ?? e) } satisfies BackgroundToPanel));
       }
     });

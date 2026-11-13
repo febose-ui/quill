@@ -7,6 +7,7 @@ const COPIED = [
   "fontFeatureSettings", "fontKerning", "fontVariantLigatures", "fontVariationSettings",
   "letterSpacing", "wordSpacing", "lineHeight", "textTransform", "textIndent", "textAlign",
   "tabSize", "direction", "writingMode", "textRendering", "hyphens",
+  "fontSizeAdjust", "fontOpticalSizing", "fontSynthesis", "unicodeBidi", "lineBreak",
   "paddingTop", "paddingRight", "paddingBottom", "paddingLeft",
 ] as const;
 
@@ -15,6 +16,9 @@ export class TextMirror {
   private textNode: Text;
   private lastText = "";
   private styleKey = "";
+  /** Style was verified in the current synchronous batch (many rects() calls in one frame). */
+  private batched = false;
+  private base: DOMRect | null = null;
 
   constructor(private field: HTMLTextAreaElement | HTMLInputElement, host: HTMLElement) {
     this.div = document.createElement("div");
@@ -37,6 +41,11 @@ export class TextMirror {
   }
 
   private sync(text: string) {
+    if (this.batched) { this.setText(text); return; }
+    // getComputedStyle + 30 property reads per call is the expensive part when a long
+    // text has hundreds of suggestions: verify the style once per synchronous batch.
+    this.batched = true;
+    queueMicrotask(() => { this.batched = false; this.base = null; });
     const cs = getComputedStyle(this.field);
     const isInput = this.field instanceof HTMLInputElement;
     // clientWidth excludes the scrollbar, so the mirror wraps exactly like the field.
@@ -51,20 +60,32 @@ export class TextMirror {
       st.borderWidth = "0";
       st.width = `${w}px`;
       st.height = isInput ? `${h}px` : "auto";
-      st.whiteSpace = isInput ? "pre" : "pre-wrap";
-      st.overflowWrap = isInput ? "normal" : "break-word";
+      // Textareas wrap like their computed style says (pre-wrap/break-word by default, but sites change it).
+      st.whiteSpace = isInput ? "pre" : cs.whiteSpace || "pre-wrap";
+      st.overflowWrap = isInput ? "normal" : cs.overflowWrap || "break-word";
       st.wordBreak = cs.wordBreak;
       if (isInput) {
-        // Inputs centre their single line vertically.
+        // Inputs centre their single line vertically; a flex item ignores text-align, so map it.
         st.display = "flex";
         st.alignItems = "center";
+        const ta = cs.textAlign;
+        const rtl = cs.direction === "rtl";
+        st.justifyContent = ta === "center" ? "center"
+          : ta === "right" || (ta === "end" && !rtl) || (ta === "start" && rtl) ? "flex-end" : "flex-start";
       } else st.display = "block";
+      this.base = null;
     }
+    this.setText(text);
+  }
+
+  private setText(text: string) {
+    const isInput = this.field instanceof HTMLInputElement;
     // A trailing newline needs a character after it to produce a line box.
     const shown = (isInput ? text : text.endsWith("\n") ? text + "​" : text) || "​";
     if (shown !== this.lastText) {
       this.lastText = shown;
       this.textNode.data = shown;
+      this.base = null;
     }
   }
 
@@ -76,7 +97,8 @@ export class TextMirror {
     const r = document.createRange();
     r.setStart(this.textNode, Math.min(start, len));
     r.setEnd(this.textNode, Math.min(end, len));
-    const base = this.div.getBoundingClientRect();
+    // The mirror is position:fixed, so its box only moves when its style or text changes.
+    const base = this.base ?? (this.base = this.div.getBoundingClientRect());
     const fr = this.field.getBoundingClientRect();
     // getBoundingClientRect is in CSS px after transforms; scale handles CSS zoom/transforms on the field.
     const sx = this.field.offsetWidth ? fr.width / this.field.offsetWidth : 1;
