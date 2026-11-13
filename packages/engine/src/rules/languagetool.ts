@@ -22,6 +22,7 @@ const DISABLED_RULES = [
   "COPYRIGHT",
   "TRADEMARK",
   "UNLIKELY_OPENING_PUNCTUATION",
+  "OXFORD_SPELLING_Z_NOT_S",
 ].join(",");
 
 type LtMatch = {
