@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Basic fields</title>
+<style>
+  body { font: 16px/1.5 Georgia, serif; margin: 40px; max-width: 760px; }
+  textarea, input, [contenteditable] { display: block; width: 100%; margin: 12px 0 28px; padding: 10px; border: 1px solid #bbb; border-radius: 6px; font: inherit; box-sizing: border-box; }
+  textarea { height: 140px; }
+  [contenteditable] { min-height: 100px; }
+</style></head>
+<body>
+  <h1>Basic fields</h1>
+  <label for="ta">Textarea</label>
+  <textarea id="ta"></textarea>
+  <label for="inp">Input</label>
+  <input id="inp" type="text">
+  <label>Contenteditable</label>
+  <div id="ce" contenteditable="true"></div>
+  <input id="email" type="email" placeholder="email (ignored)">
+  <input id="pw" type="password" placeholder="password (ignored)">
+</body>
+</html>

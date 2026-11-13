@@ -1,0 +1,58 @@
+/* Quill design tokens. Used by extension pages and (inlined) by the in-page shadow DOM. */
+:root, :host {
+  --q-font: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --q-radius: 12px;
+  --q-radius-sm: 8px;
+  --q-ease: cubic-bezier(.2, .8, .2, 1);
+  --q-correctness: #e5484d;
+  --q-clarity: #3e7bfa;
+  --q-engagement: #1f9d6b;
+  --q-delivery: #8e4ec6;
+  --q-accent: #1f9d6b;          /* Quill green */
+  --q-accent-strong: #157a52;
+  --q-accent-soft: rgba(31, 157, 107, .12);
+  --q-bg: #ffffff;
+  --q-bg-elev: #ffffff;
+  --q-bg-sunken: #f5f6f8;
+  --q-border: #e3e5ea;
+  --q-text: #1c1d22;
+  --q-text-soft: #5d606b;
+  --q-text-faint: #8b8d98;
+  --q-shadow: 0 10px 30px rgba(20, 22, 30, .14), 0 2px 6px rgba(20, 22, 30, .08);
+  --q-focus: 0 0 0 3px rgba(31, 157, 107, .35);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]), :host(:not([data-theme="light"])) {
+    --q-bg: #17181c;
+    --q-bg-elev: #1f2026;
+    --q-bg-sunken: #121316;
+    --q-border: #2e3038;
+    --q-text: #ececf1;
+    --q-text-soft: #a9abb6;
+    --q-text-faint: #767885;
+    --q-accent-soft: rgba(52, 199, 140, .16);
+    --q-accent: #34c78c;
+    --q-accent-strong: #5fd9a6;
+    --q-shadow: 0 12px 34px rgba(0, 0, 0, .5), 0 2px 8px rgba(0, 0, 0, .4);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"], :host([data-theme="dark"]) {
+  --q-bg: #17181c;
+  --q-bg-elev: #1f2026;
+  --q-bg-sunken: #121316;
+  --q-border: #2e3038;
+  --q-text: #ececf1;
+  --q-text-soft: #a9abb6;
+  --q-text-faint: #767885;
+  --q-accent-soft: rgba(52, 199, 140, .16);
+  --q-accent: #34c78c;
+  --q-accent-strong: #5fd9a6;
+  --q-shadow: 0 12px 34px rgba(0, 0, 0, .5), 0 2px 8px rgba(0, 0, 0, .4);
+  color-scheme: dark;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root, :host { --q-ease: linear; }
+  *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
+}

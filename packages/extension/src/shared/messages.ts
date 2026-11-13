@@ -1,0 +1,104 @@
+// Internal message protocol between content scripts, the service worker and
+// extension pages. Content scripts never fetch the engine themselves (page CORS /
+// private-network rules); everything goes through the service worker.
+import type {
+  Category, CheckFastRequest, CheckFastResponse, CheckRequest, CheckResponse, ExplainRequest,
+  ExplainResponse, HealthResponse, ReplyRequest, RewriteRequest, StatsEventRequest,
+  StatsWeeklyResponse, Suggestion, Tone, CheckStats,
+} from "./contract";
+
+// ---------- one-shot engine calls: chrome.runtime.sendMessage({type:"engine", call}) ----------
+export type EngineCall =
+  | { kind: "health" }
+  | { kind: "checkFast"; body: CheckFastRequest }
+  | { kind: "check"; body: CheckRequest }
+  | { kind: "explain"; body: ExplainRequest }
+  | { kind: "statsEvent"; body: StatsEventRequest }
+  | { kind: "statsWeekly" };
+
+export type EngineResultMap = {
+  health: HealthResponse;
+  checkFast: CheckFastResponse;
+  check: CheckResponse;
+  explain: ExplainResponse;
+  statsEvent: { ok: true };
+  statsWeekly: StatsWeeklyResponse;
+};
+
+/** offline = engine not reachable at all (connection refused / timeout). */
+export type EngineError = { ok: false; error: string; status?: number; offline?: boolean };
+export type EngineResult<K extends EngineCall["kind"]> = { ok: true; data: EngineResultMap[K] } | EngineError;
+
+// ---------- streaming (rewrite / reply): chrome.runtime.connect({name: STREAM_PORT}) ----------
+export const STREAM_PORT = "quill-stream";
+export type StreamStart =
+  | { kind: "rewrite"; body: RewriteRequest }
+  | { kind: "reply"; body: ReplyRequest };
+/** Messages the service worker posts back on a stream port. */
+export type StreamMessage =
+  | { type: "delta"; delta: string }
+  | { type: "done" }
+  | { type: "error"; error: string; offline?: boolean };
+
+// ---------- document state published by a content script for the side panel ----------
+export type DocStatus = "idle" | "checking" | "ok" | "offline" | "error" | "disabled";
+
+export type DocState = {
+  /** Unique per field per page load. */
+  fieldId: string;
+  mode: "field" | "gdocs";
+  url: string;
+  host: string;
+  title: string;
+  /** Plain text the suggestions refer to (offsets index into this). */
+  text: string;
+  suggestions: Suggestion[];
+  /** null until the first full /check came back. */
+  score: number | null;
+  tone: Tone[];
+  counts: Record<Category, number>;
+  stats: CheckStats | null;
+  status: DocStatus;
+  error?: string;
+  /** How the text was obtained (Google Docs mode only). */
+  source?: string;
+  updatedAt: number;
+};
+
+/** Commands the side panel / popup send to the content script of a tab. */
+export type PanelCommand =
+  | { kind: "apply"; suggestionId: string; replacementIndex?: number }
+  | { kind: "dismiss"; suggestionId: string }
+  | { kind: "addToDictionary"; word: string; suggestionId?: string }
+  | { kind: "fixAll"; category: Category }
+  | { kind: "focus"; suggestionId: string }
+  | { kind: "recheck" }
+  | { kind: "insertText"; text: string; replaceSelection?: boolean }
+  | { kind: "getSelectionText" };
+
+// Content script -> service worker
+export type ContentToBackground =
+  | { type: "engine"; call: EngineCall }
+  | { type: "openSidePanel" }
+  | { type: "docState"; state: DocState | null }
+  | { type: "focusChanged" };
+
+// Service worker -> content script (chrome.tabs.sendMessage)
+export type BackgroundToContent =
+  | { type: "panelCommand"; command: PanelCommand }
+  /** Ask the content script to re-publish its DocState (e.g. after the worker restarted). */
+  | { type: "requestState" }
+  | { type: "ping" };
+
+// Side panel <-> service worker over a port named PANEL_PORT
+export const PANEL_PORT = "quill-panel";
+export type PanelToBackground =
+  | { type: "subscribe"; tabId: number }
+  | { type: "command"; tabId: number; command: PanelCommand };
+export type BackgroundToPanel =
+  | { type: "state"; tabId: number; state: DocState | null }
+  | { type: "commandResult"; ok: boolean; error?: string; data?: unknown };
+
+export function emptyCounts(): Record<Category, number> {
+  return { correctness: 0, clarity: 0, engagement: 0, delivery: 0 };
+}

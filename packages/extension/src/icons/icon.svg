@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2fbf86"/>
+      <stop offset="1" stop-color="#127a55"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="34" fill="url(#g)"/>
+  <!-- feather vane -->
+  <path d="M93 25c-24 3-44 20-52 45l-6 21 7 2 6-14c5 2 11 2 17-1 12-6 20-19 24-33-5 4-10 6-15 6 9-6 16-15 19-26z" fill="#fff"/>
+  <!-- writing line -->
+  <path d="M30 101h44" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".9"/>
+</svg>

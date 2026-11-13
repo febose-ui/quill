@@ -1,0 +1,11 @@
+import type { Suggestion, CheckResponse } from "../../src/shared/contract";
+export function hashId(start: number, end: number, original: string, first?: string): string;
+export function ruleSuggestions(text: string, opts?: { dictionary?: string[]; language?: string; goals?: any }): Suggestion[];
+export function aiSuggestions(text: string): Suggestion[];
+export function fullCheck(text: string, opts?: { dictionary?: string[]; language?: string; goals?: any }): CheckResponse;
+export function countWords(text: string): number;
+export function readability(text: string): number;
+export function tone(text: string): CheckResponse["tone"];
+export function rewrite(text: string, mode: string, instruction?: string): string;
+export function reply(context: string, intent: string): string;
+export function explain(text: string, suggestion: Suggestion): string;

@@ -1,0 +1,48 @@
+{
+  "name": "@quill/extension",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Quill writing assistant - Chrome/Brave MV3 extension",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/build.mjs --watch",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "icons": "node scripts/icons.mjs",
+    "mock-engine": "node test/mock-engine/server.mjs",
+    "test": "vitest run && npm run build && playwright test",
+    "test:unit": "vitest run",
+    "test:e2e": "playwright test",
+    "test:real": "QUILL_ENGINE=real playwright test"
+  },
+  "devDependencies": {
+    "@lexical/history": "^0.53.0",
+    "@lexical/plain-text": "^0.53.0",
+    "@lexical/rich-text": "^0.53.0",
+    "@playwright/test": "^1.64.0",
+    "@preact/preset-vite": "^2.10.6",
+    "@types/chrome": "^0.3.7",
+    "@types/node": "^22.20.5",
+    "draft-js": "^0.11.7",
+    "happy-dom": "^21.0.4",
+    "lexical": "^0.53.0",
+    "prosemirror-commands": "^1.7.2",
+    "prosemirror-history": "^1.5.1",
+    "prosemirror-keymap": "^1.2.3",
+    "prosemirror-model": "^1.25.13",
+    "prosemirror-schema-basic": "^1.2.5",
+    "prosemirror-state": "^1.4.4",
+    "prosemirror-view": "^1.42.9",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "slate": "^0.147.4",
+    "slate-history": "^0.144.0",
+    "slate-react": "^0.147.6",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.8",
+    "vitest": "^3.2.7"
+  },
+  "dependencies": {
+    "preact": "^10.29.8"
+  }
+}

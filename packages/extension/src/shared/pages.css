@@ -1,0 +1,33 @@
+/* Base styles shared by popup, side panel and options (import after theme.css). */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: var(--q-bg); color: var(--q-text); font: 14px/1.45 var(--q-font); -webkit-font-smoothing: antialiased; }
+a { color: var(--q-accent-strong); text-decoration: none; }
+a:hover { text-decoration: underline; }
+button { font: inherit; color: inherit; }
+.q-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 14px; border-radius: 999px;
+  border: 1px solid var(--q-border); background: var(--q-bg-elev); color: var(--q-text); cursor: pointer; font-weight: 600; font-size: 13px;
+  transition: background .15s var(--q-ease), border-color .15s var(--q-ease), transform .1s var(--q-ease), box-shadow .15s var(--q-ease); }
+.q-btn:hover { background: var(--q-bg-sunken); }
+.q-btn:active { transform: scale(.97); }
+.q-btn:focus-visible { outline: none; box-shadow: var(--q-focus); }
+.q-btn[disabled] { opacity: .5; cursor: default; transform: none; }
+.q-btn-primary { background: var(--q-accent); border-color: var(--q-accent); color: #fff; }
+.q-btn-primary:hover { background: var(--q-accent-strong); border-color: var(--q-accent-strong); }
+.q-btn-ghost { border-color: transparent; background: transparent; }
+.q-chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--q-border);
+  background: transparent; cursor: pointer; font-size: 12.5px; font-weight: 500; transition: all .15s var(--q-ease); }
+.q-chip[aria-pressed="true"] { background: var(--q-accent-soft); border-color: var(--q-accent); color: var(--q-accent-strong); }
+.q-input, .q-select, .q-textarea { width: 100%; height: 34px; padding: 0 10px; border-radius: var(--q-radius-sm); border: 1px solid var(--q-border);
+  background: var(--q-bg-elev); color: var(--q-text); font: inherit; transition: border-color .15s, box-shadow .15s; }
+.q-textarea { height: auto; min-height: 70px; padding: 8px 10px; resize: vertical; }
+.q-input:focus, .q-select:focus, .q-textarea:focus { outline: none; border-color: var(--q-accent); box-shadow: var(--q-focus); }
+.q-card { background: var(--q-bg-elev); border: 1px solid var(--q-border); border-radius: var(--q-radius); }
+.q-muted { color: var(--q-text-soft); }
+.q-faint { color: var(--q-text-faint); }
+.q-switch { position: relative; width: 38px; height: 22px; border-radius: 999px; background: var(--q-border); border: none; cursor: pointer; flex: none; transition: background .2s var(--q-ease); padding: 0; }
+.q-switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .2s var(--q-ease); }
+.q-switch[aria-checked="true"] { background: var(--q-accent); }
+.q-switch[aria-checked="true"]::after { transform: translateX(16px); }
+.q-switch:focus-visible { outline: none; box-shadow: var(--q-focus); }
+@keyframes q-fade-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.q-fade-in { animation: q-fade-in .22s var(--q-ease) both; }

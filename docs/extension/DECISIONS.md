@@ -1,0 +1,29 @@
+# Extension decisions
+
+Each entry: what was decided and why. Newest at the bottom.
+
+1. **npm, not pnpm, inside `packages/extension`.** The root `pnpm-workspace.yaml` is frozen and a pnpm install would write a
+   root lockfile/`node_modules` outside my folders. `npm install` in the package keeps every byte inside `packages/extension`.
+   `pnpm -r build` from the root still works because the package has a normal `build` script.
+2. **Pinned toolchain to known-stable majors:** TypeScript 5.9, Vite 7, Vitest 3, Preact 10, Playwright 1.64.
+   Playwright 1.64 uses Chromium revision 1248, which is already in the local Playwright cache, so tests need no download.
+3. **Preact + TypeScript, custom Vite build script** (`scripts/build.mjs`) rather than a CRX plugin: pages are ES modules,
+   `content.js` is a single IIFE (MV3 content scripts can't be modules), `background.js` is one ES module.
+4. **All engine traffic goes through the service worker.** Content-script fetches are subject to the page's CORS and
+   Private Network Access rules; the worker has `host_permissions` for `http://127.0.0.1/*` (any port) and `localhost`.
+   Streaming (`/rewrite`, `/reply`) is relayed over a `chrome.runtime` Port; disconnecting the port aborts the fetch.
+5. **Engine URL is a setting** (default `http://127.0.0.1:8730` from the contract) so tests can point at a mock on a random port.
+6. **One shadow-DOM host per frame** (`<quill-root>`, open mode so Playwright can inspect it) at document (0,0) holding all
+   in-page UI. Nothing is ever inserted inside the site's editor DOM.
+7. **Textarea/input geometry via an invisible mirror div** with copied typography; contenteditable geometry via `Range`
+   rects per text node (never element boxes).
+8. **Applying a fix uses real editing events**, in order: (contenteditable) synthetic `beforeinput` that model-owning editors
+   (Slate/Lexical) handle → `document.execCommand("insertText")` (native undo; ProseMirror/Draft/Quill read the DOM mutation)
+   → synthetic `paste` → direct Range edit. Textarea/input: `execCommand("insertText")` (native undo) → prototype value
+   setter + `input` event (React's value tracker sees the change). After each step the text is re-read and verified.
+9. **Side panel ↔ page goes through the service worker as a hub.** Each frame publishes a `DocState` for its active field;
+   the worker keeps the latest per tab and forwards panel commands to the frame that owns it. If the worker restarted it
+   asks frames to republish.
+10. **Google Docs pages run a separate "sidebar mode" module** instead of inline underlines (Docs draws on a canvas).
+11. **Fake sites in e2e tests use Playwright request routing**: `https://mail.google.com/...`, `https://docs.google.com/document/...`
+    etc. are fulfilled from local fixture files, so the content script sees the real hostnames.
