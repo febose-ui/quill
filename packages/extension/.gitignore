@@ -1,5 +1,6 @@
 dist/
 dist-*/
 test-results/
+test-results-*/
 playwright-report/
 test/fixtures/.built/
