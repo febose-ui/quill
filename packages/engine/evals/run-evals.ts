@@ -391,7 +391,11 @@ async function main() {
             const t0 = performance.now();
             try {
               const [ruleSugs, aiRes] = await Promise.all([
-                rules.check({ text: item.text, language: item.language }),
+                rules.check({
+                  text: item.text,
+                  language: item.language,
+                  goals: item.goals,
+                }),
                 analyzeWithAI({
                   text: item.text,
                   language: item.language,

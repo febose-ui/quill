@@ -2,23 +2,23 @@
 
 - **Dataset**: 160 real-style texts across 5 genres (emails, essays, tweets, Slack messages, cover letters), including clean negative controls.
 - **Pipeline**: LanguageTool 6.6 (`picky` mode) + AI analyzer (`analyzeWithAI`) + `mergeAndRankSuggestions`.
-- **Date**: 2026-11-13T18:31:28.318Z
+- **Date**: 2026-11-13T19:41:37.477Z
 
 ## Overall Model Comparison
 
 | Model | Precision | Recall | F1 | Clean Pass | Offset Valid | p50 Latency | p95 Latency | Mean Latency | Errors |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `claude-haiku-5-5` | 76.2% | 82.5% | 79.2% | 93.8% | 100.0% | 3041 ms | 5148 ms | 3079 ms | 0 |
-| `claude-opus-5-5` | 69.9% | 97.9% | 81.5% | 92.3% | 100.0% | 2917 ms | 5790 ms | 3146 ms | 0 |
-| `gemini-4-hydrogen-xhigh` | 71.5% | 95.9% | 81.9% | 93.8% | 100.0% | 3493 ms | 6812 ms | 3922 ms | 0 |
+| `claude-haiku-5-5` | 78.1% | 91.8% | 84.4% | 92.3% | 100.0% | 2775 ms | 4858 ms | 2904 ms | 0 |
+| `claude-opus-5-5` | 70.4% | 97.9% | 81.9% | 92.3% | 100.0% | 1948 ms | 4817 ms | 2392 ms | 0 |
+| `gemini-4-hydrogen-xhigh` | 70.4% | 97.9% | 81.9% | 92.3% | 100.0% | 3300 ms | 6458 ms | 3793 ms | 0 |
 
 ## Recall by Category
 
 | Model | Correctness | Clarity | Engagement | Delivery |
 |---|---:|---:|---:|---:|
-| `claude-haiku-5-5` | 97.5% (39/40) | 80.6% (25/31) | 64.3% (9/14) | 58.3% (7/12) |
+| `claude-haiku-5-5` | 97.5% (39/40) | 93.5% (29/31) | 78.6% (11/14) | 83.3% (10/12) |
 | `claude-opus-5-5` | 100.0% (40/40) | 100.0% (31/31) | 85.7% (12/14) | 100.0% (12/12) |
-| `gemini-4-hydrogen-xhigh` | 100.0% (40/40) | 93.5% (29/31) | 85.7% (12/14) | 100.0% (12/12) |
+| `gemini-4-hydrogen-xhigh` | 100.0% (40/40) | 100.0% (31/31) | 85.7% (12/14) | 100.0% (12/12) |
 
 ## Breakdown by Genre
 
@@ -26,45 +26,45 @@
 
 | Genre | Count | Precision | Recall | F1 | p50 Latency |
 |---|---:|---:|---:|---:|---:|
-| email | 32 | 70.0% | 87.5% | 77.8% | 3157 ms |
-| essay | 32 | 81.8% | 85.7% | 83.7% | 3053 ms |
-| tweet | 32 | 82.4% | 87.5% | 84.8% | 2256 ms |
-| slack | 32 | 71.4% | 88.2% | 78.9% | 2971 ms |
-| cover_letter | 32 | 80.0% | 63.2% | 70.6% | 3199 ms |
+| email | 32 | 79.3% | 95.8% | 86.8% | 3348 ms |
+| essay | 32 | 84.0% | 100.0% | 91.3% | 2654 ms |
+| tweet | 32 | 72.2% | 81.3% | 76.5% | 2056 ms |
+| slack | 32 | 69.6% | 94.1% | 80.0% | 2562 ms |
+| cover_letter | 32 | 84.2% | 84.2% | 84.2% | 3306 ms |
 
 ### `claude-opus-5-5`
 
 | Genre | Count | Precision | Recall | F1 | p50 Latency |
 |---|---:|---:|---:|---:|---:|
-| email | 32 | 66.7% | 100.0% | 80.0% | 2758 ms |
-| essay | 32 | 70.0% | 100.0% | 82.4% | 3136 ms |
-| tweet | 32 | 78.9% | 93.8% | 85.7% | 2749 ms |
-| slack | 32 | 68.0% | 100.0% | 81.0% | 2917 ms |
-| cover_letter | 32 | 69.2% | 94.7% | 80.0% | 2838 ms |
+| email | 32 | 70.6% | 100.0% | 82.8% | 2209 ms |
+| essay | 32 | 72.4% | 100.0% | 84.0% | 2156 ms |
+| tweet | 32 | 75.0% | 93.8% | 83.3% | 1786 ms |
+| slack | 32 | 68.0% | 100.0% | 81.0% | 1850 ms |
+| cover_letter | 32 | 66.7% | 94.7% | 78.3% | 1928 ms |
 
 ### `gemini-4-hydrogen-xhigh`
 
 | Genre | Count | Precision | Recall | F1 | p50 Latency |
 |---|---:|---:|---:|---:|---:|
-| email | 32 | 65.7% | 95.8% | 78.0% | 3871 ms |
-| essay | 32 | 75.0% | 100.0% | 85.7% | 3913 ms |
-| tweet | 32 | 83.3% | 93.8% | 88.2% | 3187 ms |
-| slack | 32 | 69.6% | 94.1% | 80.0% | 3408 ms |
-| cover_letter | 32 | 69.2% | 94.7% | 80.0% | 3301 ms |
+| email | 32 | 64.9% | 100.0% | 78.7% | 3206 ms |
+| essay | 32 | 75.0% | 100.0% | 85.7% | 3671 ms |
+| tweet | 32 | 75.0% | 93.8% | 83.3% | 2840 ms |
+| slack | 32 | 70.8% | 100.0% | 82.9% | 3637 ms |
+| cover_letter | 32 | 69.2% | 94.7% | 80.0% | 3244 ms |
 
 ## Where the Fast Path (`claude-haiku-5-5`) Is Weak (Honest Assessment)
 
-1. **False Positives / Over-flagging on Clean Prose**: On clean negative-control texts, `claude-haiku-5-5` passed 93.8% without extra flags (overall precision 76.2%, FP=25). Fast models occasionally offer optional stylistic tweaks on already solid sentences.
-2. **Category-Specific Gaps**: Recall by category on `claude-haiku-5-5` was Correctness 97.5%, Clarity 80.6%, Engagement 64.3%, Delivery 58.3%.
-3. **Latency vs Quality Tradeoff**: Median latency was 3041 ms (p95 5148 ms), well inside the 4 s `/check` budget, whereas larger/thinking models trade higher latency for deeper semantic judgement.
+1. **False Positives / Over-flagging on Clean Prose**: On clean negative-control texts, `claude-haiku-5-5` passed 92.3% without extra flags (overall precision 78.1%, FP=25). Fast models occasionally offer optional stylistic tweaks on already solid sentences.
+2. **Category-Specific Gaps**: Recall by category on `claude-haiku-5-5` was Correctness 97.5%, Clarity 93.5%, Engagement 78.6%, Delivery 83.3%.
+3. **Latency vs Quality Tradeoff**: Median latency was 2775 ms (p95 4858 ms), well inside the 4 s `/check` budget, whereas larger/thinking models trade higher latency for deeper semantic judgement.
 
 ### Sample Fast-Path Misses / Extra Flags
 
-- **email-01**: missed=[in order to (clarity)] extra=[]
-- **email-03**: missed=[just maybe (delivery)] extra=[]
-- **email-04**: missed=[was signed by our legal team (clarity)] extra=[Please be advised that]
-- **email-08**: missed=[] extra=[This is completely unacceptable.]
+- **email-04**: missed=[] extra=[Please be advised that]
+- **email-08**: missed=[Send me the updated numbers immediately. (delivery)] extra=[]
 - **email-14**: missed=[] extra=[made some improvements to]
-- **email-17**: missed=[] extra=[gonna, asap]
-- **email-25**: missed=[] extra=[a very good first impression]
+- **email-17**: missed=[] extra=[gonna]
+- **email-25**: missed=[] extra=[very good]
 - **email-27**: missed=[] extra=[carryover]
+- **email-29**: missed=[] extra=[ so]
+- **essay-09**: missed=[] extra=[provide very important digital access]

@@ -303,7 +303,7 @@ export class QuillEngineServer {
         }
 
         const [rulesSuggestions, aiResult] = await Promise.all([
-          this.deps.rules.check({ text, language, dictionary }),
+          this.deps.rules.check({ text, language, goals, dictionary }),
           analyzeWithAI({
             text,
             language,

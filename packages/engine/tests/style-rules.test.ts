@@ -1,0 +1,128 @@
+import { describe, expect, it } from "vitest";
+import { computeOverallScore, mergeAndRankSuggestions } from "../src/engine/merge.js";
+import { runStyleRules } from "../src/rules/style-rules.js";
+
+describe("Grammarly-grade style rules & calibrated scoring", () => {
+  it("flags wordiness, weak verbs, hedging, and repetitions with exact UTF-16 offsets and explanations", () => {
+    const text =
+      "Hi 🚀 team, in order to finish on time, I just maybe wanted to say we did a review of the plan and it was literally very good and literally fast.";
+    const sugs = runStyleRules({ text });
+
+    const byOrig = new Map(sugs.map((s) => [s.original, s]));
+    expect(byOrig.get("in order to")?.category).toBe("clarity");
+    expect(byOrig.get("in order to")?.replacements).toContain("to");
+    expect(byOrig.get("just maybe")?.category).toBe("delivery");
+    expect(byOrig.get("did a review of")?.category).toBe("engagement");
+    expect(byOrig.get("did a review of")?.replacements).toContain("reviewed");
+    expect(byOrig.get("very good")?.category).toBe("engagement");
+    expect(byOrig.get("very good")?.replacements.length).toBeGreaterThanOrEqual(2);
+    expect(byOrig.get("literally")?.category).toBe("engagement");
+
+    for (const s of sugs) {
+      expect(text.slice(s.start, s.end)).toBe(s.original);
+      expect(s.explanation?.length).toBeGreaterThan(10);
+    }
+  });
+
+  it("ignores code spans, URLs, quoted speech, and personal dictionary entries", () => {
+    const text =
+      'Please check `in order to` and https://example.com/in-order-to and "very good" before we utilize this.';
+    const sugs = runStyleRules({ text, dictionary: ["utilize"] });
+    expect(sugs).toHaveLength(0);
+  });
+
+  it("applies goals-aware delivery rules for formal vs informal writing", () => {
+    const text = "Yo guys, we need to ship this ASAP.";
+    const formalSugs = runStyleRules({
+      text,
+      goals: {
+        audience: "knowledgeable",
+        formality: "formal",
+        domain: "email",
+        intent: "inform",
+      },
+    });
+    expect(formalSugs.some((s) => s.original === "Yo guys" && s.category === "delivery")).toBe(
+      true,
+    );
+
+    const informalSugs = runStyleRules({
+      text,
+      goals: {
+        audience: "general",
+        formality: "informal",
+        domain: "casual",
+        intent: "inform",
+      },
+    });
+    expect(informalSugs.some((s) => s.original === "Yo guys")).toBe(false);
+  });
+
+  it("computes smooth Grammarly-calibrated 0-100 scores and merges replacements", () => {
+    const cleanScore = computeOverallScore([], 50);
+    expect(cleanScore).toBeGreaterThanOrEqual(98);
+
+    const shortWithTwoMinor = computeOverallScore(
+      [
+        {
+          id: "1",
+          start: 0,
+          end: 3,
+          original: "teh",
+          replacements: ["the"],
+          category: "correctness",
+          title: "Spelling",
+          message: "Typo",
+          source: "rules",
+        },
+        {
+          id: "2",
+          start: 10,
+          end: 21,
+          original: "in order to",
+          replacements: ["to"],
+          category: "clarity",
+          title: "Wordy",
+          message: "Wordy",
+          source: "rules",
+        },
+      ],
+      15,
+    );
+    expect(shortWithTwoMinor).toBeGreaterThanOrEqual(75);
+    expect(shortWithTwoMinor).toBeLessThanOrEqual(90);
+
+    const merged = mergeAndRankSuggestions(
+      [
+        {
+          id: "r1",
+          start: 0,
+          end: 7,
+          original: "utilize",
+          replacements: ["use"],
+          category: "clarity",
+          title: "Word choice",
+          message: "Use simpler word.",
+          explanation: "Rule explanation.",
+          source: "rules",
+        },
+      ],
+      [
+        {
+          id: "a1",
+          start: 0,
+          end: 7,
+          original: "utilize",
+          replacements: ["apply", "adopt"],
+          category: "clarity",
+          title: "Simpler verb",
+          message: "Try apply or adopt.",
+          source: "ai",
+        },
+      ],
+    );
+    expect(merged).toHaveLength(1);
+    expect(merged[0].replacements).toEqual(["apply", "adopt", "use"]);
+    expect(merged[0].explanation).toBe("Rule explanation.");
+  });
+});
