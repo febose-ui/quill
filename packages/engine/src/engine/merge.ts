@@ -51,7 +51,7 @@ export function mergeAndRankSuggestions(
   for (const candidate of prioritized) {
     const conflict = accepted.find((existing) => {
       if (!spansOverlap(existing, candidate)) return false;
-      // Same exact span: always dedupe
+      // Same exact span: always dedupe (and merge extra unique replacements/explanation)
       if (
         existing.start === candidate.start &&
         existing.end === candidate.end
@@ -70,7 +70,19 @@ export function mergeAndRankSuggestions(
     });
 
     if (!conflict) {
-      accepted.push(candidate);
+      accepted.push({ ...candidate });
+    } else if (
+      conflict.start === candidate.start &&
+      conflict.end === candidate.end
+    ) {
+      // Enrich the winning suggestion with any extra unique replacements or explanation
+      const mergedReps = Array.from(
+        new Set([...conflict.replacements, ...candidate.replacements]),
+      ).slice(0, 4);
+      conflict.replacements = mergedReps;
+      if (!conflict.explanation && candidate.explanation) {
+        conflict.explanation = candidate.explanation;
+      }
     }
   }
 
@@ -105,10 +117,10 @@ export function computeOverallScore(
   if (suggestions.length === 0) return 99;
 
   const weights: Record<Category, number> = {
-    correctness: 6.5,
-    clarity: 4.0,
-    delivery: 3.0,
-    engagement: 2.5,
+    correctness: 5.0,
+    clarity: 3.0,
+    delivery: 2.5,
+    engagement: 2.0,
   };
 
   let weightedPenalty = 0;
@@ -116,11 +128,11 @@ export function computeOverallScore(
     weightedPenalty += weights[s.category];
   }
 
-  // Normalize penalty relative to document length (minimum denominator 25 words
-  // so a 3-word sentence with 1 typo doesn't drop to 0)
-  const effectiveWords = Math.max(25, wordCount);
-  const densityPenalty = (weightedPenalty / effectiveWords) * 140;
-  const rawScore = 100 - densityPenalty;
+  // Smooth diminishing penalty calibrated like Grammarly:
+  // a 15-word email with 1 typo + 1 clarity note scores ~83, not 41.
+  const effectiveWords = Math.max(60, wordCount);
+  const densityRatio = weightedPenalty / effectiveWords;
+  const rawScore = 100 * Math.exp(-1.45 * densityRatio);
 
-  return Math.round(Math.max(15, Math.min(100, rawScore)));
+  return Math.round(Math.max(20, Math.min(99, rawScore)));
 }

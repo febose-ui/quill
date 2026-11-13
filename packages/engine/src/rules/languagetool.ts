@@ -3,13 +3,15 @@ import fs from "node:fs";
 import path from "node:path";
 import { Agent, fetch as undiciFetch } from "undici";
 import { resolveJavaBinary, SERVER_CONFIG } from "../config.js";
-import type { Category, LanguageOption, Suggestion } from "../types.js";
+import { mergeAndRankSuggestions } from "../engine/merge.js";
+import type { Category, Goals, LanguageOption, Suggestion } from "../types.js";
 import { sha256, suggestionId } from "../utils/hash.js";
 import {
   isInDictionary,
   splitParagraphs,
   type TextParagraph,
 } from "../utils/text.js";
+import { runStyleRules } from "./style-rules.js";
 
 const DISABLED_RULES = [
   "EN_QUOTES",
@@ -199,7 +201,7 @@ export class RulesChecker {
     fs.writeFileSync(
       cfgPath,
       [
-        "maxCheckThreads=8",
+        "maxCheckThreads=10",
         "cacheSize=5000",
         "cacheTTLSeconds=600",
         "pipelineCaching=true",
@@ -525,6 +527,7 @@ export class RulesChecker {
   async check(params: {
     text: string;
     language?: LanguageOption;
+    goals?: Goals;
     dictionary?: string[];
   }): Promise<Suggestion[]> {
     const text = params.text;
@@ -539,10 +542,19 @@ export class RulesChecker {
       return [];
     }
 
+    const styleSuggestions = runStyleRules({
+      text,
+      goals: params.goals,
+      dictionary: params.dictionary,
+    });
+
     const docKey = `${language}:${sha256(text)}`;
     const docHit = this.getDocCache(docKey);
     if (docHit) {
-      return docHit.filter((s) => !isInDictionary(s.original, dictSet));
+      const filteredLt = docHit.filter(
+        (s) => !isInDictionary(s.original, dictSet),
+      );
+      return mergeAndRankSuggestions(filteredLt, styleSuggestions);
     }
 
     // Ensure LanguageTool is running (handles restart if needed)
@@ -552,7 +564,7 @@ export class RulesChecker {
 
     const paragraphs = splitParagraphs(text);
     if (paragraphs.length === 0) {
-      return [];
+      return styleSuggestions;
     }
 
     const resolvedByIndex = new Map<number, RelativeSuggestion[]>();
@@ -569,8 +581,8 @@ export class RulesChecker {
     }
 
     if (uncached.length > 0) {
-      // Partition uncached paragraphs into up to 8 concurrent batches for sub-300ms latency on 1,000+ words
-      const numWorkers = Math.min(8, uncached.length);
+      // Partition uncached paragraphs into up to 10 concurrent batches for sub-300ms latency on 1,000+ words
+      const numWorkers = Math.min(10, uncached.length);
       const batchSize = Math.ceil(uncached.length / numWorkers);
       const batches: TextParagraph[][] = [];
       for (let i = 0; i < uncached.length; i += batchSize) {
@@ -613,6 +625,9 @@ export class RulesChecker {
 
     this.setDocCache(docKey, allSuggestions);
 
-    return allSuggestions.filter((s) => !isInDictionary(s.original, dictSet));
+    const filteredLt = allSuggestions.filter(
+      (s) => !isInDictionary(s.original, dictSet),
+    );
+    return mergeAndRankSuggestions(filteredLt, styleSuggestions);
   }
 }

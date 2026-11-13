@@ -9,21 +9,21 @@ import { completeChat, streamChatCompletion } from "./client.js";
 
 const MODE_INSTRUCTIONS: Record<RewriteMode, string> = {
   improve:
-    "Improve clarity, grammar, flow, and phrasing while preserving the original meaning and voice.",
+    "Polish clarity, grammar, flow, and word choice while keeping the author's meaning, tone, and structure intact.",
   shorten:
-    "Make the text noticeably more concise and punchy while retaining every key fact and intention.",
+    "Make the text 30-45% shorter and punchier while keeping every key fact, name, number, and call to action.",
   expand:
-    "Expand the text with clear supporting detail, smoother transitions, and fuller phrasing while staying faithful to the core message.",
+    "Elaborate naturally with helpful supporting detail and smooth transitions while staying faithful to the original point.",
   formal:
-    "Rewrite in a polished, formal, professional register suitable for executive, academic, or official communication.",
+    "Rewrite in a polished, formal register suitable for executive, academic, or official communication.",
   casual:
-    "Rewrite in a relaxed, natural, conversational tone without slang that obscures meaning.",
+    "Rewrite in a natural, conversational, relaxed tone that sounds human and effortless.",
   confident:
-    "Rewrite with strong, decisive, assertive language. Remove hedging words (like 'just', 'maybe', 'I think', 'sorry') and weak passive constructions.",
+    "Rewrite with strong, decisive, active-voice phrasing. Remove hedging ('just', 'maybe', 'I think', 'sorry') and tentative qualifiers.",
   friendly:
-    "Rewrite in a warm, approachable, empathetic, and collaborative tone.",
+    "Rewrite in a warm, approachable, helpful tone without sounding overly cheesy or informal.",
   simplify:
-    "Simplify vocabulary and break down complex sentences so any reader can understand it effortlessly.",
+    "Simplify vocabulary and break long sentences into crisp, easy-to-scan statements (around 6th-8th grade readability).",
   custom:
     "Follow the user's custom instruction accurately while keeping the writing clean and natural.",
 };
@@ -51,10 +51,11 @@ export async function streamRewrite(params: {
         : "";
 
   const system = [
-    "You are Quill, an expert writing assistant.",
+    "You are Quill, an expert writing editor.",
     `Task: ${modeRule}${customLine}`,
     formatGoals(params.goals),
-    "Return ONLY the rewritten text itself. Do not include commentary, quotation marks around the output, or markdown code fences unless present in the original.",
+    "Preserve original paragraph breaks, bullet points, URLs, @mentions, and emojis when appropriate.",
+    "Return ONLY the rewritten text—never add preamble (like 'Here is...'), surrounding quotation marks, or markdown code fences unless present in the original.",
   ].join("\n");
 
   return streamChatCompletion({
