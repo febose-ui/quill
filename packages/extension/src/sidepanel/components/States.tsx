@@ -84,11 +84,11 @@ export function Offline({ engineUrl, onRetry, retrying }: { engineUrl: string; o
       </div>
       <ol class="sp-steps">
         <li>
-          <span>In a terminal, in the Quill repository, run:</span>
+          <span>In Terminal, run (and keep the window open):</span>
           <CommandLine cmd={ENGINE_HELP.command} copied={copied === ENGINE_HELP.command} onCopy={copy} />
         </li>
         <li>
-          <span>First time? Set it up once with:</span>
+          <span>First time on this Mac? This sets it up and starts it:</span>
           <CommandLine cmd={ENGINE_HELP.setupCommand} copied={copied === ENGINE_HELP.setupCommand} onCopy={copy} />
         </li>
         <li><span>Press Retry. Full instructions: <code>{ENGINE_HELP.readme}</code></span></li>

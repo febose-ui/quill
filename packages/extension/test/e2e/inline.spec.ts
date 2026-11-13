@@ -2,7 +2,7 @@
 // offline state, debouncing, fixed containers, side-panel commands.
 import { test, expect, QUILL } from "./harness";
 import type { Locator, Page } from "@playwright/test";
-import { PANEL_PORT } from "../../src/shared/messages";
+import { panelPort } from "./panel-port";
 
 const ERR = "I recieve teh letter tomorow. This is very good.";
 const RED = "rgb(229, 72, 77)";
@@ -465,37 +465,6 @@ test("badge setting off hides the badge; small fields get none", async ({ page, 
 });
 
 // ------------------------------------------------------------------ side panel link
-
-/** Open a side-panel-like extension page and talk to the hub over the panel port. */
-async function panelPort(page: Page, ext: { url(p: string): string; tabIdOf(p: Page): Promise<number> }, context: import("@playwright/test").BrowserContext) {
-  const tabId = await ext.tabIdOf(page);
-  const panel = await context.newPage();
-  await panel.goto(ext.url(`popup.html`));
-  await panel.evaluate(([tabId, name]) => {
-    const w = window as unknown as { __port: chrome.runtime.Port; __states: unknown[]; __results: unknown[] };
-    w.__states = [];
-    w.__results = [];
-    w.__port = chrome.runtime.connect({ name: name as string });
-    w.__port.onMessage.addListener((m: { type: string; state?: unknown }) => {
-      if (m.type === "state") w.__states.push(m.state);
-      else w.__results.push(m);
-    });
-    w.__port.postMessage({ type: "subscribe", tabId });
-  }, [tabId, PANEL_PORT] as const);
-  return {
-    tabId,
-    panel,
-    lastState: () => panel.evaluate(() => { const s = (window as unknown as { __states: any[] }).__states; return s[s.length - 1] ?? null; }),
-    async command(command: unknown) {
-      return panel.evaluate(([tabId, command]) => new Promise((resolve) => {
-        const w = window as unknown as { __port: chrome.runtime.Port; __results: unknown[] };
-        const n = w.__results.length;
-        w.__port.postMessage({ type: "command", tabId, command });
-        const t = setInterval(() => { if (w.__results.length > n) { clearInterval(t); resolve(w.__results[n]); } }, 20);
-      }), [tabId, command] as const);
-    },
-  };
-}
 
 test("publishes DocState and fixes all correctness issues via the side panel command path", async ({ page, fixture, ext, context }) => {
   await page.goto(fixture("basic.html"));

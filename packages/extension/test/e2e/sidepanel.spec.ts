@@ -175,7 +175,7 @@ test.describe("side panel", () => {
     await expect(page.locator("#ta")).toHaveValue("I receive teh letter.");
   });
 
-  test("[inline] Fix all correctness applies every fix with one click", async ({ page, ext, fixture }) => {
+  test("[inline] Fix all correctness applies every fix with one click", async ({ page, ext, fixture, engine }) => {
     await page.goto(fixture("basic.html"));
     const panel = await openPanel(ext, page);
     await page.bringToFront();
@@ -186,7 +186,9 @@ test.describe("side panel", () => {
     await panel.getByTestId("fix-all").click();
     await expect(panel.locator(".sp-hint")).toHaveText("Press Ctrl/Cmd+Z in the text box to undo");
     await expect(page.locator("#ta")).toHaveValue("I receive the letter.");
-    await expect(panel.getByTestId("state-clean")).toContainText("Looking sharp — no issues found.", { timeout: 10_000 });
+    // A real engine may still have style notes on the corrected text; correctness must be clear.
+    if (engine.real) await expect(panel.locator('.sp-card[data-category="correctness"]')).toHaveCount(0, { timeout: 20_000 });
+    else await expect(panel.getByTestId("state-clean")).toContainText("Looking sharp — no issues found.", { timeout: 10_000 });
     await expect(panel.getByTestId("score")).toHaveAttribute("aria-label", /Overall score \d+ out of 100/);
   });
 

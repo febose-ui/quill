@@ -4,6 +4,8 @@ import { isBlock } from "../adapters/textModel";
 
 export const GMAIL_CONTEXT_BUDGET = 6000;
 export const PAGE_CONTEXT_BUDGET = 4000;
+/** How many posts before a reply box make up the thread (question + latest answers). */
+export const MAX_THREAD_POSTS = 4;
 
 const SKIP_TAGS = new Set([
   "SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE", "SVG", "CANVAS", "IFRAME", "INPUT", "TEXTAREA", "SELECT",
@@ -186,19 +188,23 @@ export function tweetContext(field: Element, doc: Document = field.ownerDocument
  * Quotes nested inside an earlier comment resolve to that whole comment.
  */
 export function postContext(field: Element, doc: Document = field.ownerDocument): string | null {
-  const cands = Array.from(doc.querySelectorAll('article, blockquote, [role="article"]'))
+  const SEL = 'article, blockquote, [role="article"]';
+  const cands = Array.from(doc.querySelectorAll(SEL))
     .filter((c) => !contains(field, c) && c !== field && (follows(c, field) || contains(c, field)));
-  for (let i = cands.length - 1; i >= 0; i--) {
+  // Outermost posts before the field (a quote inside a post is part of that post), newest last.
+  const posts: Element[] = [];
+  for (let i = cands.length - 1; i >= 0 && posts.length < MAX_THREAD_POSTS; i--) {
     let c = cands[i];
-    // Climb to the outermost earlier candidate that does not also contain the field.
-    for (let p = c.parentElement?.closest('article, blockquote, [role="article"]'); p; p = p.parentElement?.closest('article, blockquote, [role="article"]')) {
+    for (let p = c.parentElement?.closest(SEL); p; p = p.parentElement?.closest(SEL)) {
       if (contains(p, field)) break;
       c = p;
     }
-    const text = readableText(c);
-    if (text.replace(/\s+/g, "").length >= 12) return trimHead(text, PAGE_CONTEXT_BUDGET);
+    if (posts.some((x) => x === c || contains(x, c))) continue;
+    if (readableText(c).replace(/\s+/g, "").length >= 12) posts.unshift(c);
   }
-  return null;
+  if (!posts.length) return null;
+  // The thread oldest-first; when long, the oldest part is what gets cut.
+  return trimTail(posts.map((c) => readableText(c)).join("\n\n"), PAGE_CONTEXT_BUDGET);
 }
 
 /** Text of main/article content just before the field (the last ~4,000 chars of it). */

@@ -2,6 +2,7 @@
 import type { Page } from "@playwright/test";
 import { test, expect, QUILL, type EngineHandle } from "./harness";
 import { rewrite as mockRewrite } from "../mock-engine/rules.mjs";
+import { trackEngineRequests, type EngineRequest } from "./engine-requests";
 
 const BTN = `${QUILL} .q-rw-btn`;
 const PANEL = `${QUILL} .q-rw-panel`;
@@ -57,10 +58,12 @@ async function runMode(page: Page, mode: string) {
 
 const outText = (page: Page) => page.evaluate(() => document.querySelector("quill-root")?.shadowRoot?.querySelector(".q-rw-out")?.textContent ?? "");
 
-async function requests(engine: EngineHandle, path: string): Promise<{ path: string; body: any }[]> {
-  const all = (await (await fetch(`${engine.url}/__mock/requests`)).json()) as { path: string; body: any }[];
-  return all.filter((r) => r.path === path);
-}
+/** Requests the engine received in this test (mock log or service-worker capture). */
+let requests: (engine: EngineHandle, path: string) => Promise<EngineRequest[]>;
+test.beforeEach(async ({ context, engine }) => {
+  const get = trackEngineRequests(context, engine);
+  requests = (_engine, path) => get(path);
+});
 
 const value = (page: Page, sel: string) => page.locator(sel).evaluate((el) => (el as HTMLTextAreaElement).value);
 const blocks = (page: Page, sel: string) => page.locator(sel).evaluate((el) => Array.from(el.children).map((c) => c.textContent));

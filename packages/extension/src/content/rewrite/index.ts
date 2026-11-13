@@ -297,6 +297,8 @@ export function startRewrite(ctx: ContentContext): ContentController {
       const edit = plan(cur, loc);
       const ok = await cur.adapter.replaceRange(edit.start, edit.end, edit.text);
       if (!ok) return FAILED;
+      // The draft is in the box now: no pill over it until the box is focused again.
+      pillDismissed = root;
       afterApply(root);
       closePanel(false);
       return null;
@@ -344,6 +346,8 @@ export function startRewrite(ctx: ContentContext): ContentController {
       const edit = planReplyInsert(cur.adapter.kind, cur.adapter.text, cur.adapter.text === oldText ? caret : null, result);
       const ok = await cur.adapter.replaceRange(edit.start, edit.end, edit.text);
       if (!ok) return FAILED;
+      // The draft is in the box now: no pill over it until the box is focused again.
+      pillDismissed = root;
       afterApply(root);
       closePanel(false);
       return null;

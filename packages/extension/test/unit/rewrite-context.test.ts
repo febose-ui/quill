@@ -104,10 +104,20 @@ describe("X-like page", () => {
 describe("other pages", () => {
   const d = fixture("rewrite-forum.html");
   const field = d.getElementById("reply")!;
-  it("uses the closest preceding article (whole, including its quote)", () => {
+  it("uses the thread before the field: the question, then the answer (with its quote, not repeated)", () => {
     const c = postContext(field, d)!;
-    expect(c).toBe("support_team\nYes! Offline mode is on by default in version 4.2 and later. Changes sync when you reconnect.\nTip: check Settings > Sync to see pending changes.");
+    expect(c).toBe("morgan_dev\nDoes the app support offline sync?\nI travel a lot and need my notes on the plane. Does the desktop app keep working offline and sync later?\n\nsupport_team\nYes! Offline mode is on by default in version 4.2 and later. Changes sync when you reconnect.\nTip: check Settings > Sync to see pending changes.");
+    expect(c).not.toContain("Hidden menu text");
     expect(buildReplyContext(field, "forum.example").source).toBe("post");
+  });
+  it("keeps the latest posts of a long thread and cuts the oldest", () => {
+    const posts = Array.from({ length: 8 }, (_, i) => `<article><p>Post ${i + 1}: ${"lorem ipsum ".repeat(i === 7 ? 10 : 120)}</p></article>`).join("");
+    const p = html(`${posts}<textarea id="f"></textarea>`);
+    const c = postContext(p.getElementById("f")!, p)!;
+    expect(c.length).toBeLessThanOrEqual(4000);
+    expect(c).not.toContain("Post 4:");
+    expect(c).toContain("Post 8:");
+    expect(c.startsWith("…")).toBe(true);
   });
   it("an enclosing article counts as the post being answered", () => {
     const p = html(`<article id="a"><p>The original post text is right here.</p><form><textarea id="f"></textarea></form></article><article><p>A later post, after the field.</p></article>`);
