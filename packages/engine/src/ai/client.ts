@@ -1,0 +1,320 @@
+import { Agent, fetch as undiciFetch } from "undici";
+import { getModelSpec, getProxyApiKey, MODELS_CONFIG } from "../config.js";
+import type { Quality } from "../types.js";
+
+export type ChatMessage = {
+  role: "system" | "user" | "assistant";
+  content: string;
+};
+
+export type StreamOptions = {
+  quality?: Quality;
+  modelOverride?: string;
+  messages: ChatMessage[];
+  temperature?: number;
+  maxTokens?: number;
+  signal?: AbortSignal;
+  onDelta: (delta: string) => void;
+  onModelUsed?: (model: string, fellBack: boolean) => void;
+};
+
+export type CompleteOptions = Omit<StreamOptions, "onDelta"> & {
+  totalTimeoutMs?: number;
+};
+
+const proxyAgent = new Agent({
+  keepAliveTimeout: 60_000,
+  keepAliveMaxTimeout: 300_000,
+  connections: 16,
+  pipelining: 1,
+});
+
+export class ProxyAuthError extends Error {
+  constructor(message = "CLIProxyAPI key not configured") {
+    super(message);
+    this.name = "ProxyAuthError";
+  }
+}
+
+export class ProxyUpstreamError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = "ProxyUpstreamError";
+    this.status = status;
+  }
+}
+
+export function closeProxyAgent(): Promise<void> {
+  return proxyAgent.close();
+}
+
+export async function checkProxyHealth(timeoutMs = 1500): Promise<boolean> {
+  const key = getProxyApiKey();
+  if (!key) return false;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await undiciFetch(`${MODELS_CONFIG.proxyBaseUrl}/models`, {
+      method: "GET",
+      headers: { Authorization: `Bearer ${key}` },
+      dispatcher: proxyAgent,
+      signal: controller.signal,
+    });
+    return res.ok;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function streamSingleModel(params: {
+  model: string;
+  apiKey: string;
+  messages: ChatMessage[];
+  temperature: number;
+  maxTokens: number;
+  ttftTimeoutMs?: number;
+  signal?: AbortSignal;
+  onDelta: (delta: string) => void;
+}): Promise<void> {
+  const {
+    model,
+    apiKey,
+    messages,
+    temperature,
+    maxTokens,
+    ttftTimeoutMs,
+    signal,
+    onDelta,
+  } = params;
+
+  const localController = new AbortController();
+  let timedOutBeforeFirstToken = false;
+  let receivedFirstToken = false;
+
+  const onParentAbort = () => localController.abort(signal?.reason);
+  if (signal) {
+    if (signal.aborted) {
+      throw new DOMException("Aborted", "AbortError");
+    }
+    signal.addEventListener("abort", onParentAbort, { once: true });
+  }
+
+  let ttftTimer: NodeJS.Timeout | undefined;
+  if (ttftTimeoutMs && ttftTimeoutMs > 0) {
+    ttftTimer = setTimeout(() => {
+      if (!receivedFirstToken) {
+        timedOutBeforeFirstToken = true;
+        localController.abort(new Error("TTFT timeout"));
+      }
+    }, ttftTimeoutMs);
+  }
+
+  try {
+    const res = await undiciFetch(
+      `${MODELS_CONFIG.proxyBaseUrl}/chat/completions`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model,
+          messages,
+          temperature,
+          max_tokens: maxTokens,
+          stream: true,
+        }),
+        dispatcher: proxyAgent,
+        signal: localController.signal,
+      },
+    );
+
+    if (!res.ok) {
+      let errText = "";
+      try {
+        errText = (await res.text()).slice(0, 300);
+      } catch {
+        errText = res.statusText;
+      }
+      throw new ProxyUpstreamError(
+        res.status,
+        `Upstream model ${model} failed (${res.status}): ${errText}`,
+      );
+    }
+
+    if (!res.body) {
+      throw new ProxyUpstreamError(502, "Upstream response has no body");
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+
+      let newlineIdx: number;
+      while ((newlineIdx = buffer.indexOf("\n")) !== -1) {
+        const line = buffer.slice(0, newlineIdx).trim();
+        buffer = buffer.slice(newlineIdx + 1);
+        if (!line || line.startsWith(":")) continue;
+        if (!line.startsWith("data:")) continue;
+
+        const payload = line.slice(5).trim();
+        if (payload === "[DONE]") {
+          return;
+        }
+        try {
+          const parsed = JSON.parse(payload) as {
+            error?: { message?: string };
+            choices?: Array<{
+              delta?: { content?: string; reasoning_content?: string };
+              message?: { content?: string };
+            }>;
+          };
+          if (parsed.error) {
+            throw new ProxyUpstreamError(
+              502,
+              parsed.error.message ?? "Upstream stream error",
+            );
+          }
+          const choice = parsed.choices?.[0];
+          const delta = choice?.delta?.content ?? choice?.message?.content;
+          if (typeof delta === "string" && delta.length > 0) {
+            if (!receivedFirstToken) {
+              receivedFirstToken = true;
+              if (ttftTimer) clearTimeout(ttftTimer);
+            }
+            onDelta(delta);
+          } else if (
+            !receivedFirstToken &&
+            typeof choice?.delta?.reasoning_content === "string" &&
+            choice.delta.reasoning_content.length > 0
+          ) {
+            // Model is actively streaming reasoning tokens; reset TTFT timeout
+            receivedFirstToken = true;
+            if (ttftTimer) clearTimeout(ttftTimer);
+          }
+        } catch (err) {
+          if (err instanceof ProxyUpstreamError) throw err;
+          // Ignore malformed keepalive/partial lines
+        }
+      }
+    }
+  } catch (err) {
+    if (timedOutBeforeFirstToken) {
+      throw new ProxyUpstreamError(
+        504,
+        `Model ${model} exceeded ${ttftTimeoutMs}ms TTFT timeout`,
+      );
+    }
+    throw err;
+  } finally {
+    if (ttftTimer) clearTimeout(ttftTimer);
+    if (signal) {
+      signal.removeEventListener("abort", onParentAbort);
+    }
+  }
+}
+
+export async function streamChatCompletion(
+  options: StreamOptions,
+): Promise<{ model: string; fellBack: boolean }> {
+  const apiKey = getProxyApiKey();
+  if (!apiKey) {
+    throw new ProxyAuthError(
+      "CLIProxyAPI key missing in /opt/homebrew/etc/cliproxyapi.conf",
+    );
+  }
+
+  const quality = options.quality ?? "fast";
+  const spec = getModelSpec(quality);
+  const primaryModel = options.modelOverride ?? spec.primary;
+  const fallbackModel = options.modelOverride ? null : spec.fallback;
+  const temperature = options.temperature ?? 0.3;
+  const maxTokens = options.maxTokens ?? 2048;
+
+  let emittedAnyDelta = false;
+  const wrappedOnDelta = (delta: string) => {
+    emittedAnyDelta = true;
+    options.onDelta(delta);
+  };
+
+  try {
+    await streamSingleModel({
+      model: primaryModel,
+      apiKey,
+      messages: options.messages,
+      temperature,
+      maxTokens,
+      ttftTimeoutMs:
+        quality === "fast" && !options.modelOverride
+          ? spec.ttftTimeoutMs
+          : undefined,
+      signal: options.signal,
+      onDelta: wrappedOnDelta,
+    });
+    options.onModelUsed?.(primaryModel, false);
+    return { model: primaryModel, fellBack: false };
+  } catch (err) {
+    // Never fall back if caller aborted or we already streamed partial tokens
+    if (options.signal?.aborted || emittedAnyDelta || !fallbackModel) {
+      throw err;
+    }
+
+    await streamSingleModel({
+      model: fallbackModel,
+      apiKey,
+      messages: options.messages,
+      temperature,
+      maxTokens,
+      signal: options.signal,
+      onDelta: options.onDelta,
+    });
+    options.onModelUsed?.(fallbackModel, true);
+    return { model: fallbackModel, fellBack: true };
+  }
+}
+
+export async function completeChat(
+  options: CompleteOptions,
+): Promise<{ text: string; model: string; fellBack: boolean }> {
+  const controller = new AbortController();
+  const onParentAbort = () => controller.abort(options.signal?.reason);
+  if (options.signal) {
+    if (options.signal.aborted) {
+      throw new DOMException("Aborted", "AbortError");
+    }
+    options.signal.addEventListener("abort", onParentAbort, { once: true });
+  }
+
+  let timeoutTimer: NodeJS.Timeout | undefined;
+  if (options.totalTimeoutMs && options.totalTimeoutMs > 0) {
+    timeoutTimer = setTimeout(() => {
+      controller.abort(new Error("AI request timed out"));
+    }, options.totalTimeoutMs);
+  }
+
+  let output = "";
+  try {
+    const result = await streamChatCompletion({
+      ...options,
+      signal: controller.signal,
+      onDelta: (d) => {
+        output += d;
+      },
+    });
+    return { text: output, ...result };
+  } finally {
+    if (timeoutTimer) clearTimeout(timeoutTimer);
+    if (options.signal) {
+      options.signal.removeEventListener("abort", onParentAbort);
+    }
+  }
+}

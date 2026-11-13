@@ -1,0 +1,601 @@
+import { type ChildProcess, spawn } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { Agent, fetch as undiciFetch } from "undici";
+import { resolveJavaBinary, SERVER_CONFIG } from "../config.js";
+import type { Category, LanguageOption, Suggestion } from "../types.js";
+import { sha256, suggestionId } from "../utils/hash.js";
+import {
+  isInDictionary,
+  splitParagraphs,
+  type TextParagraph,
+} from "../utils/text.js";
+
+const DISABLED_RULES = [
+  "EN_QUOTES",
+  "DASH_RULE",
+  "ELLIPSIS",
+  "WORD_CONTAINS_UNDERSCORE",
+  "MULTIPLICATION_SIGN",
+  "ARROWS",
+  "PLUS_MINUS",
+  "COPYRIGHT",
+  "TRADEMARK",
+  "UNLIKELY_OPENING_PUNCTUATION",
+].join(",");
+
+type LtMatch = {
+  offset: number;
+  length: number;
+  message: string;
+  shortMessage?: string;
+  replacements?: Array<{ value: string }>;
+  rule?: {
+    id?: string;
+    description?: string;
+    issueType?: string;
+    category?: {
+      id?: string;
+      name?: string;
+    };
+  };
+};
+
+type LtCheckResponse = {
+  matches?: LtMatch[];
+  language?: {
+    detectedLanguage?: {
+      code?: string;
+    };
+  };
+};
+
+type RelativeSuggestion = Omit<Suggestion, "id">;
+
+export function mapLanguageToolCategory(match: LtMatch): Category {
+  const catId = (match.rule?.category?.id ?? "").toUpperCase();
+  const ruleId = (match.rule?.id ?? "").toUpperCase();
+  const issueType = (match.rule?.issueType ?? "").toLowerCase();
+
+  // Delivery: tone, register, formality, slang, inclusive language
+  if (
+    catId.includes("COLLOQUIAL") ||
+    catId.includes("SLANG") ||
+    catId.includes("PROFANITY") ||
+    catId.includes("GENDER") ||
+    catId.includes("INCLUSIVE") ||
+    catId.includes("REGISTER") ||
+    catId.includes("TONE") ||
+    catId.includes("ARCHAI") ||
+    ruleId.includes("INFORMAL") ||
+    ruleId.includes("PROFANITY") ||
+    ruleId.includes("OFFENSIVE") ||
+    ruleId.includes("SEXIST") ||
+    issueType === "register"
+  ) {
+    return "delivery";
+  }
+
+  // Engagement: repetitions, weak/cliche phrasing, variety
+  if (
+    catId.includes("REPETITION") ||
+    catId.includes("CREATIVE") ||
+    catId.includes("CLICHE") ||
+    catId.includes("COLLOCATION") ||
+    ruleId.includes("WORD_REPEAT") ||
+    ruleId.includes("REP_") ||
+    ruleId.includes("CLICHE") ||
+    ruleId.includes("WEAK_") ||
+    issueType === "duplication" && catId.includes("STYLE")
+  ) {
+    return "engagement";
+  }
+
+  // Clarity: redundancy, wordiness, plain English, passive voice, style
+  if (
+    catId.includes("REDUNDANCY") ||
+    catId.includes("PLAIN_ENGLISH") ||
+    catId.includes("STYLE") ||
+    catId.includes("WIKIPEDIA") ||
+    ruleId.includes("PASSIVE") ||
+    ruleId.includes("WORDY") ||
+    ruleId.includes("TOO_LONG_SENTENCE") ||
+    ruleId.includes("REDUNDAN") ||
+    issueType === "style"
+  ) {
+    return "clarity";
+  }
+
+  // Everything else (typos, spelling, grammar, punctuation, casing, confused words)
+  return "correctness";
+}
+
+function buildShortTitle(match: LtMatch, category: Category): string {
+  const issueType = (match.rule?.issueType ?? "").toLowerCase();
+  const catName = match.rule?.category?.name?.trim();
+
+  if (issueType === "misspelling") return "Spelling";
+  if (issueType === "typographical") return "Punctuation";
+  if (issueType === "duplication") return "Repeated word";
+  if (catName && catName.length <= 36) return catName;
+
+  switch (category) {
+    case "correctness":
+      return "Grammar & spelling";
+    case "clarity":
+      return "Clarity";
+    case "engagement":
+      return "Word choice";
+    case "delivery":
+      return "Tone & register";
+  }
+}
+
+export class RulesChecker {
+  private ltUrl: string;
+  private ltHost: string;
+  private ltPort: number;
+  private ltDir: string;
+  private proc: ChildProcess | null = null;
+  private startingPromise: Promise<void> | null = null;
+  private agent = new Agent({
+    connections: 16,
+    keepAliveTimeout: 60_000,
+    keepAliveMaxTimeout: 300_000,
+    pipelining: 1,
+  });
+
+  // Paragraph cache: `${lang}:${sha256(paragraphText)}` -> RelativeSuggestion[]
+  private paraCache = new Map<string, RelativeSuggestion[]>();
+  private readonly maxParaCache = 3000;
+
+  // Full text cache: `${lang}:${sha256(fullText)}` -> Suggestion[]
+  private docCache = new Map<string, Suggestion[]>();
+  private readonly maxDocCache = 200;
+
+  constructor(opts?: { ltHost?: string; ltPort?: number; ltDir?: string }) {
+    this.ltHost = opts?.ltHost ?? SERVER_CONFIG.ltHost;
+    this.ltPort = opts?.ltPort ?? SERVER_CONFIG.ltPort;
+    this.ltDir = opts?.ltDir ?? SERVER_CONFIG.ltDir;
+    this.ltUrl =
+      process.env.QUILL_LT_URL ?? `http://${this.ltHost}:${this.ltPort}`;
+  }
+
+  async start(): Promise<void> {
+    if (this.startingPromise) return this.startingPromise;
+    this.startingPromise = this.doStart();
+    try {
+      await this.startingPromise;
+    } finally {
+      this.startingPromise = null;
+    }
+  }
+
+  private async doStart(): Promise<void> {
+    // If an LT instance is already healthy on the target URL, reuse it
+    if (await this.isHealthy()) {
+      await this.warmup();
+      return;
+    }
+
+    const jarPath = path.join(this.ltDir, "languagetool-server.jar");
+    if (!fs.existsSync(jarPath)) {
+      throw new Error(
+        `LanguageTool server jar not found at ${jarPath}. Run scripts/setup.sh first.`,
+      );
+    }
+
+    const javaBin = resolveJavaBinary();
+    if (!javaBin) {
+      throw new Error(
+        "No working Java runtime found. Install OpenJDK 21 (e.g. brew install openjdk@21).",
+      );
+    }
+
+    const dataDir = path.dirname(SERVER_CONFIG.dbPath);
+    fs.mkdirSync(dataDir, { recursive: true });
+    const cfgPath = path.join(dataDir, "languagetool.properties");
+    fs.writeFileSync(
+      cfgPath,
+      [
+        "maxCheckThreads=8",
+        "cacheSize=5000",
+        "cacheTTLSeconds=600",
+        "pipelineCaching=true",
+        "maxPipelinePoolSize=32",
+        "pipelineExpireTimeInSeconds=3600",
+        "maxTextLength=200000",
+        "maxTextHardLength=200000",
+      ].join("\n"),
+      "utf8",
+    );
+
+    const proc = spawn(
+      javaBin,
+      [
+        "-Xms256m",
+        "-Xmx1024m",
+        "-cp",
+        jarPath,
+        "org.languagetool.server.HTTPServer",
+        "--config",
+        cfgPath,
+        "--port",
+        String(this.ltPort),
+      ],
+      {
+        cwd: this.ltDir,
+        stdio: ["ignore", "pipe", "pipe"],
+      },
+    );
+
+    this.proc = proc;
+    let stderrTail = "";
+    proc.stderr?.on("data", (chunk: Buffer) => {
+      stderrTail = (stderrTail + chunk.toString("utf8")).slice(-1000);
+    });
+    proc.on("exit", () => {
+      if (this.proc === proc) {
+        this.proc = null;
+      }
+    });
+
+    const deadline = Date.now() + 25_000;
+    while (Date.now() < deadline) {
+      if (proc.exitCode !== null) {
+        throw new Error(
+          `LanguageTool exited prematurely (${proc.exitCode}): ${stderrTail}`,
+        );
+      }
+      if (await this.isHealthy()) {
+        await this.warmup();
+        return;
+      }
+      await new Promise((r) => setTimeout(r, 200));
+    }
+
+    throw new Error(
+      `LanguageTool did not become healthy on port ${this.ltPort}: ${stderrTail}`,
+    );
+  }
+
+  private async warmup(): Promise<void> {
+    const samples: Array<{ text: string; language: LanguageOption }> = [
+      {
+        text: "Warmup text for American English grammar and spelling pipeline.",
+        language: "en-US",
+      },
+      {
+        text: "Warmup text for British English grammar and spelling pipeline.",
+        language: "en-GB",
+      },
+    ];
+    await Promise.all(
+      samples.map((s) =>
+        this.queryLanguageTool(s.text, s.language).catch(() => []),
+      ),
+    );
+  }
+
+  async stop(): Promise<void> {
+    if (this.proc) {
+      const p = this.proc;
+      this.proc = null;
+      p.kill("SIGTERM");
+      await new Promise<void>((resolve) => {
+        const timer = setTimeout(() => {
+          try {
+            p.kill("SIGKILL");
+          } catch {}
+          resolve();
+        }, 3000);
+        p.once("exit", () => {
+          clearTimeout(timer);
+          resolve();
+        });
+      });
+    }
+    await this.agent.close();
+  }
+
+  async isHealthy(): Promise<boolean> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 1000);
+    try {
+      const res = await undiciFetch(`${this.ltUrl}/v2/languages`, {
+        method: "GET",
+        dispatcher: this.agent,
+        signal: controller.signal,
+      });
+      return res.ok;
+    } catch {
+      return false;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  clearCaches(): void {
+    this.paraCache.clear();
+    this.docCache.clear();
+  }
+
+  private getParaCache(key: string): RelativeSuggestion[] | undefined {
+    const hit = this.paraCache.get(key);
+    if (!hit) return undefined;
+    this.paraCache.delete(key);
+    this.paraCache.set(key, hit);
+    return hit;
+  }
+
+  private setParaCache(key: string, value: RelativeSuggestion[]): void {
+    if (this.paraCache.has(key)) this.paraCache.delete(key);
+    this.paraCache.set(key, value);
+    if (this.paraCache.size > this.maxParaCache) {
+      const oldest = this.paraCache.keys().next().value;
+      if (oldest !== undefined) this.paraCache.delete(oldest);
+    }
+  }
+
+  private getDocCache(key: string): Suggestion[] | undefined {
+    const hit = this.docCache.get(key);
+    if (!hit) return undefined;
+    this.docCache.delete(key);
+    this.docCache.set(key, hit);
+    return hit;
+  }
+
+  private setDocCache(key: string, value: Suggestion[]): void {
+    if (this.docCache.has(key)) this.docCache.delete(key);
+    this.docCache.set(key, value);
+    if (this.docCache.size > this.maxDocCache) {
+      const oldest = this.docCache.keys().next().value;
+      if (oldest !== undefined) this.docCache.delete(oldest);
+    }
+  }
+
+  private async queryLanguageTool(
+    text: string,
+    language: LanguageOption,
+  ): Promise<LtMatch[]> {
+    const form = new URLSearchParams();
+    form.set("text", text);
+    form.set("language", language);
+    if (language === "auto") {
+      form.set("preferredVariants", "en-US,en-GB");
+    }
+    form.set("level", "picky");
+    form.set("disabledRules", DISABLED_RULES);
+
+    const res = await undiciFetch(`${this.ltUrl}/v2/check`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: form.toString(),
+      dispatcher: this.agent,
+    });
+
+    if (!res.ok) {
+      throw new Error(`LanguageTool returned HTTP ${res.status}`);
+    }
+
+    const data = (await res.json()) as LtCheckResponse;
+    return data.matches ?? [];
+  }
+
+  private toRelativeSuggestions(
+    paragraphText: string,
+    matches: LtMatch[],
+  ): RelativeSuggestion[] {
+    const out: RelativeSuggestion[] = [];
+    for (const match of matches) {
+      let start = match.offset;
+      let end = match.offset + match.length;
+
+      // Some punctuation/spacing rules emit 0-length insertion spans; expand to 1 adjacent char if possible
+      if (end === start && paragraphText.length > 0) {
+        if (start < paragraphText.length) {
+          end = start + 1;
+        } else if (start > 0) {
+          start = start - 1;
+        }
+      }
+
+      if (start < 0 || end <= start || end > paragraphText.length) {
+        continue;
+      }
+
+      const original = paragraphText.slice(start, end);
+      if (!original) continue;
+
+      const replacements = (match.replacements ?? [])
+        .map((r) => r.value)
+        .filter((v) => typeof v === "string" && v !== original)
+        .slice(0, 5);
+
+      const category = mapLanguageToolCategory(match);
+      const title = buildShortTitle(match, category);
+      const message =
+        match.message?.trim() ||
+        match.shortMessage?.trim() ||
+        match.rule?.description?.trim() ||
+        "Check this phrasing.";
+
+      out.push({
+        start,
+        end,
+        original,
+        replacements,
+        category,
+        title,
+        message,
+        ...(match.rule?.description && match.rule.description !== message
+          ? { explanation: match.rule.description }
+          : {}),
+        source: "rules",
+      });
+    }
+    return out;
+  }
+
+  private async checkUncachedBatch(
+    batchParas: TextParagraph[],
+    language: LanguageOption,
+  ): Promise<Map<number, RelativeSuggestion[]>> {
+    const result = new Map<number, RelativeSuggestion[]>();
+    if (batchParas.length === 0) return result;
+
+    if (batchParas.length === 1) {
+      const p = batchParas[0];
+      const matches = await this.queryLanguageTool(p.text, language);
+      const rel = this.toRelativeSuggestions(p.text, matches);
+      this.setParaCache(`${language}:${sha256(p.text)}`, rel);
+      result.set(p.index, rel);
+      return result;
+    }
+
+    // Join paragraphs with "\n\n" and record each paragraph's span within the batch
+    const sep = "\n\n";
+    let joined = "";
+    const ranges: Array<{
+      para: TextParagraph;
+      relStart: number;
+      relEnd: number;
+    }> = [];
+    for (let i = 0; i < batchParas.length; i++) {
+      const p = batchParas[i];
+      if (i > 0) joined += sep;
+      const relStart = joined.length;
+      joined += p.text;
+      const relEnd = joined.length;
+      ranges.push({ para: p, relStart, relEnd });
+    }
+
+    const matches = await this.queryLanguageTool(joined, language);
+
+    // Initialize empty arrays for every paragraph in the batch
+    for (const r of ranges) {
+      result.set(r.para.index, []);
+    }
+
+    for (const m of matches) {
+      const mEnd = m.offset + m.length;
+      const owner = ranges.find(
+        (r) => m.offset >= r.relStart && mEnd <= r.relEnd,
+      );
+      if (!owner) continue;
+      const localMatch: LtMatch = {
+        ...m,
+        offset: m.offset - owner.relStart,
+      };
+      const converted = this.toRelativeSuggestions(owner.para.text, [
+        localMatch,
+      ]);
+      if (converted.length > 0) {
+        result.get(owner.para.index)?.push(...converted);
+      }
+    }
+
+    for (const r of ranges) {
+      const rel = result.get(r.para.index) ?? [];
+      this.setParaCache(`${language}:${sha256(r.para.text)}`, rel);
+    }
+
+    return result;
+  }
+
+  async check(params: {
+    text: string;
+    language?: LanguageOption;
+    dictionary?: string[];
+  }): Promise<Suggestion[]> {
+    const text = params.text;
+    const language = params.language ?? "auto";
+    const dictSet = new Set(
+      (params.dictionary ?? [])
+        .map((w) => w.trim().toLowerCase())
+        .filter(Boolean),
+    );
+
+    if (text.trim().length === 0) {
+      return [];
+    }
+
+    const docKey = `${language}:${sha256(text)}`;
+    const docHit = this.getDocCache(docKey);
+    if (docHit) {
+      return docHit.filter((s) => !isInDictionary(s.original, dictSet));
+    }
+
+    // Ensure LanguageTool is running (handles restart if needed)
+    if (!(await this.isHealthy())) {
+      await this.start();
+    }
+
+    const paragraphs = splitParagraphs(text);
+    if (paragraphs.length === 0) {
+      return [];
+    }
+
+    const resolvedByIndex = new Map<number, RelativeSuggestion[]>();
+    const uncached: TextParagraph[] = [];
+
+    for (const p of paragraphs) {
+      const pKey = `${language}:${sha256(p.text)}`;
+      const cached = this.getParaCache(pKey);
+      if (cached) {
+        resolvedByIndex.set(p.index, cached);
+      } else {
+        uncached.push(p);
+      }
+    }
+
+    if (uncached.length > 0) {
+      // Partition uncached paragraphs into up to 8 concurrent batches for sub-300ms latency on 1,000+ words
+      const numWorkers = Math.min(8, uncached.length);
+      const batchSize = Math.ceil(uncached.length / numWorkers);
+      const batches: TextParagraph[][] = [];
+      for (let i = 0; i < uncached.length; i += batchSize) {
+        batches.push(uncached.slice(i, i + batchSize));
+      }
+
+      const batchResults = await Promise.all(
+        batches.map((b) => this.checkUncachedBatch(b, language)),
+      );
+      for (const map of batchResults) {
+        for (const [idx, rels] of map.entries()) {
+          resolvedByIndex.set(idx, rels);
+        }
+      }
+    }
+
+    const allSuggestions: Suggestion[] = [];
+    for (const p of paragraphs) {
+      const rels = resolvedByIndex.get(p.index) ?? [];
+      for (const rel of rels) {
+        const absStart = p.start + rel.start;
+        const absEnd = p.start + rel.end;
+        const exactOriginal = text.slice(absStart, absEnd);
+        if (exactOriginal !== rel.original) {
+          continue;
+        }
+        allSuggestions.push({
+          ...rel,
+          id: suggestionId(
+            absStart,
+            absEnd,
+            exactOriginal,
+            rel.replacements[0],
+          ),
+          start: absStart,
+          end: absEnd,
+        });
+      }
+    }
+
+    this.setDocCache(docKey, allSuggestions);
+
+    return allSuggestions.filter((s) => !isInDictionary(s.original, dictSet));
+  }
+}

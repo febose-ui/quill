@@ -1,0 +1,84 @@
+# Quill Engine
+
+Local grammar, style, and AI writing assistant HTTP server (`http://127.0.0.1:8730`) implementing [`docs/CONTRACT.md`](../../docs/CONTRACT.md).
+
+## Prerequisites
+
+- **Node.js 22+** (uses built-in `node:sqlite`)
+- **pnpm 10+**
+- **Java 17+** (Homebrew OpenJDK 21 at `/opt/homebrew/opt/openjdk@21/bin/java` is auto-detected)
+- **CLIProxyAPI** running at `http://127.0.0.1:8317` with `/opt/homebrew/etc/cliproxyapi.conf`
+
+## Setup
+
+Download and verify LanguageTool 6.6 into `packages/engine/vendor/` (idempotent, safe to re-run):
+
+```bash
+pnpm --filter engine setup
+```
+
+Build TypeScript output:
+
+```bash
+pnpm --filter engine build
+```
+
+## Running
+
+Start in foreground:
+
+```bash
+pnpm --filter engine start
+```
+
+Development mode (watch):
+
+```bash
+pnpm --filter engine dev
+```
+
+## Background Service (launchd)
+
+Install and start the `local.quill.engine` LaunchAgent so the engine starts automatically at login:
+
+```bash
+pnpm --filter engine install-launchd
+```
+
+Check health:
+
+```bash
+curl -s http://127.0.0.1:8730/health
+```
+
+View logs:
+
+```bash
+tail -f ~/Library/Logs/Quill/engine.log
+```
+
+Stop / unload the LaunchAgent:
+
+```bash
+launchctl bootout "gui/$(id -u)/local.quill.engine"
+```
+
+Restart the LaunchAgent:
+
+```bash
+launchctl kickstart -k "gui/$(id -u)/local.quill.engine"
+```
+
+## Tests & Evals
+
+Run the Vitest suite:
+
+```bash
+pnpm --filter engine test
+```
+
+Run the 150+ text precision/recall/latency eval across `claude-haiku-5-5`, `claude-opus-5-5`, and `gemini-4-hydrogen-xhigh`:
+
+```bash
+pnpm --filter engine eval
+```

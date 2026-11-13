@@ -1,0 +1,146 @@
+export type Category = "correctness" | "clarity" | "engagement" | "delivery";
+
+export type Goals = {
+  audience: "general" | "knowledgeable" | "expert";
+  formality: "informal" | "neutral" | "formal";
+  domain: "general" | "academic" | "business" | "email" | "casual" | "creative";
+  intent: "inform" | "describe" | "convince" | "tell-story";
+};
+
+export type Suggestion = {
+  id: string;
+  start: number;
+  end: number;
+  original: string;
+  replacements: string[];
+  category: Category;
+  title: string;
+  message: string;
+  explanation?: string;
+  source: "rules" | "ai";
+};
+
+export type Tone = {
+  label: string;
+  emoji: string;
+  confidence: number;
+};
+
+export type Quality = "fast" | "best" | "think";
+
+export type LanguageOption = "en-US" | "en-GB" | "auto";
+
+export type RewriteMode =
+  | "improve"
+  | "shorten"
+  | "expand"
+  | "formal"
+  | "casual"
+  | "confident"
+  | "friendly"
+  | "simplify"
+  | "custom";
+
+export type CheckFastRequest = {
+  text: string;
+  language?: LanguageOption;
+  dictionary?: string[];
+};
+
+export type CheckFastResponse = {
+  suggestions: Suggestion[];
+};
+
+export type CheckRequest = {
+  text: string;
+  language?: LanguageOption;
+  goals?: Goals;
+  dictionary?: string[];
+};
+
+export type CheckStats = {
+  words: number;
+  readingTimeSec: number;
+  readability: number;
+};
+
+export type CheckResponse = {
+  suggestions: Suggestion[];
+  score: number;
+  tone: Tone[];
+  counts: Record<Category, number>;
+  stats: CheckStats;
+};
+
+export type RewriteRequest = {
+  text: string;
+  mode: RewriteMode;
+  instruction?: string;
+  goals?: Goals;
+  quality?: Quality;
+};
+
+export type ReplyRequest = {
+  context: string;
+  intent: string;
+  goals?: Goals;
+  quality?: Quality;
+};
+
+export type ExplainRequest = {
+  text: string;
+  suggestion: Suggestion;
+};
+
+export type ExplainResponse = {
+  explanation: string;
+};
+
+export type StatsEventType = "accepted" | "dismissed" | "rewrite";
+
+export type StatsEventRequest = {
+  type: StatsEventType;
+  category?: Category;
+};
+
+export type StatsWeeklyResponse = {
+  words: number;
+  accepted: number;
+  byCategory: Record<Category, number>;
+  streakDays: number;
+};
+
+export type HealthResponse = {
+  ok: true;
+  version: string;
+  rules: boolean;
+  ai: boolean;
+};
+
+export const CATEGORIES: readonly Category[] = [
+  "correctness",
+  "clarity",
+  "engagement",
+  "delivery",
+] as const;
+
+export const REWRITE_MODES: readonly RewriteMode[] = [
+  "improve",
+  "shorten",
+  "expand",
+  "formal",
+  "casual",
+  "confident",
+  "friendly",
+  "simplify",
+  "custom",
+] as const;
+
+export const QUALITIES: readonly Quality[] = ["fast", "best", "think"] as const;
+
+export const DEFAULT_GOALS: Goals = {
+  audience: "general",
+  formality: "neutral",
+  domain: "general",
+  intent: "inform",
+};
