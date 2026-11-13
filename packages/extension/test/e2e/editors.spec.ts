@@ -113,6 +113,7 @@ for (const ed of EDITORS) {
         const before = await readText(page);
         const beforeModel = await modelText(page);
         const r = await replaceText(page, c.find, c.repl);
+        test.info().annotations.push({ type: "strategy", description: String(r.strategy) });
         const want = before.slice(0, r.start) + c.repl + before.slice(r.start + c.find.length);
         expect(r.ok, "replaceRange resolved true").toBe(true);
         expect(r.text, "DOM text").toBe(want);

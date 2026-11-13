@@ -17,10 +17,15 @@ Each entry: what was decided and why. Newest at the bottom.
    in-page UI. Nothing is ever inserted inside the site's editor DOM.
 7. **Textarea/input geometry via an invisible mirror div** with copied typography; contenteditable geometry via `Range`
    rects per text node (never element boxes).
-8. **Applying a fix uses real editing events**, in order: (contenteditable) synthetic `beforeinput` that model-owning editors
-   (Slate/Lexical) handle → `document.execCommand("insertText")` (native undo; ProseMirror/Draft/Quill read the DOM mutation)
-   → synthetic `paste` → direct Range edit. Textarea/input: `execCommand("insertText")` (native undo) → prototype value
-   setter + `input` event (React's value tracker sees the change). After each step the text is re-read and verified.
+8. **Applying a fix uses real editing events**, verified against the full expected text after every step.
+   Contenteditable, in order: synthetic `beforeinput` (`insertReplacementText` with a DataTransfer, or
+   `deleteContentBackward` for a deletion) that model-owning editors (Slate/Lexical) handle → if the editor cancels
+   it without changing anything, offer it a paste and otherwise give up, never editing the DOM behind a model-owning
+   editor → multi-line text: synthetic paste → `document.execCommand("insertText")` (native undo;
+   ProseMirror/Draft/Gmail read the DOM mutation) → single-line paste → direct Range edit as a last resort.
+   Textarea/input: `execCommand("insertText")` (native undo) → prototype value setter + `input` event (React's value
+   tracker sees the change). Adapters record the step that worked in `lastStrategy` (shown in the editors e2e
+   annotations).
 9. **Side panel ↔ page goes through the service worker as a hub.** Each frame publishes a `DocState` for its active field;
    the worker keeps the latest per tab and forwards panel commands to the frame that owns it. If the worker restarted it
    asks frames to republish.

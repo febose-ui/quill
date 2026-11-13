@@ -39,6 +39,19 @@ asserts there are no long tasks (> 50 ms) while typing.
 Rewrite and score latency is almost entirely the model. Against the mock, click → first words is 11 ms and pause →
 score is 1.8 s (1.5 s of that is the debounce).
 
+## Typing smoothness under load (`test/e2e/typing-smooth.spec.ts`, runs in every e2e run)
+
+200 characters typed at 20 ms each in the middle of a 2,000-word field, in the default suite, with the real engine
+(the mock gives the same numbers within 0.5 ms). The test first proves its long-task observer catches a deliberate
+120 ms task, so "0 long tasks" is a real measurement.
+
+| Field | Long tasks | Frame gap p95 / max | Keystroke → underline moved, p50 / p95 | Keystroke → underline painted, p50 / p95 |
+|---|---:|---:|---:|---:|
+| textarea | 0 | 16.7 / 16.8 ms | 9.5 / 17.1 ms | 26.1 / 33.9 ms |
+| contenteditable | 0 | 16.7 / 16.8 ms | 9.7 / 17.0 ms | 26.4 / 33.9 ms |
+
+No dropped frames at 60 Hz: underlines move within the frame after the keystroke and are on screen one frame later.
+
 ## Engine endpoints (direct HTTP, from `scripts/perf-engine.mjs`)
 
 | Measurement | n | median ms | p90 ms | min | max |

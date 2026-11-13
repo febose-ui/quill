@@ -2,14 +2,21 @@ import type { Suggestion } from "../../shared/contract";
 
 export type TextDiff = { start: number; oldEnd: number; newEnd: number };
 
+const isHigh = (c: number) => c >= 0xd800 && c <= 0xdbff;
+const isLow = (c: number) => c >= 0xdc00 && c <= 0xdfff;
+
 /** Smallest single edit (common prefix/suffix) that turns `a` into `b`; null if equal. */
 export function diffText(a: string, b: string): TextDiff | null {
   if (a === b) return null;
   let start = 0;
   const min = Math.min(a.length, b.length);
   while (start < min && a.charCodeAt(start) === b.charCodeAt(start)) start++;
+  // Never start inside a surrogate pair (emoji sharing a high surrogate, e.g. 😁 vs 😂).
+  if (start > 0 && isHigh(a.charCodeAt(start - 1)) && (isLow(a.charCodeAt(start)) || isLow(b.charCodeAt(start)))) start--;
   let ea = a.length, eb = b.length;
   while (ea > start && eb > start && a.charCodeAt(ea - 1) === b.charCodeAt(eb - 1)) { ea--; eb--; }
+  // ...nor end inside one.
+  if (ea < a.length && isLow(a.charCodeAt(ea)) && (isHigh(a.charCodeAt(ea - 1)) || isHigh(b.charCodeAt(eb - 1)))) { ea++; eb++; }
   return { start, oldEnd: ea, newEnd: eb };
 }
 

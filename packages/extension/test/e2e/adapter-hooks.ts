@@ -108,7 +108,7 @@ export async function offsetOfText(page: Page, find: string, nth = 0): Promise<n
   return i;
 }
 
-export type ReplaceResult = { ok: boolean; text: string; sel: { start: number; end: number } | null };
+export type ReplaceResult = { ok: boolean; text: string; sel: { start: number; end: number } | null; strategy: string | null };
 
 /** Run adapter.replaceRange for the nth occurrence of `find`. */
 export async function replaceText(page: Page, find: string, replacement: string, nth = 0): Promise<ReplaceResult & { start: number }> {
@@ -120,7 +120,7 @@ export async function replaceText(page: Page, find: string, replacement: string,
     // Let the editor's own async work (React re-render, Slate/Draft flush) settle.
     await new Promise((r) => setTimeout(r, 30));
     await new Promise((r) => requestAnimationFrame(() => r(null)));
-    return { ok, text: qa.read(), sel: qa.getSelection() };
+    return { ok, text: qa.read(), sel: qa.getSelection(), strategy: qa.lastStrategy ?? null };
   }, [start, start + find.length, replacement] as const);
   return { ...r, start };
 }

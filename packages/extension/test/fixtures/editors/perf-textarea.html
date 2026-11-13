@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Perf: 2,000-word textarea</title>
+<style>
+  body { font: 16px/1.5 Arial, sans-serif; margin: 24px; background: #fff; color: #111; }
+  #editor { width: 760px; height: 640px; font: 16px/1.5 Arial, sans-serif; padding: 8px; border: 1px solid #999; }
+</style>
+</head>
+<body>
+<textarea id="editor"></textarea>
+<script src="src/perf-text.js"></script>
+<script>
+  document.getElementById("editor").value = window.__perfParagraphs.join("\n");
+  window.__fixture = { editor: "#editor", lib: "perf-textarea", ready: true };
+</script>
+</body>
+</html>

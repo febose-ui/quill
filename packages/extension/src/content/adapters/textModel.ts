@@ -182,7 +182,12 @@ export function pointAt(m: TextModel, offset: number, bias: "forward" | "backwar
     for (let i = 0; i < segs.length; i++) {
       const s = segs[i];
       if (s.kind === "break") {
-        if (s.br && s.start === offset) return pointBefore(s.br);
+        if (s.start === offset) {
+          // An empty line: drawn by a placeholder <br>, or between two line breaks (a<br><br>b).
+          if (s.br) return pointBefore(s.br);
+          const prev = segs[i - 1];
+          if (prev && prev.kind === "break") return prev.at;
+        }
         continue;
       }
       if (offset < s.end) return { node: s.node, offset: Math.max(0, offset - s.start) };

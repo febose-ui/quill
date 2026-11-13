@@ -2,7 +2,7 @@ EXTENSION DONE
 
 # STATUS — EXTENSION
 
-Last update: 2026-11-13 20:14
+Last update: 2026-11-13 20:39
 
 Load it: `brave://extensions` → Developer mode → Load unpacked → `/Users/ops/quill/packages/extension/dist`
 (details in `docs/extension/INSTALL.md`).
@@ -12,9 +12,9 @@ Load it: `brave://extensions` → Developer mode → Load unpacked → `/Users/o
 | Check | Command (in `packages/extension`) | Result |
 |---|---|---|
 | Typecheck | `npx tsc --noEmit -p tsconfig.json` | 0 errors |
-| Unit tests (Vitest) | `npx vitest run` | **123 passed** (9 files) |
-| E2E, mock engine | `npx playwright test` | **210 passed, 0 failed**, 10 skipped (2 workers) |
-| E2E, **real engine** (merged `engine` branch, LaunchAgent on :8730) | `QUILL_ENGINE=real npx playwright test --workers=2` | **167 passed, 0 failed**, 53 skipped |
+| Unit tests (Vitest) | `npx vitest run` | **247 passed** (15 files) |
+| E2E, mock engine | `npx playwright test` | **214 passed, 0 failed**, 10 skipped (2 workers) |
+| E2E, **real engine** (merged `engine` branch, LaunchAgent on :8730) | `QUILL_ENGINE=real npx playwright test --workers=2` | **170 passed, 0 failed**, 54 skipped |
 | Build | `npm run build` → `packages/extension/dist` | built |
 
 Skipped tests are deliberate. With the mock: the 4 opt-in perf measurements (`QUILL_PERF=1`) plus 6 tests that need
@@ -23,7 +23,7 @@ with that reason). The real engine runs every test that doesn't depend on exact 
 checks (captured from the service worker's network traffic).
 
 Latency: `docs/extension/PERF.md`. Typo → underline 379 ms. Keystroke → paint in a 2,000-word field 13–14 ms
-(browser baseline 5–6 ms). Rewrite click → first words 2.7 s (model-bound; extension overhead ≈ 10 ms).
+(browser baseline 5–6 ms); 200 fast keystrokes mid-document: 0 long tasks, no dropped frames. Rewrite click → first words 2.7 s (model-bound; extension overhead ≈ 10 ms).
 
 ## Checklist
 
@@ -64,7 +64,12 @@ Latency: `docs/extension/PERF.md`. Typo → underline 379 ms. Keystroke → pain
   or text.
 - [x] **Mock engine** following `docs/CONTRACT.md` (`test/mock-engine`), used by the unit and e2e suites.
 - [x] **Smooth with 2,000 words**: the e2e suite asserts no long tasks while typing in a 2,000-word textarea and
-  contenteditable, with 300 underlines each.
+  contenteditable, with 300 underlines each, and measures frame gaps and keystroke → underline (`typing-smooth.spec.ts`).
+- [x] **Editor compatibility suite** (`editors.spec.ts`): for each of the 9 editor fixtures, reading, selection mapping,
+  underline rects and fixes (mid-word, line edges, multi-word, deletion, multi-line, five in a row) with one undo
+  restoring both DOM and editor model. Empty lines (Gmail `<div><br></div>`), Slate deletions, Draft/Lexical
+  multi-line fixes and emoji splitting were fixed along the way.
+- [x] **Google Docs hidden iframe** is ignored (no checking of Docs' hidden input box; it can't answer for the page).
 - [x] Engine merged (`git merge engine`, clean), suites run against the real engine, PERF.md, INSTALL.md.
 
 ### Not done / limitations (honest)

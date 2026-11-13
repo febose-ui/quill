@@ -14,9 +14,10 @@ export class SseParser {
     this.buf += chunk;
     const out: StreamEvent[] = [];
     // Split on any line terminator, keep the trailing partial line in the buffer.
-    const lines = this.buf.split(/\r\n|\r|\n/);
-    this.buf = lines.pop() ?? "";
     // A lone "\r" at the end might be the first half of "\r\n": keep it buffered.
+    const hold = this.buf.endsWith("\r");
+    const lines = (hold ? this.buf.slice(0, -1) : this.buf).split(/\r\n|\r|\n/);
+    this.buf = (lines.pop() ?? "") + (hold ? "\r" : "");
     for (const line of lines) this.line(line, out);
     return out;
   }
@@ -24,7 +25,7 @@ export class SseParser {
   /** Flush at end of stream (a final event without the blank line). */
   end(): StreamEvent[] {
     const out: StreamEvent[] = [];
-    if (this.buf) this.line(this.buf, out);
+    if (this.buf) this.line(this.buf.replace(/\r$/, ""), out);
     this.buf = "";
     this.line("", out);
     return out;
