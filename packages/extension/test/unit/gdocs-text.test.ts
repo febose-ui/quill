@@ -3,6 +3,7 @@ import {
   contextKey, docIdFromPath, docTitle, findAllCI, normalizeDocText, occurrenceIndex, parseFindCount, planSelection,
   relocate, truncateForCheck, uniqueQuery, verifyReplacement,
 } from "../../src/content/gdocs/text";
+import { isGoogleDocsChildFrame } from "../../src/content/context";
 
 const ch = (code: number) => String.fromCharCode(code);
 const BOM = ch(0xfeff), NBSP = ch(0xa0), ZWNJ = ch(0x200c), VT = ch(0x0b), ZWSP = ch(0x200b);
@@ -144,5 +145,26 @@ describe("misc", () => {
     const b = "Intro. Words before it: Hello teh world";
     expect(contextKey(a, 23, 26)).toBe(contextKey(b, 30, 33));
     expect(contextKey(a, 23, 26)).not.toBe(contextKey("Other context teh world", 14, 17));
+  });
+});
+
+describe("isGoogleDocsChildFrame", () => {
+  const docsTop = { location: { hostname: "docs.google.com", pathname: "/document/d/X/edit" } } as unknown as Window;
+  const frame = (top: unknown, frameElement: unknown = null) => ({ top, frameElement }) as unknown as Window;
+  const el = (cls: string) => ({ classList: { contains: (c: string) => c === cls } });
+
+  it("is false in the top frame", () => {
+    const w = { frameElement: null } as unknown as Window & { top: Window };
+    w.top = w;
+    expect(isGoogleDocsChildFrame(w)).toBe(false);
+  });
+  it("is true for Docs' text-event iframe and for any frame under a Docs document", () => {
+    expect(isGoogleDocsChildFrame(frame({ get location(): never { throw new Error("x-origin"); } }, el("docs-texteventtarget-iframe")))).toBe(true);
+    expect(isGoogleDocsChildFrame(frame(docsTop))).toBe(true);
+  });
+  it("is false for frames under other pages, including cross-origin tops", () => {
+    expect(isGoogleDocsChildFrame(frame({ location: { hostname: "mail.google.com", pathname: "/mail/u/0/" } }))).toBe(false);
+    expect(isGoogleDocsChildFrame(frame({ location: { hostname: "docs.google.com", pathname: "/spreadsheets/d/X" } }))).toBe(false);
+    expect(isGoogleDocsChildFrame(frame({ get location(): never { throw new Error("x-origin"); } }))).toBe(false);
   });
 });

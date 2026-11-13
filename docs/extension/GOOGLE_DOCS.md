@@ -75,6 +75,10 @@ Clicking a suggestion in the side panel selects it in the document (the same Fin
 - **Suggestions lag a few seconds behind typing** when the text comes from the export (it's autosave-based).
 - **Find/paste automation may be blocked.** If a future Docs build ignores synthetic Ctrl+F or paste events, applying
   falls back to "copied, paste it yourself". Reading and checking still work.
+- **Only the top frame acts.** The content script also loads in Docs' hidden text-event iframe (`about:blank`). It
+  recognises that frame (`isGoogleDocsChildFrame` in `src/content/context.ts`) and starts nothing there, so
+  keystrokes in Docs' hidden input box are never sent to the engine. Child frames also stay silent on panel commands
+  they can't handle, so a `chrome.tabs.sendMessage` without `frameId` gets the top frame's answer (covered in e2e).
 
 ## Checking it on the real Docs (owner, once)
 

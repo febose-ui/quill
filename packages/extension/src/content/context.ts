@@ -46,3 +46,16 @@ export interface ContentController {
 export function isGoogleDocs(loc: Location = location): boolean {
   return loc.hostname === "docs.google.com" && loc.pathname.startsWith("/document/");
 }
+
+/** A frame nested inside a Google Docs document (e.g. its hidden text-event iframe, which is about:blank). */
+export function isGoogleDocsChildFrame(win: Window = window): boolean {
+  if (win === win.top) return false;
+  try {
+    if (win.frameElement?.classList.contains("docs-texteventtarget-iframe")) return true;
+  } catch { /* cross-origin frameElement access */ }
+  try {
+    return !!win.top && isGoogleDocs(win.top.location);
+  } catch {
+    return false; // cross-origin top: not reachable, so not a Docs-owned blank frame
+  }
+}

@@ -46,3 +46,7 @@ Each entry: what was decided and why. Newest at the bottom.
 19. **Side-panel commands carry a `requestId` that the hub echoes in `commandResult`.** Results are matched by id, so
     two commands that finish out of order (a slow apply and a quick dismiss) can't be credited to each other. A result
     without an id falls back to the oldest pending command, and a dropped port fails every pending command.
+20. **Nothing runs in frames nested inside a Google Docs document**, and child frames don't answer panel commands they
+    can't handle. Docs' hidden text-event iframe is `about:blank`, so without this the inline checker attached to
+    Docs' hidden input box (sending keystrokes to the engine) and its "No active text field" reply won any
+    `tabs.sendMessage` broadcast over the top frame's real answer.

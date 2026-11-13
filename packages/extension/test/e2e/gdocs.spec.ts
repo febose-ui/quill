@@ -145,4 +145,34 @@ test.describe("Google Docs sidebar mode", () => {
     expect(await docText(page)).toBe(before);
     expect(JSON.stringify(await p.lastState())).toMatch(/Couldn't apply/);
   });
+
+  test("typing in the document triggers a re-read and a fresh check (export strategy)", async ({ page, context, ext, fakeSite, engine }) => {
+    await openDoc(page, context, fakeSite);
+    const p = await panelPort(page, ext, context);
+    const originals = async () => ((await p.lastState())?.suggestions ?? []).map((s: Sug) => s.original.toLowerCase());
+    await expect.poll(originals, { timeout: engine.real ? 30_000 : 8_000 }).toContain("recieve");
+    expect(await originals()).not.toContain("definately");
+    await page.bringToFront();
+    const len = (await docText(page)).length;
+    await page.evaluate((n) => (window as unknown as { __fakeDocs: FakeDocs }).__fakeDocs.select(n, n), len);
+    await page.keyboard.type(" We will definately go.");
+    await expect.poll(() => docText(page)).toContain("We will definately go.");
+    await expect.poll(async () => (await p.lastState())?.text ?? "", { timeout: engine.real ? 30_000 : 10_000 }).toContain("We will definately go.");
+    await expect.poll(originals, { timeout: engine.real ? 30_000 : 10_000 }).toContain("definately");
+    // An explicit recheck answers with the source it read from.
+    expect(await p.command({ kind: "recheck" })).toMatchObject({ ok: true });
+  });
+
+  test("a panelCommand sent straight to the tab applies the fix", async ({ page, context, ext, fakeSite, engine }) => {
+    test.skip(engine.real, "asserts the mock engine's exact suggestion");
+    await openDoc(page, context, fakeSite, "mode=annotated");
+    const p = await panelPort(page, ext, context);
+    await expect.poll(async () => ((await p.lastState())?.suggestions ?? []).some((s: Sug) => s.original === "recieve"), { timeout: 8_000 }).toBe(true);
+    const rec = (await p.lastState()).suggestions.find((s: Sug) => s.original === "recieve");
+    // No frameId: it reaches every frame, including Docs' hidden text-event iframe, which must stay silent so the
+    // top frame's answer is the one Chrome returns.
+    const res = await ext.sw.evaluate(([tabId, id]) => chrome.tabs.sendMessage(tabId as number, { type: "panelCommand", command: { kind: "apply", suggestionId: id } }), [p.tabId, rec.id] as const);
+    expect(res).toMatchObject({ ok: true });
+    await expect.poll(() => docText(page)).toContain("I will receive the package");
+  });
 });

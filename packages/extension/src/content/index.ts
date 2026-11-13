@@ -3,7 +3,7 @@
 import type { BackgroundToContent, DocState } from "../shared/messages";
 import { getSettings, hostOf, isSiteEnabled, onSettingsChanged, type Settings } from "../shared/settings";
 import { createUiRoot, type UiRoot } from "./ui/root";
-import { isGoogleDocs, type ContentContext, type ContentController } from "./context";
+import { isGoogleDocs, isGoogleDocsChildFrame, type ContentContext, type ContentController } from "./context";
 import { startInline, type InlineController } from "./inline/index";
 import { startRewrite } from "./rewrite/index";
 import { startGoogleDocs } from "./gdocs/index";
@@ -72,6 +72,9 @@ async function main() {
       if (window === window.top) modules = [startGoogleDocs(ctx)];
       return;
     }
+    // Docs' hidden text-event iframe (about:blank) holds a hidden contenteditable that receives the keystrokes.
+    // Checking it would send every keystroke to the engine for nothing; the top frame reads the document instead.
+    if (isGoogleDocsChildFrame()) return;
     inline = startInline(ctx);
     modules = [inline, startRewrite(ctx)];
   };
@@ -108,6 +111,9 @@ async function main() {
           return true;
         }
       }
+      // A broadcast (tabs.sendMessage without frameId) reaches every frame and Chrome keeps the first reply, so
+      // child frames with nothing to do stay silent and let the frame that can act answer.
+      if (window !== window.top) return false;
       sendResponse({ ok: false, error: ctx.active ? "No active text field." : "Quill is off for this site." });
       return false;
     }
