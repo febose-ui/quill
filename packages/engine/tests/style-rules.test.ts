@@ -125,4 +125,33 @@ describe("Grammarly-grade style rules & calibrated scoring", () => {
     expect(merged[0].replacements).toEqual(["apply", "adopt", "use"]);
     expect(merged[0].explanation).toBe("Rule explanation.");
   });
+
+  it("produces 1-click active-voice rewrites, detects monotonous sentence starts, and softens blunt demands", () => {
+    const passive = "The vendor contract was signed by our legal team yesterday.";
+    const pSugs = runStyleRules({ text: passive });
+    const passiveHit = pSugs.find((s) => s.title === "Passive voice");
+    expect(passiveHit?.replacements[0]).toBe(
+      "Our legal team signed the vendor contract",
+    );
+
+    const mono = "We built the service. We wrote tests. We deployed it.";
+    const mSugs = runStyleRules({ text: mono });
+    expect(mSugs.some((s) => s.title === "Repetitive sentence start" && s.original === "We")).toBe(
+      true,
+    );
+
+    const blunt = "Send me the updated numbers immediately.";
+    const bSugs = runStyleRules({ text: blunt });
+    expect(bSugs.some((s) => s.category === "delivery" && s.replacements[0].includes("Could you please"))).toBe(
+      true,
+    );
+
+    const grammar = "Each of the regional managers have submitted alot of data to confirm weather its important.";
+    const gSugs = runStyleRules({ text: grammar });
+    const originals = gSugs.map((s) => s.original);
+    expect(originals).toContain("Each of the regional managers have");
+    expect(originals).toContain("alot");
+    expect(originals).toContain("confirm weather");
+    expect(originals).toContain("its important");
+  });
 });

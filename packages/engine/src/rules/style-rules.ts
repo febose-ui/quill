@@ -126,6 +126,81 @@ const STYLE_RULES: PatternRule[] = [
       'Combining a negative auxiliary ("didn\'t") with "no" creates a double negative in standard prose.',
     replacements: (_m, [aux, verb]) => [`${aux} ${verb} any`],
   },
+  {
+    id: "ALOT_TYPO",
+    pattern: /\balot\b/gi,
+    category: "correctness",
+    title: "Spelling",
+    message: '"A lot" is always written as two words.',
+    explanation: 'In standard English, "alot" is a common typo for "a lot."',
+    replacements: (m) => preserveCaseList(m, ["a lot"]),
+  },
+  {
+    id: "EACH_OF_PLURAL_AGREEMENT",
+    pattern: /\b(Each of the [a-z]+(?:\s+[a-z]+){0,3})\s+(have|were)\b/gi,
+    category: "correctness",
+    title: "Subject-verb agreement",
+    message: 'Use singular verb agreement after "each of."',
+    explanation:
+      'Because "each" is the singular subject, use "has" or "was" even when the prepositional phrase contains a plural noun.',
+    replacements: (_m, [prefix, verb]) => [
+      `${prefix} ${verb.toLowerCase() === "have" ? "has" : "was"}`,
+    ],
+  },
+  {
+    id: "IF_YOUR_VING",
+    pattern: /\b(if|when|while)\s+your\s+(building|running|writing|making|trying|looking|working|starting|planning|going|shipping|deploying)\b/gi,
+    category: "correctness",
+    title: "Your vs. you're",
+    message: 'Use the contraction "you\'re" (you are) before a verb ending in -ing.',
+    explanation:
+      '"Your" shows possession, whereas "you\'re" is short for "you are."',
+    replacements: (_m, [conj, verb]) => [`${conj} you're ${verb}`],
+  },
+  {
+    id: "ITS_CONTRACTION_CONTEXT",
+    pattern: /\b(its)\s+(important|wild|blocking|an exciting|going to|clear that|time to|hard to|easy to|helpful to)\b/gi,
+    category: "correctness",
+    title: "Its vs. it's",
+    message: 'Use "it\'s" (it is) here instead of the possessive "its."',
+    explanation:
+      '"It\'s" with an apostrophe means "it is" or "it has"; "its" without an apostrophe is possessive.',
+    replacements: (_m, [itsWord, rest]) => [
+      `${itsWord[0] === "I" ? "It's" : "it's"} ${rest}`,
+    ],
+  },
+  {
+    id: "THEIR_GOING_TO",
+    pattern: /\b(their)\s+(going to|trying to|planning to|working on|looking)\b/gi,
+    category: "correctness",
+    title: "Their vs. they're",
+    message: 'Use "they\'re" (they are) before a verb.',
+    explanation:
+      '"Their" shows possession, while "they\'re" is the contraction of "they are."',
+    replacements: (_m, [w, rest]) => [
+      `${w[0] === "T" ? "They're" : "they're"} ${rest}`,
+    ],
+  },
+  {
+    id: "CONFUSED_WEATHER_WHETHER",
+    pattern: /\b(confirm|asked|wonder|wondering|know|check|see|unsure)\s+weather\b/gi,
+    category: "correctness",
+    title: "Commonly confused word",
+    message: 'Use "whether" to introduce alternatives or indirect questions.',
+    explanation:
+      '"Weather" refers to atmospheric conditions; "whether" introduces a choice or yes/no question.',
+    replacements: (_m, [verb]) => [`${verb} whether`],
+  },
+  {
+    id: "CONFUSED_HUGE_AFFECT",
+    pattern: /\b(huge|big|major|direct|positive|negative|lasting)\s+affect\b/gi,
+    category: "correctness",
+    title: "Affect vs. effect",
+    message: 'Use the noun "effect" after an adjective.',
+    explanation:
+      '"Affect" is usually a verb (to influence), while "effect" is usually a noun (a result or impact).',
+    replacements: (_m, [adj]) => [`${adj} effect`],
+  },
 
   // ---- CLARITY ----
   {
@@ -293,6 +368,28 @@ const STYLE_RULES: PatternRule[] = [
     explanation:
       'Doubling self-qualifiers makes assertions sound hesitant and wordy.',
     replacements: () => ["I think", "In my view,"],
+  },
+  {
+    id: "PASSIVE_ACTIVE_CLAUSE",
+    pattern: /\b(The|This|That|Our|My|Their|A|An)\s+((?:[a-z]+\s+){0,2}[a-z]+)\s+(was|were)\s+(signed|rebuilt|changed|conducted|written|reviewed|approved|built|created|developed|delivered|designed|shipped|fixed)\s+by\s+(me|us|them|(?:the|our|a)\s+(?:(?!(?:yesterday|today|tomorrow|last|this|next|quickly|immediately|without|before|after|during|within)\b)[a-z]+(?:\s+(?!(?:yesterday|today|tomorrow|last|this|next|quickly|immediately|without|before|after|during|within)\b)[a-z]+){0,1}))\b/g,
+    category: "clarity",
+    title: "Passive voice",
+    message: "Switch to active voice so the sentence reads more directly.",
+    explanation:
+      "Active voice puts the actor in the subject position, making accountability and action immediately clear.",
+    replacements: (_m, [det, obj, _aux, verb, agent]) => {
+      const lowerAgent = agent.toLowerCase();
+      const subject =
+        lowerAgent === "me"
+          ? "I"
+          : lowerAgent === "us"
+            ? "We"
+            : lowerAgent === "them"
+              ? "They"
+              : agent[0].toUpperCase() + agent.slice(1);
+      const lowerDet = det.toLowerCase();
+      return [`${subject} ${verb} ${lowerDet} ${obj}`];
+    },
   },
   {
     id: "PASSIVE_AGENTIVE",
@@ -544,6 +641,30 @@ const STYLE_RULES: PatternRule[] = [
     when: ({ goals }) =>
       goals?.domain === "academic" || goals?.formality === "formal",
   },
+  {
+    id: "BLUNT_IMMEDIATE_DEMAND",
+    pattern: /\bSend me (.{3,50}?) immediately\./g,
+    category: "delivery",
+    title: "Abrupt tone",
+    message: "Softening this demand with a polite request will sound more collaborative.",
+    explanation:
+      'Framing urgent requests constructively ("Could you please...") keeps urgency clear without sounding hostile.',
+    replacements: (_m, [item]) => [
+      `Could you please send me ${item} as soon as possible?`,
+    ],
+    when: ({ goals }) => !goals || goals.formality !== "informal",
+  },
+  {
+    id: "BLUNT_REWRITE_IT",
+    pattern: /\bRewrite it\./g,
+    category: "delivery",
+    title: "Harsh phrasing",
+    message: "Consider a constructive framing instead of a blunt command.",
+    explanation:
+      "Actionable, collaborative code-review feedback improves clarity without putting teammates on the defensive.",
+    replacements: () => ["Could we revise this section?", "Please consider revising this."],
+    when: ({ goals }) => !goals || goals.formality !== "informal",
+  },
 ];
 
 const REPETITION_STOPWORDS = new Set([
@@ -689,5 +810,70 @@ export function runStyleRules(params: {
     }
   }
 
+  for (const starter of findRepeatedSentenceStarters(text, protectedRanges)) {
+    const spanKey = `${starter.start}:${starter.end}`;
+    if (!seenSpans.has(spanKey)) {
+      seenSpans.add(spanKey);
+      suggestions.push(starter);
+    }
+  }
+
   return suggestions;
+}
+
+/**
+ * Flags 3+ consecutive sentences in a paragraph starting with the exact same word
+ * (Grammarly's monotonous sentence beginnings check).
+ */
+function findRepeatedSentenceStarters(
+  text: string,
+  protectedRanges: Array<[number, number]>,
+): Suggestion[] {
+  const out: Suggestion[] = [];
+  const paragraphs = text.split(/\n+/);
+  let cursor = 0;
+
+  for (const para of paragraphs) {
+    const paraStart = text.indexOf(para, cursor);
+    if (paraStart === -1) continue;
+    cursor = paraStart + para.length;
+
+    const starterRe = /(?:^|[.!?]\s+)([A-Z][a-zA-Z']*)\b/g;
+    const starters: Array<{ word: string; start: number; end: number }> = [];
+    let m: RegExpExecArray | null;
+    while ((m = starterRe.exec(para)) !== null) {
+      const word = m[1];
+      const relStart = m.index + m[0].length - word.length;
+      const absStart = paraStart + relStart;
+      const absEnd = absStart + word.length;
+      if (isProtected(absStart, absEnd, protectedRanges)) continue;
+      starters.push({ word, start: absStart, end: absEnd });
+    }
+
+    let streak = 1;
+    for (let i = 1; i < starters.length; i++) {
+      if (starters[i].word.toLowerCase() === starters[i - 1].word.toLowerCase()) {
+        streak++;
+        if (streak === 3) {
+          const cur = starters[i];
+          out.push({
+            id: suggestionId(cur.start, cur.end, cur.word, ""),
+            start: cur.start,
+            end: cur.end,
+            original: cur.word,
+            replacements: [],
+            category: "engagement",
+            title: "Repetitive sentence start",
+            message: `Three consecutive sentences start with "${cur.word}"; vary your opening for better flow.`,
+            explanation:
+              "Varying how consecutive sentences begin makes paragraphs feel more dynamic and engaging.",
+            source: "rules",
+          });
+        }
+      } else {
+        streak = 1;
+      }
+    }
+  }
+  return out;
 }

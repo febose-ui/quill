@@ -8,6 +8,7 @@ import type {
 } from "../types.js";
 import { sha256, suggestionId } from "../utils/hash.js";
 import {
+  countWords,
   isInDictionary,
   resolveExactOffset,
   splitParagraphs,
@@ -99,21 +100,37 @@ function extractJsonObject(raw: string): RawAiPayload | null {
 export function inferHeuristicTone(text: string): Tone[] {
   const lower = text.toLowerCase();
   const hasExclamation = text.includes("!");
-  const hasPleaseThanks = /\b(please|thank you|thanks|appreciate|grateful)\b/i.test(lower);
+  const hasPleaseThanks = /\b(please|thank you|thanks|appreciate|grateful|happy to)\b/i.test(lower);
   const hasFormal = /\b(regarding|therefore|however|furthermore|sincerely|hereby|pursuant)\b/i.test(lower);
-  const hasHedging = /\b(just|maybe|kind of|sort of|i think|perhaps|sorry)\b/i.test(lower);
+  const hasHedging = /\b(just|maybe|kind of|sort of|i think|perhaps)\b/i.test(lower);
+  const hasApologetic = /\b(sorry|apologize|apologise|unfortunately)\b/i.test(lower);
+  const hasUrgentDirect = /\b(immediately|asap|urgent|critical|blocked|blocking)\b/i.test(lower);
+  const hasAnalytical = /\b(data|evidence|analysis|metrics|latency|benchmark|suggests|indicates)\b/i.test(lower);
+  const hasConfident = /\b(confident|committed|delivered|achieved|scaled|proven|will)\b/i.test(lower);
 
   const tones: Tone[] = [];
   if (hasPleaseThanks) {
-    tones.push({ label: "Friendly", emoji: "😊", confidence: 0.72 });
+    tones.push({ label: "Friendly", emoji: "😊", confidence: 0.74 });
   }
   if (hasFormal) {
-    tones.push({ label: "Formal", emoji: "🎩", confidence: 0.74 });
+    tones.push({ label: "Formal", emoji: "🎩", confidence: 0.76 });
   }
-  if (hasExclamation) {
+  if (hasAnalytical) {
+    tones.push({ label: "Analytical", emoji: "🔍", confidence: 0.72 });
+  }
+  if (hasConfident && !hasHedging) {
+    tones.push({ label: "Confident", emoji: "💪", confidence: 0.73 });
+  }
+  if (hasUrgentDirect) {
+    tones.push({ label: "Direct", emoji: "🎯", confidence: 0.71 });
+  }
+  if (hasApologetic) {
+    tones.push({ label: "Apologetic", emoji: "🙇", confidence: 0.68 });
+  }
+  if (hasExclamation && tones.length < 3) {
     tones.push({ label: "Enthusiastic", emoji: "🌟", confidence: 0.65 });
   }
-  if (hasHedging && !hasFormal) {
+  if (hasHedging && !hasFormal && tones.length < 2) {
     tones.push({ label: "Tentative", emoji: "🤔", confidence: 0.62 });
   }
   if (tones.length === 0) {
@@ -193,7 +210,7 @@ export async function analyzeWithAI(params: {
     (params.dictionary ?? []).map((w) => w.trim().toLowerCase()).filter(Boolean),
   );
 
-  if (text.trim().length < 8) {
+  if (text.trim().length < 8 || countWords(text) < 3) {
     return {
       suggestions: [],
       tone: inferHeuristicTone(text),
