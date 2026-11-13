@@ -69,7 +69,8 @@ export function startRewrite(ctx: ContentContext): ContentController {
     if (!a || a === hostEl) return null;
     return fields.get(a);
   };
-  const selKey = (sel: Offsets, len: number) => `${sel.start}:${sel.end}:${len}`;
+  /** Identifies a selection by position and content: changed text under it counts as a new selection. */
+  const selKey = (sel: Offsets, text: string) => `${sel.start}:${sel.end}:${text.length}:${text.slice(sel.start, sel.end)}`;
 
   // ---------------------------------------------------------------- selection button
 
@@ -98,7 +99,7 @@ export function startRewrite(ctx: ContentContext): ContentController {
       suppressed = null;
       return;
     }
-    const key = selKey(sel, f.adapter.text.length);
+    const key = selKey(sel, f.adapter.text);
     if (suppressed && suppressed.root === f.root && suppressed.key === key) { hideButton(); return; }
     suppressed = null;
     if (btn && btn.field.root === f.root && btn.key === key) { positionButton(); return; }
@@ -288,7 +289,7 @@ export function startRewrite(ctx: ContentContext): ContentController {
     const restore = () => {
       const { cur, loc } = locate();
       if (!loc) { root.focus({ preventScroll: true }); return; }
-      suppressed = { root, key: selKey(loc, cur.adapter.text.length) };
+      suppressed = { root, key: selKey(loc, cur.adapter.text) };
       cur.adapter.select(loc.start, loc.end);
     };
     const apply = async (plan: (cur: Field, loc: Offsets) => { start: number; end: number; text: string }) => {

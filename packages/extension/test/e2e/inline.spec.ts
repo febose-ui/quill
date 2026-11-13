@@ -48,13 +48,18 @@ async function expectUnderValueWord(page: Page, fieldSel: string, word: string, 
   await settled(page);
   // Only underlines drawn over this field (other fields may flag the same word).
   const fr = (await page.locator(fieldSel).boundingBox())!;
-  const boxes: { x: number; y: number; width: number; height: number }[] = [];
-  for (const l of await ul(page, word).all()) {
-    const bb = await l.boundingBox();
-    if (bb && bb.x >= fr.x - 1 && bb.x + bb.width <= fr.x + fr.width + 1 && bb.y >= fr.y - 1 && bb.y <= fr.y + fr.height + 1) boxes.push(bb);
-  }
+  let boxes: { x: number; y: number; width: number; height: number }[] = [];
+  // Re-read until settled: a check answer can replace the node between the wait above and these reads.
+  await expect.poll(async () => {
+    boxes = [];
+    await settled(page);
+    for (const l of await ul(page, word).all()) {
+      const bb = await l.boundingBox();
+      if (bb && bb.x >= fr.x - 1 && bb.x + bb.width <= fr.x + fr.width + 1 && bb.y >= fr.y - 1 && bb.y <= fr.y + fr.height + 1) boxes.push(bb);
+    }
+    return boxes.length;
+  }, { message: `underlines for "${word}" inside ${fieldSel}` }).toBeGreaterThan(nth);
   boxes.sort((a, b) => a.y - b.y || a.x - b.x);
-  expect(boxes.length, `underlines for "${word}" inside ${fieldSel}`).toBeGreaterThan(nth);
   const b = boxes[nth]!;
   const text = await page.$eval(fieldSel, (el) => (el as HTMLTextAreaElement).value);
   let idx = -1;
@@ -146,7 +151,8 @@ test("underlines track typing before the next check arrives", async ({ page, fix
   await page.keyboard.press("Home");
   await page.keyboard.press("ControlOrMeta+ArrowUp");
   await page.keyboard.type("Well, ");
-  await expect.poll(async () => (await ul(page, "teh").boundingBox())?.x ?? 0, { timeout: 1000 }).toBeGreaterThan(before.x + 20);
+  // Checks now take 4 s, so moving within 2.5 s can only be the local shift (the slack is for loaded CI machines).
+  await expect.poll(async () => (await ul(page, "teh").boundingBox())?.x ?? 0, { timeout: 2500 }).toBeGreaterThan(before.x + 20);
   await expectUnderValueWord(page, "#ta", "teh");
   engine.mock!.state.checkDelayMs = 250;
 });
@@ -232,6 +238,30 @@ test("a field inside a position:fixed container keeps underlines aligned on page
   await expectUnderValueWord(page, "#fx", "teh");
   // The badge is fixed too.
   await expect(page.locator(`${QUILL} .q-badge-wrap`)).toHaveCSS("position", "fixed");
+});
+
+test("fields inside a same-origin iframe are checked, and the fix applies there", async ({ page, fixture }) => {
+  await page.goto(fixture("inline-iframe.html"));
+  const frame = page.frameLocator("#frame");
+  await frame.locator("#ta").click();
+  await page.keyboard.type(ERR);
+  const fu = (o: string) => frame.locator(`quill-root .q-ul[data-original="${o}"]`);
+  await expect(fu("teh")).toHaveCount(1);
+  await expect(frame.locator("quill-root .q-badge")).toBeVisible();
+  // The underline sits under the word inside the frame.
+  const b = (await fu("teh").boundingBox())!;
+  await page.mouse.move(b.x + b.width / 2 - 3, b.y - 4);
+  await page.mouse.move(b.x + b.width / 2, b.y - 5);
+  await expect(frame.locator("quill-root .q-card.q-open")).toBeVisible();
+  // Click like a person does: move onto the button and press (Playwright's locator click retries forever on
+  // shadow-root elements inside iframes; the real mouse path is what matters).
+  const ab = (await frame.locator('quill-root .q-card.q-open [data-act="accept"]').boundingBox())!;
+  await page.mouse.move(ab.x + ab.width / 2, ab.y + ab.height / 2, { steps: 6 });
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect.poll(() => frame.locator("#ta").inputValue()).toBe("I recieve the letter tomorow. This is very good.");
+  // Nothing was drawn in the top document.
+  expect(await page.evaluate(() => document.querySelector("quill-root")?.shadowRoot?.querySelectorAll(".q-ul").length ?? 0)).toBe(0);
 });
 
 test("fields inside open shadow roots are checked", async ({ page, fixture }) => {

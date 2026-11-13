@@ -356,7 +356,7 @@ export class Session implements FieldSessionHandle {
   measure(): boolean {
     const g = this.geo;
     if (!g || !g.visible || this.destroyed) return false;
-    if (this.adapter.text !== this.text) return false; // adapter re-read mid-edit; sync first
+    if (this.adapter.text !== this.text) { this.host.changed(this); return false; } // re-read mid-edit: sync in the next frame
     if (this.adapter.kind !== "contenteditable") {
       const h = this.adapter.kind === "input" ? g.ch : -1;
       if (g.cw !== this.measuredW || h !== this.measuredH) { this.rects.clear(); this.measuredW = g.cw; this.measuredH = h; }

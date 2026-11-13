@@ -46,31 +46,30 @@ test.describe("Google Docs sidebar mode", () => {
   });
 
   test("applies a fix through Find + paste and picks the right one of several matches", async ({ page, context, ext, fakeSite, engine }) => {
-    test.skip(engine.real, "exact text depends on the mock");
     await openDoc(page, context, fakeSite, "mode=annotated");
     const p = await panelPort(page, ext, context);
-    await expect.poll(async () => (await p.lastState())?.suggestions?.length ?? 0, { timeout: 8000 }).toBeGreaterThanOrEqual(3);
-    const st = await p.lastState();
+    const tehs = async () => ((await p.lastState())?.suggestions ?? []).filter((s: Sug) => s.original === "teh" && s.replacements.length).sort((a: Sug, b: Sug) => a.start - b.start);
+    await expect.poll(async () => (await tehs()).length, { timeout: engine.real ? 30_000 : 8000 }).toBe(2);
     // "teh" occurs twice; fix the second one only.
-    const tehs = st.suggestions.filter((s: Sug) => s.original === "teh").sort((a: Sug, b: Sug) => a.start - b.start);
-    expect(tehs).toHaveLength(2);
-    const res = await p.command({ kind: "apply", suggestionId: tehs[1].id });
+    const second = (await tehs())[1];
+    const fix = second.replacements[0];
+    const res = await p.command({ kind: "apply", suggestionId: second.id });
     expect(res).toMatchObject({ ok: true });
-    await expect.poll(() => docText(page)).toContain("Please send the report before Friday.");
+    await expect.poll(() => docText(page)).toContain(`Please send ${fix} report before Friday.`);
     expect(await docText(page)).toContain("and teh team will review it.");
     // The Find bar was closed again and the document re-read without that suggestion.
     expect(await page.evaluate(() => (window as unknown as { __fakeDocs: { findOpen: unknown } }).__fakeDocs.findOpen)).toBeNull();
-    await expect.poll(async () => (await p.lastState()).suggestions.filter((s: Sug) => s.original === "teh").length, { timeout: 8000 }).toBe(1);
+    await expect.poll(async () => (await tehs()).length, { timeout: engine.real ? 30_000 : 8000 }).toBe(1);
   });
 
   test("falls back to Edit > Find and replace when the shortcut doesn't open Find", async ({ page, context, ext, fakeSite, engine }) => {
-    test.skip(engine.real, "exact text depends on the mock");
     await openDoc(page, context, fakeSite, "mode=annotated&find=menu");
     const p = await panelPort(page, ext, context);
-    await expect.poll(async () => (await p.lastState())?.suggestions?.length ?? 0, { timeout: 8000 }).toBeGreaterThanOrEqual(3);
-    const rec = (await p.lastState()).suggestions.find((s: Sug) => s.original === "recieve");
+    const recieve = async () => ((await p.lastState())?.suggestions ?? []).find((s: Sug) => s.original === "recieve" && s.replacements.length);
+    await expect.poll(async () => !!(await recieve()), { timeout: engine.real ? 30_000 : 8000 }).toBe(true);
+    const rec = (await recieve())!;
     expect(await p.command({ kind: "apply", suggestionId: rec.id })).toMatchObject({ ok: true });
-    await expect.poll(() => docText(page)).toContain("I will receive the package tomorrow");
+    await expect.poll(() => docText(page)).toContain(`I will ${rec.replacements[0]} the package tomorrow`);
   });
 
   test("Fix all correctness, dismiss and add to dictionary", async ({ page, context, ext, fakeSite, engine }) => {
@@ -134,12 +133,12 @@ test.describe("Google Docs sidebar mode", () => {
   });
 
   test("a document that ignores edits: the fix is reported as not applied, nothing is changed", async ({ page, context, ext, fakeSite, engine }) => {
-    test.skip(engine.real, "exact text depends on the mock");
     await openDoc(page, context, fakeSite, "mode=annotated&readonly");
     const p = await panelPort(page, ext, context);
-    await expect.poll(async () => (await p.lastState())?.suggestions?.length ?? 0, { timeout: 8000 }).toBeGreaterThanOrEqual(3);
+    const recieve = async () => ((await p.lastState())?.suggestions ?? []).find((s: Sug) => s.original === "recieve" && s.replacements.length);
+    await expect.poll(async () => !!(await recieve()), { timeout: engine.real ? 30_000 : 8000 }).toBe(true);
     const before = await docText(page);
-    const rec = (await p.lastState()).suggestions.find((s: Sug) => s.original === "recieve");
+    const rec = (await recieve())!;
     const res = await p.command({ kind: "apply", suggestionId: rec.id }) as { ok: boolean; error?: string };
     expect(res.ok).toBe(false);
     expect(res.error).toMatch(/Couldn't apply/);

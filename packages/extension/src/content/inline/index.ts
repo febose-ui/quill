@@ -83,8 +83,11 @@ export function startInline(ctx: ContentContext): InlineController {
   let hover: { s: Session; sug: Suggestion; box: Box } | null = null;
   let showTimer: ReturnType<typeof setTimeout> | null = null;
 
+  /** A schedule() during a frame: run one more frame afterwards instead of dropping the request. */
+  let again = false;
   const schedule = () => {
-    if (!raf && !destroyed && !inFrame) raf = requestAnimationFrame(frame);
+    if (inFrame) { again = true; return; }
+    if (!raf && !destroyed) raf = requestAnimationFrame(frame);
   };
 
   const host: SessionHost = {
@@ -148,6 +151,7 @@ export function startInline(ctx: ContentContext): InlineController {
       if (publishPending) { publishPending = false; publishActive(); }
     } finally {
       inFrame = false;
+      if (again) { again = false; schedule(); }
     }
   }
 

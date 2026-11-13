@@ -27,3 +27,19 @@ Each entry: what was decided and why. Newest at the bottom.
 10. **Google Docs pages run a separate "sidebar mode" module** instead of inline underlines (Docs draws on a canvas).
 11. **Fake sites in e2e tests use Playwright request routing**: `https://mail.google.com/...`, `https://docs.google.com/document/...`
     etc. are fulfilled from local fixture files, so the content script sees the real hostnames.
+12. **Underline DOM nodes are keyed by suggestion id, measurements by id+position.** Positions shift on every keystroke
+    before the caret; keying nodes by position rebuilt hundreds of nodes per keystroke in long documents (241 ms
+    keystroke→paint). Ids survive shifts, so only styles change (13 ms). See PERF.md.
+13. **The service worker unwraps the content script's `{ok, data|error}` reply** before posting `commandResult` to the
+    panel, so a refusal in the page is `ok: false` on the port (it was `ok: true` wrapping an error).
+14. **Reply context for forum/social posts is the thread** (up to 4 preceding posts, oldest first, trimmed from the
+    oldest end to 4,000 chars), not just the last post: an answer without the question it answers is poor context.
+15. **Rewrite button suppression after Esc is keyed by position + selected text**, and cleared by any new pointer
+    selection or Shift/Ctrl+A keyboard selection: re-selecting deliberately must offer the button again.
+16. **The panel opens outside the field** when the selection is within 24 px of the field's top/bottom edge, instead
+    of overlapping the field's border by a few pixels.
+17. **Real-engine e2e runs read request bodies from the service worker's network events** (Playwright sees extension
+    service-worker fetches), so request-shape assertions run against both engines; only exact-output assertions are
+    mock-only.
+18. **No rewrite UI in Google Docs.** The selection lives on Docs' canvas and Docs mode is sidebar-only by design
+    (see GOOGLE_DOCS.md); the side panel has no rewrite section. Rewrite/reply cover every DOM editor.
