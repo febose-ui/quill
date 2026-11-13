@@ -1,0 +1,519 @@
+import http from "node:http";
+import type { AddressInfo } from "node:net";
+import { analyzeWithAI, inferHeuristicTone } from "./ai/analyzer.js";
+import { checkProxyHealth, closeProxyAgent } from "./ai/client.js";
+import { generateExplanation, streamReply, streamRewrite } from "./ai/generators.js";
+import { ENGINE_VERSION, SERVER_CONFIG } from "./config.js";
+import {
+  computeOverallScore,
+  countByCategory,
+  mergeAndRankSuggestions,
+} from "./engine/merge.js";
+import type { RulesChecker } from "./rules/languagetool.js";
+import { StatsStore } from "./stats/db.js";
+import {
+  CATEGORIES,
+  QUALITIES,
+  REWRITE_MODES,
+  type Category,
+  type CheckFastResponse,
+  type CheckResponse,
+  type Goals,
+  type HealthResponse,
+  type LanguageOption,
+  type Quality,
+  type RewriteMode,
+  type StatsEventType,
+  type Suggestion,
+} from "./types.js";
+import { computeStats, splitParagraphs } from "./utils/text.js";
+
+const VALID_LANGUAGES = new Set<LanguageOption>(["en-US", "en-GB", "auto"]);
+const VALID_STATS_TYPES = new Set<StatsEventType>([
+  "accepted",
+  "dismissed",
+  "rewrite",
+]);
+
+function applyCors(
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+): void {
+  const origin = req.headers.origin;
+  res.setHeader("Vary", "Origin");
+  if (
+    origin &&
+    (origin.startsWith("chrome-extension://") ||
+      origin.startsWith("http://localhost:") ||
+      origin.startsWith("http://127.0.0.1:") ||
+      origin === "http://localhost" ||
+      origin === "http://127.0.0.1")
+  ) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+  }
+  res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  res.setHeader("Access-Control-Max-Age", "86400");
+}
+
+function sendJson(
+  res: http.ServerResponse,
+  status: number,
+  body: unknown,
+): void {
+  if (res.writableEnded) return;
+  const payload = JSON.stringify(body);
+  res.statusCode = status;
+  res.setHeader("Content-Type", "application/json; charset=utf-8");
+  res.setHeader("Content-Length", Buffer.byteLength(payload));
+  res.end(payload);
+}
+
+class BadRequestError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "BadRequestError";
+  }
+}
+
+async function readJsonBody(
+  req: http.IncomingMessage,
+  maxBytes = 2 * 1024 * 1024,
+): Promise<Record<string, unknown>> {
+  const chunks: Buffer[] = [];
+  let total = 0;
+
+  for await (const chunk of req) {
+    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    total += buf.length;
+    if (total > maxBytes) {
+      throw new BadRequestError("Request body too large");
+    }
+    chunks.push(buf);
+  }
+
+  const raw = Buffer.concat(chunks).toString("utf8").trim();
+  if (!raw) {
+    throw new BadRequestError("Request body must be JSON");
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new BadRequestError("Invalid JSON body");
+  }
+
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new BadRequestError("JSON body must be an object");
+  }
+  return parsed as Record<string, unknown>;
+}
+
+function parseLanguage(value: unknown): LanguageOption {
+  if (value === undefined) return "auto";
+  if (typeof value === "string" && VALID_LANGUAGES.has(value as LanguageOption)) {
+    return value as LanguageOption;
+  }
+  throw new BadRequestError("Invalid language; expected en-US, en-GB, or auto");
+}
+
+function parseDictionary(value: unknown): string[] | undefined {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value) || !value.every((v) => typeof v === "string")) {
+    throw new BadRequestError("dictionary must be an array of strings");
+  }
+  return value;
+}
+
+function parseGoals(value: unknown): Goals | undefined {
+  if (value === undefined) return undefined;
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new BadRequestError("goals must be an object");
+  }
+  const g = value as Record<string, unknown>;
+  const audiences = new Set(["general", "knowledgeable", "expert"]);
+  const formalities = new Set(["informal", "neutral", "formal"]);
+  const domains = new Set([
+    "general",
+    "academic",
+    "business",
+    "email",
+    "casual",
+    "creative",
+  ]);
+  const intents = new Set(["inform", "describe", "convince", "tell-story"]);
+
+  return {
+    audience: audiences.has(String(g.audience))
+      ? (g.audience as Goals["audience"])
+      : "general",
+    formality: formalities.has(String(g.formality))
+      ? (g.formality as Goals["formality"])
+      : "neutral",
+    domain: domains.has(String(g.domain))
+      ? (g.domain as Goals["domain"])
+      : "general",
+    intent: intents.has(String(g.intent))
+      ? (g.intent as Goals["intent"])
+      : "inform",
+  };
+}
+
+function parseQuality(value: unknown): Quality {
+  if (value === undefined) return "fast";
+  if (
+    typeof value === "string" &&
+    (QUALITIES as readonly string[]).includes(value)
+  ) {
+    return value as Quality;
+  }
+  throw new BadRequestError("quality must be fast, best, or think");
+}
+
+function parseCategory(value: unknown): Category | undefined {
+  if (value === undefined) return undefined;
+  if (
+    typeof value === "string" &&
+    (CATEGORIES as readonly string[]).includes(value)
+  ) {
+    return value as Category;
+  }
+  throw new BadRequestError(
+    "category must be correctness, clarity, engagement, or delivery",
+  );
+}
+
+function writeSseEvent(res: http.ServerResponse, payload: unknown): void {
+  if (res.writableEnded || res.destroyed) return;
+  res.write(`data: ${JSON.stringify(payload)}\n\n`);
+}
+
+export type EngineServerDeps = {
+  rules: RulesChecker;
+  stats: StatsStore;
+  checkAiHealth?: () => Promise<boolean>;
+};
+
+export class QuillEngineServer {
+  private server: http.Server;
+  private deps: EngineServerDeps;
+
+  constructor(deps: EngineServerDeps) {
+    this.deps = deps;
+    this.server = http.createServer((req, res) => {
+      void this.handleRequest(req, res);
+    });
+    this.server.keepAliveTimeout = 65_000;
+    this.server.headersTimeout = 66_000;
+  }
+
+  async listen(
+    port = SERVER_CONFIG.port,
+    host = SERVER_CONFIG.host,
+  ): Promise<{ host: string; port: number }> {
+    await new Promise<void>((resolve, reject) => {
+      const onErr = (err: Error) => {
+        this.server.off("error", onErr);
+        reject(err);
+      };
+      this.server.once("error", onErr);
+      this.server.listen(port, host, () => {
+        this.server.off("error", onErr);
+        resolve();
+      });
+    });
+    const addr = this.server.address() as AddressInfo;
+    return { host: addr.address, port: addr.port };
+  }
+
+  async close(): Promise<void> {
+    await new Promise<void>((resolve) => {
+      this.server.close(() => resolve());
+    });
+  }
+
+  private async handleRequest(
+    req: http.IncomingMessage,
+    res: http.ServerResponse,
+  ): Promise<void> {
+    applyCors(req, res);
+
+    if (req.method === "OPTIONS") {
+      res.statusCode = 204;
+      res.end();
+      return;
+    }
+
+    const url = new URL(req.url ?? "/", "http://127.0.0.1");
+    const pathname = url.pathname;
+
+    try {
+      if (req.method === "GET" && pathname === "/health") {
+        const [rulesOk, aiOk] = await Promise.all([
+          this.deps.rules.isHealthy(),
+          (this.deps.checkAiHealth ?? checkProxyHealth)(),
+        ]);
+        const body: HealthResponse = {
+          ok: true,
+          version: ENGINE_VERSION,
+          rules: rulesOk,
+          ai: aiOk,
+        };
+        sendJson(res, 200, body);
+        return;
+      }
+
+      if (req.method === "POST" && pathname === "/check/fast") {
+        const body = await readJsonBody(req);
+        if (typeof body.text !== "string") {
+          throw new BadRequestError("text must be a string");
+        }
+        const language = parseLanguage(body.language);
+        const dictionary = parseDictionary(body.dictionary);
+        const suggestions = await this.deps.rules.check({
+          text: body.text,
+          language,
+          dictionary,
+        });
+        const resp: CheckFastResponse = { suggestions };
+        sendJson(res, 200, resp);
+        return;
+      }
+
+      if (req.method === "POST" && pathname === "/check") {
+        const body = await readJsonBody(req);
+        if (typeof body.text !== "string") {
+          throw new BadRequestError("text must be a string");
+        }
+        const text = body.text;
+        const language = parseLanguage(body.language);
+        const goals = parseGoals(body.goals);
+        const dictionary = parseDictionary(body.dictionary);
+
+        const controller = new AbortController();
+        res.on("close", () => {
+          if (!res.writableEnded) controller.abort();
+        });
+
+        const stats = computeStats(text);
+        const paragraphs = splitParagraphs(text);
+        if (paragraphs.length > 0) {
+          this.deps.stats.recordCheckedParagraphs(paragraphs);
+        }
+
+        const [rulesSuggestions, aiResult] = await Promise.all([
+          this.deps.rules.check({ text, language, dictionary }),
+          analyzeWithAI({
+            text,
+            language,
+            goals,
+            dictionary,
+            signal: controller.signal,
+          }).catch(() => ({
+            suggestions: [] as Suggestion[],
+            tone: inferHeuristicTone(text),
+            model: "fallback",
+            fellBack: true,
+          })),
+        ]);
+
+        const suggestions = mergeAndRankSuggestions(
+          rulesSuggestions,
+          aiResult.suggestions,
+        );
+        const counts = countByCategory(suggestions);
+        const score = computeOverallScore(suggestions, stats.words);
+
+        const resp: CheckResponse = {
+          suggestions,
+          score,
+          tone: aiResult.tone,
+          counts,
+          stats,
+        };
+        sendJson(res, 200, resp);
+        return;
+      }
+
+      if (req.method === "POST" && pathname === "/rewrite") {
+        const body = await readJsonBody(req);
+        if (typeof body.text !== "string" || body.text.trim().length === 0) {
+          throw new BadRequestError("text must be a non-empty string");
+        }
+        if (
+          typeof body.mode !== "string" ||
+          !(REWRITE_MODES as readonly string[]).includes(body.mode)
+        ) {
+          throw new BadRequestError("Invalid rewrite mode");
+        }
+        const mode = body.mode as RewriteMode;
+        const instruction =
+          typeof body.instruction === "string" ? body.instruction : undefined;
+        if (
+          mode === "custom" &&
+          (!instruction || instruction.trim().length === 0)
+        ) {
+          throw new BadRequestError(
+            "instruction is required when mode is custom",
+          );
+        }
+        const goals = parseGoals(body.goals);
+        const quality = parseQuality(body.quality);
+
+        await this.handleSseStream(res, async (signal, sendDelta) => {
+          await streamRewrite({
+            text: body.text as string,
+            mode,
+            instruction,
+            goals,
+            quality,
+            signal,
+            onDelta: sendDelta,
+          });
+        });
+        return;
+      }
+
+      if (req.method === "POST" && pathname === "/reply") {
+        const body = await readJsonBody(req);
+        if (typeof body.context !== "string" || body.context.trim().length === 0) {
+          throw new BadRequestError("context must be a non-empty string");
+        }
+        if (typeof body.intent !== "string" || body.intent.trim().length === 0) {
+          throw new BadRequestError("intent must be a non-empty string");
+        }
+        const goals = parseGoals(body.goals);
+        const quality = parseQuality(body.quality);
+
+        await this.handleSseStream(res, async (signal, sendDelta) => {
+          await streamReply({
+            context: body.context as string,
+            intent: body.intent as string,
+            goals,
+            quality,
+            signal,
+            onDelta: sendDelta,
+          });
+        });
+        return;
+      }
+
+      if (req.method === "POST" && pathname === "/explain") {
+        const body = await readJsonBody(req);
+        if (typeof body.text !== "string") {
+          throw new BadRequestError("text must be a string");
+        }
+        if (
+          !body.suggestion ||
+          typeof body.suggestion !== "object" ||
+          Array.isArray(body.suggestion)
+        ) {
+          throw new BadRequestError("suggestion must be an object");
+        }
+        const sug = body.suggestion as Suggestion;
+        if (typeof sug.original !== "string") {
+          throw new BadRequestError("suggestion.original must be a string");
+        }
+
+        const controller = new AbortController();
+        res.on("close", () => {
+          if (!res.writableEnded) controller.abort();
+        });
+
+        const explanation = await generateExplanation({
+          text: body.text,
+          suggestion: sug,
+          signal: controller.signal,
+        });
+        sendJson(res, 200, { explanation });
+        return;
+      }
+
+      if (req.method === "POST" && pathname === "/stats/event") {
+        const body = await readJsonBody(req);
+        if (
+          typeof body.type !== "string" ||
+          !VALID_STATS_TYPES.has(body.type as StatsEventType)
+        ) {
+          throw new BadRequestError(
+            "type must be accepted, dismissed, or rewrite",
+          );
+        }
+        const category = parseCategory(body.category);
+        this.deps.stats.recordEvent(body.type as StatsEventType, category);
+        sendJson(res, 200, { ok: true });
+        return;
+      }
+
+      if (req.method === "GET" && pathname === "/stats/weekly") {
+        const weekly = this.deps.stats.getWeeklyStats();
+        sendJson(res, 200, weekly);
+        return;
+      }
+
+      sendJson(res, 404, { error: `Not found: ${req.method} ${pathname}` });
+    } catch (err) {
+      if (err instanceof BadRequestError) {
+        sendJson(res, 400, { error: err.message });
+        return;
+      }
+      const message =
+        err instanceof Error ? err.message : "Internal server error";
+      if (!res.headersSent) {
+        sendJson(res, 500, { error: message });
+      } else if (!res.writableEnded) {
+        writeSseEvent(res, { error: message });
+        res.end();
+      }
+    }
+  }
+
+  private async handleSseStream(
+    res: http.ServerResponse,
+    runner: (
+      signal: AbortSignal,
+      sendDelta: (delta: string) => void,
+    ) => Promise<void>,
+  ): Promise<void> {
+    res.statusCode = 200;
+    res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+    res.setHeader("Cache-Control", "no-cache, no-transform");
+    res.setHeader("Connection", "keep-alive");
+    res.setHeader("X-Accel-Buffering", "no");
+    res.flushHeaders();
+
+    const controller = new AbortController();
+    let streamFinished = false;
+    res.on("close", () => {
+      if (!streamFinished) {
+        controller.abort();
+      }
+    });
+
+    try {
+      await runner(controller.signal, (delta) => {
+        if (!controller.signal.aborted) {
+          writeSseEvent(res, { delta });
+        }
+      });
+      if (!controller.signal.aborted && !res.writableEnded) {
+        writeSseEvent(res, { done: true });
+      }
+    } catch (err) {
+      if (!controller.signal.aborted && !res.writableEnded) {
+        const message = err instanceof Error ? err.message : "Streaming failed";
+        writeSseEvent(res, { error: message });
+      }
+    } finally {
+      streamFinished = true;
+      if (!res.writableEnded) {
+        res.end();
+      }
+    }
+  }
+}
+
+export async function shutdownSharedAgents(): Promise<void> {
+  await closeProxyAgent();
+}
