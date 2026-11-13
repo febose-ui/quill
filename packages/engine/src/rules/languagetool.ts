@@ -141,8 +141,8 @@ export class RulesChecker {
   private startingPromise: Promise<void> | null = null;
   private agent = new Agent({
     connections: 16,
-    keepAliveTimeout: 60_000,
-    keepAliveMaxTimeout: 300_000,
+    keepAliveTimeout: 20_000,
+    keepAliveMaxTimeout: 60_000,
     pipelining: 1,
   });
 
@@ -300,20 +300,23 @@ export class RulesChecker {
   }
 
   async isHealthy(): Promise<boolean> {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 1000);
-    try {
-      const res = await undiciFetch(`${this.ltUrl}/v2/languages`, {
-        method: "GET",
-        dispatcher: this.agent,
-        signal: controller.signal,
-      });
-      return res.ok;
-    } catch {
-      return false;
-    } finally {
-      clearTimeout(timer);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 2500);
+      try {
+        const res = await undiciFetch(`${this.ltUrl}/v2/languages`, {
+          method: "GET",
+          dispatcher: this.agent,
+          signal: controller.signal,
+        });
+        return res.ok;
+      } catch {
+        // Retry once on transient stale keep-alive socket or wake-up
+      } finally {
+        clearTimeout(timer);
+      }
     }
+    return false;
   }
 
   clearCaches(): void {
@@ -368,14 +371,27 @@ export class RulesChecker {
     form.set("level", "picky");
     form.set("disabledRules", DISABLED_RULES);
 
-    const res = await undiciFetch(`${this.ltUrl}/v2/check`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
-      },
-      body: form.toString(),
-      dispatcher: this.agent,
-    });
+    let res: Awaited<ReturnType<typeof undiciFetch>>;
+    try {
+      res = await undiciFetch(`${this.ltUrl}/v2/check`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: form.toString(),
+        dispatcher: this.agent,
+      });
+    } catch {
+      // Retry once in case a keep-alive socket was closed by LanguageTool
+      res = await undiciFetch(`${this.ltUrl}/v2/check`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: form.toString(),
+        dispatcher: this.agent,
+      });
+    }
 
     if (!res.ok) {
       throw new Error(`LanguageTool returned HTTP ${res.status}`);

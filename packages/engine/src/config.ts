@@ -127,7 +127,7 @@ export function resolveJavaBinary(): string | null {
     try {
       execFileSync(bin, ["-version"], {
         stdio: ["ignore", "ignore", "ignore"],
-        timeout: 2000,
+        timeout: 8000,
       });
       return bin;
     } catch {
