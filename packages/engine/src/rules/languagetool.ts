@@ -27,6 +27,66 @@ const DISABLED_RULES = [
   "OXFORD_SPELLING_Z_NOT_S",
 ].join(",");
 
+const DISABLED_CATEGORIES = "REPETITIONS_STYLE";
+
+/**
+ * Modern workplace and software vocabulary wrongly flagged as misspellings by
+ * LanguageTool's static dictionary. Filtered ONLY for misspelling rules.
+ */
+const BUILTIN_ALLOWED_SPELLING_WORDS = new Set([
+  "carryover",
+  "signin",
+  "signup",
+  "signups",
+  "oauth",
+  "mutex",
+  "runbook",
+  "runbooks",
+  "playbook",
+  "playbooks",
+  "monorepo",
+  "codebase",
+  "codebases",
+  "standup",
+  "standups",
+  "onboarding",
+  "webhook",
+  "webhooks",
+  "hotfix",
+  "hotfixes",
+  "changelog",
+  "changelogs",
+  "autosave",
+  "autocomplete",
+  "localhost",
+  "async",
+  "ooo",
+  "okrs",
+  "kpis",
+  "saas",
+  "b2b",
+  "b2c",
+  "mrr",
+  "arr",
+  "cron",
+  "grpc",
+  "graphql",
+  "cors",
+  "sse",
+  "rbac",
+  "sso",
+  "jwt",
+  "yaml",
+  "sqlite",
+  "pnpm",
+  "vitest",
+  "launchd",
+  "homebrew",
+  "macos",
+  "cli",
+  "sdk",
+]);
+
 type LtMatch = {
   offset: number;
   length: number;
@@ -201,11 +261,11 @@ export class RulesChecker {
     fs.writeFileSync(
       cfgPath,
       [
-        "maxCheckThreads=10",
-        "cacheSize=5000",
+        "maxCheckThreads=4",
+        "cacheSize=1500",
         "cacheTTLSeconds=600",
         "pipelineCaching=true",
-        "maxPipelinePoolSize=32",
+        "maxPipelinePoolSize=6",
         "pipelineExpireTimeInSeconds=3600",
         "maxTextLength=200000",
         "maxTextHardLength=200000",
@@ -216,8 +276,8 @@ export class RulesChecker {
     const proc = spawn(
       javaBin,
       [
-        "-Xms256m",
-        "-Xmx1024m",
+        "-Xms192m",
+        "-Xmx512m",
         "-cp",
         jarPath,
         "org.languagetool.server.HTTPServer",
@@ -372,6 +432,7 @@ export class RulesChecker {
     }
     form.set("level", "picky");
     form.set("disabledRules", DISABLED_RULES);
+    form.set("disabledCategories", DISABLED_CATEGORIES);
 
     let res: Awaited<ReturnType<typeof undiciFetch>>;
     try {
@@ -427,6 +488,14 @@ export class RulesChecker {
 
       const original = paragraphText.slice(start, end);
       if (!original) continue;
+
+      const issueType = (match.rule?.issueType ?? "").toLowerCase();
+      if (
+        issueType === "misspelling" &&
+        BUILTIN_ALLOWED_SPELLING_WORDS.has(original.trim().toLowerCase())
+      ) {
+        continue;
+      }
 
       const replacements = (match.replacements ?? [])
         .map((r) => r.value)
@@ -581,8 +650,8 @@ export class RulesChecker {
     }
 
     if (uncached.length > 0) {
-      // Partition uncached paragraphs into up to 10 concurrent batches for sub-300ms latency on 1,000+ words
-      const numWorkers = Math.min(10, uncached.length);
+      // Partition uncached paragraphs into up to 4 concurrent batches matching LT's lean thread pool
+      const numWorkers = Math.min(4, uncached.length);
       const batchSize = Math.ceil(uncached.length / numWorkers);
       const batches: TextParagraph[][] = [];
       for (let i = 0; i < uncached.length; i += batchSize) {

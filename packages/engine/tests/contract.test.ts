@@ -186,6 +186,18 @@ describe("Full HTTP Contract Tests (real LanguageTool + deterministic fake proxy
     });
     const usData = (await usRes.json()) as CheckFastResponse;
     expect(usData.suggestions.map((s) => s.original)).toContain("colour");
+
+    // Modern tech/workplace words should not produce spelling false positives
+    const techRes = await fetch(`${baseUrl}/check/fast`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        text: "We reviewed carryover, oauth, mutex, and runbook updates during standup.",
+        language: "en-US",
+      }),
+    });
+    const techData = (await techRes.json()) as CheckFastResponse;
+    expect(techData.suggestions).toHaveLength(0);
   });
 
   it("POST /check/fast handles 1,000-word document under 300ms on incremental / warm checks", async () => {
