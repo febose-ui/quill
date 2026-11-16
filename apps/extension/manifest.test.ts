@@ -52,17 +52,6 @@ function referencedFiles(): string[] {
   return files;
 }
 
-/**
- * The source manifest is lead-owned and (as of this task) still points at a
- * `content/underline.css` that is not present in the repo: underlines are
- * styled inline by `content/overlay.ts`, so no such file is ever produced.
- * This task may only edit this test file, so the dangling reference is
- * documented here and reported to the lead as a contract need rather than
- * silently weakening the whole existence check. Every other referenced file
- * is asserted to exist without exception.
- */
-const KNOWN_DANGLING_REFERENCES = new Set(['content/underline.css']);
-
 describe('MV3 manifest audit', () => {
   it('declares Manifest V3', () => {
     expect(manifest.manifest_version).toBe(3);
@@ -124,12 +113,10 @@ describe('MV3 manifest audit', () => {
     }
   });
 
-  it('every referenced local file exists (except documented dangling entries)', () => {
+  it('every referenced local file exists', () => {
     const missing = referencedFiles().filter((rel) => !existsSync(join(extensionDir, rel)));
-    const unexpected = missing.filter((rel) => !KNOWN_DANGLING_REFERENCES.has(rel));
-    expect(
-      unexpected,
-      `referenced files missing from apps/extension: ${unexpected.join(', ')}`,
-    ).toEqual([]);
+    expect(missing, `referenced files missing from apps/extension: ${missing.join(', ')}`).toEqual(
+      [],
+    );
   });
 });
