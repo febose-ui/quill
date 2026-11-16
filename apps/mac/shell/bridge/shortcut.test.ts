@@ -80,4 +80,19 @@ describe('createShortcutBridge', () => {
     await vi.waitFor(() => expect(ports.invoke).toHaveBeenCalled());
     expect(onSelection).not.toHaveBeenCalled();
   });
+
+  it('reports helper failures (e.g. denied Accessibility permission)', async () => {
+    const ports = makePorts();
+    ports.invoke.mockRejectedValueOnce(new Error('accessibility_not_authorized'));
+    const onSelection = vi.fn();
+    const onError = vi.fn();
+    await createShortcutBridge(ports, onSelection, onError).start();
+
+    ports.handlerRef()?.({ payload: CHECK_SELECTION_SHORTCUT });
+
+    await vi.waitFor(() => {
+      expect(onError).toHaveBeenCalledWith(expect.any(Error));
+    });
+    expect(onSelection).not.toHaveBeenCalled();
+  });
 });

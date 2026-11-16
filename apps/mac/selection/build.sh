@@ -6,7 +6,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")"
 
-OUTPUT="${1:-bin/quill-selection}"
+OUTPUT="${1:-quill-selection}"
 mkdir -p "$(dirname "$OUTPUT")"
 
 swiftc -O -o "$OUTPUT" main.swift

@@ -48,6 +48,43 @@ export function createPersonalDictionary(): PersonalDictionary {
   };
 }
 
+/**
+ * The webview's session dictionary. It lives for the lifetime of the page so
+ * "Add to dictionary" survives subsequent checks (a fresh dictionary on every
+ * check would silently discard the addition).
+ */
+const sessionDictionary = createPersonalDictionary();
+
+/** Remember a user-approved word for all future local checks this session. */
+export function addToPersonalDictionary(word: string): void {
+  if (typeof word !== 'string') return;
+  const trimmed = word.trim();
+  if (trimmed.length === 0) return;
+  sessionDictionary.add(trimmed);
+  // The spelling rule also probes lower-case / capitalised variants of the
+  // token it is checking, so storing both forms makes the addition robust.
+  sessionDictionary.add(trimmed.toLowerCase());
+}
+
+/**
+ * Word-log tracking state. The analytics `recordWords` API *accumulates*, so
+ * logging the full document word count on every keystroke inflates the daily
+ * total quadratically. Track the previously checked text/count and log only
+ * the delta when the document grows.
+ */
+let lastCheckedText: string | null = null;
+let lastWordCount = 0;
+
+/** How many words a new check should add to the daily log. */
+function wordsToRecord(text: string, words: number): number {
+  if (lastCheckedText === null) return words; // first check of a new document
+  if (text === lastCheckedText) return 0; // re-checking the same text: no new words
+  if (words > lastWordCount && text.startsWith(lastCheckedText)) {
+    return words - lastWordCount; // incremental typing: record only new words
+  }
+  return words; // a different/new document: record its full count once
+}
+
 /** Fraction (0-100) of the daily word goal reached by `text`, computed locally. */
 export function wordGoalProgress(text: string, goals: WritingGoals = DEFAULT_GOALS): number {
   return goalProgress(textStats(text), goals);
@@ -66,10 +103,14 @@ export function getWordLog(): DailyWords[] {
  * adherence are computed with the matching core modules and aggregated by
  * `buildInsights`, which receives the authoritative `goalAdherence` override.
  */
-export function localCheck(text: string, goals: WritingGoals = DEFAULT_GOALS): CheckPayload {
+export function localCheck(
+  text: string,
+  goals: WritingGoals = DEFAULT_GOALS,
+  dictionary: PersonalDictionary = sessionDictionary,
+): CheckPayload {
   const safeText = typeof text === 'string' ? text : '';
 
-  const found = checkText(safeText, MAC_LOCALE, createPersonalDictionary());
+  const found = checkText(safeText, MAC_LOCALE, dictionary);
   const issues = applyGoals(found, goals);
 
   const stats = textStats(safeText);
@@ -89,8 +130,11 @@ export function localCheck(text: string, goals: WritingGoals = DEFAULT_GOALS): C
     goalAdherence: adherence,
   });
 
-  // Record the writing activity for the local analytics session log.
-  recordWords(stats.words);
+  // Record only newly written words for the local analytics session log, then
+  // remember this snapshot so the next incremental check can compute a delta.
+  recordWords(wordsToRecord(safeText, stats.words));
+  lastCheckedText = safeText;
+  lastWordCount = stats.words;
 
   return { result: { text: safeText, issues }, insights };
 }

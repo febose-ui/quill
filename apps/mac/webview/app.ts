@@ -14,7 +14,7 @@ import type { Issue, Replacement } from '@quill/core';
 import { ResultsPanel } from '../ui/src/index';
 import { InsightsPanel } from '../insights/src/index';
 import { localCheck, type CheckPayload } from './engine';
-import { getSelection, type Invoke } from './ipc';
+import { getSelection, type Invoke, type Selection } from './ipc';
 import { createStore, emptyState, type WebviewState, type WebviewStore } from './store';
 
 /** DOM elements the shell provides for the two panels (and optional editor). */
@@ -37,8 +37,11 @@ export interface MountedWebview {
   store: WebviewStore;
   /** Run one local TS check and update both panels from the returned payload. */
   check(text: string): Promise<CheckPayload>;
-  /** Read the system selection over local IPC, then check its text locally. */
-  checkSelection(): Promise<CheckPayload | null>;
+  /**
+   * Check the system selection locally. When `selection` is supplied (e.g. it
+   * was already read by the shortcut bridge) no extra IPC read is performed.
+   */
+  checkSelection(selection?: Selection): Promise<CheckPayload | null>;
   /** Re-run the check for the text in the last result. */
   refresh(): Promise<CheckPayload>;
   /** Unmount both panels and detach all listeners. Idempotent. */
@@ -51,25 +54,52 @@ export function renderPanels(
   roots: WebviewRoots,
   actions: WebviewActions = {},
 ): void {
+  const status = state.error ? h('p', { class: 'quill-status', role: 'alert' }, state.error) : null;
+
   render(
-    h(ResultsPanel, {
-      issues: state.result.issues,
-      onApply: (issue, replacement) => actions.onApply?.(issue, replacement),
-      onIgnore: (issue) => actions.onIgnore?.(issue),
-      onAddToDictionary: (word) => actions.onAddToDictionary?.(word),
-    }),
+    h(
+      'div',
+      { class: 'quill-panel-wrapper' },
+      status,
+      h(ResultsPanel, {
+        issues: state.result.issues,
+        onApply: (issue, replacement) => actions.onApply?.(issue, replacement),
+        onIgnore: (issue) => actions.onIgnore?.(issue),
+        onAddToDictionary: (word) => actions.onAddToDictionary?.(word),
+      }),
+    ),
     roots.results,
   );
 
   render(
-    h(InsightsPanel, {
-      insights: state.insights,
-      issues: state.result.issues,
-      onApply: (issue, replacement) => actions.onApply?.(issue, replacement),
-      onIgnore: (issue) => actions.onIgnore?.(issue),
-    }),
+    h(
+      'div',
+      { class: 'quill-panel-wrapper' },
+      status,
+      h(InsightsPanel, {
+        insights: state.insights,
+        issues: state.result.issues,
+        onApply: (issue, replacement) => actions.onApply?.(issue, replacement),
+        onIgnore: (issue) => actions.onIgnore?.(issue),
+      }),
+    ),
     roots.insights,
   );
+}
+
+/**
+ * Turn a rejected IPC call into a human-readable message. The Rust command
+ * returns a `Result<_, String>` for permission/helper failures, which reaches
+ * here as an Error (v1 bridge) or a bare string (v2 bridge).
+ */
+export function selectionErrorMessage(reason: unknown): string {
+  if (reason instanceof Error && reason.message) return reason.message;
+  if (typeof reason === 'string' && reason.length > 0) return reason;
+  if (reason && typeof reason === 'object' && 'message' in reason) {
+    const message = (reason as { message?: unknown }).message;
+    if (typeof message === 'string' && message.length > 0) return message;
+  }
+  return 'Could not read the system selection.';
 }
 
 /**
@@ -97,22 +127,34 @@ export function mountWebview(
     return payload;
   };
 
-  const checkSelection = async (): Promise<CheckPayload | null> => {
-    if (!invoke) {
+  const checkSelection = async (selection?: Selection): Promise<CheckPayload | null> => {
+    if (!selection && !invoke) {
       return null;
     }
     try {
-      const selection = await getSelection(invoke);
-      if (!selection?.text) {
+      // The shortcut bridge may have already read the selection; avoid a
+      // second, redundant IPC round-trip in that case.
+      const current = selection ?? (await getSelection(invoke!));
+      if (!current?.text) {
+        if (!disposed) {
+          store.setState({ error: 'No text is selected in the active application.' });
+        }
         return null;
       }
       if (roots.editor) {
-        roots.editor.value = selection.text;
+        roots.editor.value = current.text;
       }
-      return await check(selection.text);
-    } catch {
-      // Selection access can be denied (Accessibility permission); keep the
-      // last good snapshot and never throw into the UI.
+      if (!disposed) {
+        store.setState({ error: null });
+      }
+      return await check(current.text);
+    } catch (reason) {
+      // Selection access can be denied (Accessibility permission). Surface a
+      // clear message in both panels, keep the last good snapshot and never
+      // throw into the UI.
+      if (!disposed) {
+        store.setState({ error: selectionErrorMessage(reason) });
+      }
       return null;
     }
   };

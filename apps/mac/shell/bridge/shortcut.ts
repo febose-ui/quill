@@ -89,6 +89,7 @@ function isSelectionResult(value: unknown): value is SelectionResult {
 export function createShortcutBridge(
   ports: BridgePorts,
   onSelection: (selection: SelectionResult) => void,
+  onError?: (reason: unknown) => void,
 ): ShortcutBridge {
   return {
     async start() {
@@ -96,9 +97,16 @@ export function createShortcutBridge(
         const action = mapShortcutToAction(event.payload);
         if (action === null) return;
 
-        void ports.invoke(CHECK_SELECTION_COMMAND).then((result) => {
-          if (isSelectionResult(result)) onSelection(result);
-        });
+        void ports
+          .invoke(CHECK_SELECTION_COMMAND)
+          .then((result) => {
+            if (isSelectionResult(result)) onSelection(result);
+          })
+          .catch((reason: unknown) => {
+            // e.g. Accessibility permission denied. Report it so the webview
+            // can show a clear message instead of failing silently.
+            onError?.(reason);
+          });
       });
     },
   };
