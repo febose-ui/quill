@@ -23,6 +23,18 @@ const TEXT_NODE = 3;
 export interface SuggestionOptions {
   /** Message sink for Ignore / Add-to-dictionary; defaults to chrome.runtime. */
   send?: SendMessage;
+  /**
+   * Zero-based index of the issue to display first. Defaults to 0; callers may
+   * also pass it as the fourth argument to showSuggestionFor. Out-of-range
+   * values are clamped to the available issues.
+   */
+  currentIndex?: number;
+}
+
+/** Clamp a requested index into the valid range for a non-empty issue list. */
+function clampIndex(value: number, total: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.max(0, Math.min(total - 1, Math.floor(value)));
 }
 
 interface TextRange {
@@ -162,31 +174,76 @@ function positionCard(card: HTMLElement, field: HTMLElement): void {
 }
 
 /**
- * Mount a suggestion card for the first issue of a fresh CHECK_RESULT, anchored
- * near `field`. Returns an idempotent dismiss function; the card also closes
- * itself on Escape / its close button, and those paths share the same cleanup.
+ * Mount a suggestion card for a fresh CHECK_RESULT, anchored near `field`.
+ *
+ * The full issue list is kept locally so the card can show "n of N" and move
+ * between issues with its previous/next controls. Navigation only swaps the
+ * displayed issue (and rebuilds its action handlers); it never re-checks the
+ * text or sends a message. Accept / Ignore / Add-to-dictionary always act on
+ * the issue currently displayed. Escape, the close button and the returned
+ * dismiss function still tear the card down.
+ *
+ * `currentIndex` may be supplied either on `options` or as the fourth argument;
+ * both are optional so existing two- and three-argument callers keep working.
  */
 export function showSuggestionFor(
   field: HTMLElement,
   issues: readonly Issue[],
   options: SuggestionOptions = {},
+  currentIndex = options.currentIndex ?? 0,
 ): () => void {
-  const issue = issues[0];
-  if (!issue) return () => undefined;
+  if (issues.length === 0) return () => undefined;
 
-  const handlers = createContractHandlers(issue, {
-    send: options.send,
-    applyReplacement: (value, target) => applyReplacement(field, value, target),
-  });
-
-  const card = renderSuggestionCard(issue, handlers);
-  positionCard(card, field);
-  document.body.appendChild(card);
-
+  let index = clampIndex(currentIndex, issues.length);
   let dismissed = false;
-  return () => {
+  let card: HTMLElement | null = null;
+
+  const dismiss = (): void => {
     if (dismissed) return;
     dismissed = true;
-    closeSuggestionCard(card);
+    if (card) {
+      closeSuggestionCard(card);
+      card = null;
+    }
   };
+
+  const mount = (): void => {
+    // Close the previous card first: that also removes its document-level
+    // Escape listener so navigation does not accumulate listeners.
+    if (card) {
+      closeSuggestionCard(card);
+      card = null;
+    }
+    if (dismissed) return;
+
+    const issue = issues[index];
+    if (!issue) return;
+
+    const handlers = createContractHandlers(issue, {
+      send: options.send,
+      applyReplacement: (value, target) => applyReplacement(field, value, target),
+    });
+
+    const nextCard = renderSuggestionCard(issue, handlers, {
+      currentIndex: index,
+      total: issues.length,
+      onPrevious: (): void => {
+        if (dismissed || index <= 0) return;
+        index -= 1;
+        mount();
+      },
+      onNext: (): void => {
+        if (dismissed || index >= issues.length - 1) return;
+        index += 1;
+        mount();
+      },
+    });
+
+    positionCard(nextCard, field);
+    card = nextCard;
+    document.body.appendChild(card);
+  };
+
+  mount();
+  return dismiss;
 }

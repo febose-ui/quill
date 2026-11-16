@@ -31,6 +31,33 @@ function spellingIssue(overrides: Partial<Issue> = {}): Issue {
   };
 }
 
+/** Three fixable issues over "teh recieve teh" with distinct identities. */
+function navigationIssues(): Issue[] {
+  return [
+    spellingIssue({
+      ruleId: 'spelling-a',
+      start: 0,
+      end: 3,
+      original: 'teh',
+      replacements: [{ value: 'the', label: 'the' }],
+    }),
+    spellingIssue({
+      ruleId: 'spelling-b',
+      start: 4,
+      end: 11,
+      original: 'recieve',
+      replacements: [{ value: 'receive', label: 'receive' }],
+    }),
+    spellingIssue({
+      ruleId: 'spelling-c',
+      start: 12,
+      end: 15,
+      original: 'teh',
+      replacements: [{ value: 'the', label: 'the' }],
+    }),
+  ];
+}
+
 function makeTextarea(value = 'The teh cat'): HTMLTextAreaElement {
   const textarea = document.createElement('textarea');
   textarea.value = value;
@@ -165,5 +192,88 @@ describe('showSuggestionFor', () => {
 
     expect(card()).toBeNull();
     expect(() => dismiss()).not.toThrow();
+  });
+
+  it('shows "n of N" and navigates three issues with next/previous, without re-checking', () => {
+    const textarea = makeTextarea('teh recieve teh');
+    showSuggestionFor(textarea, navigationIssues());
+
+    expect(card()?.querySelector('.quill-card-position')?.textContent).toBe('1 of 3');
+    expect(card()?.dataset.issueStart).toBe('0');
+    expect(card()?.querySelector<HTMLButtonElement>('.quill-card-prev')?.disabled).toBe(true);
+
+    card()?.querySelector<HTMLButtonElement>('.quill-card-next')?.click();
+    expect(card()?.querySelector('.quill-card-position')?.textContent).toBe('2 of 3');
+    expect(card()?.dataset.issueStart).toBe('4');
+    expect(card()?.dataset.ruleId).toBe('spelling-b');
+    expect(card()?.querySelector('.quill-card-original')?.textContent).toBe('recieve');
+
+    card()?.querySelector<HTMLButtonElement>('.quill-card-next')?.click();
+    expect(card()?.querySelector('.quill-card-position')?.textContent).toBe('3 of 3');
+    expect(card()?.dataset.issueStart).toBe('12');
+    expect(card()?.querySelector<HTMLButtonElement>('.quill-card-next')?.disabled).toBe(true);
+
+    card()?.querySelector<HTMLButtonElement>('.quill-card-prev')?.click();
+    expect(card()?.querySelector('.quill-card-position')?.textContent).toBe('2 of 3');
+
+    // Navigation never re-checks the editor or sends contract messages.
+    expect(sendMessage).not.toHaveBeenCalled();
+    expect(textarea.value).toBe('teh recieve teh');
+    expect(document.querySelectorAll('.quill-suggestion-card')).toHaveLength(1);
+  });
+
+  it('Accept acts on the displayed issue after navigating', () => {
+    const textarea = makeTextarea('teh recieve teh');
+    showSuggestionFor(textarea, navigationIssues());
+
+    card()?.querySelector<HTMLButtonElement>('.quill-card-next')?.click();
+    expect(card()?.querySelector('.quill-card-position')?.textContent).toBe('2 of 3');
+    card()?.querySelector<HTMLButtonElement>('.quill-card-accept')?.click();
+
+    // Only the second issue's range was replaced; the others are untouched.
+    expect(textarea.value).toBe('teh receive teh');
+    expect(sendMessage).not.toHaveBeenCalled();
+    expect(card()).toBeNull();
+  });
+
+  it('Ignore and Add-to-dictionary act on the displayed issue after navigating', () => {
+    const textarea = makeTextarea('teh recieve teh');
+    showSuggestionFor(textarea, navigationIssues());
+    card()?.querySelector<HTMLButtonElement>('.quill-card-next')?.click();
+
+    card()?.querySelector<HTMLButtonElement>('.quill-card-ignore')?.click();
+    expect(sendMessage).toHaveBeenCalledTimes(1);
+    expect(sendMessage).toHaveBeenCalledWith({
+      type: 'IGNORE_ISSUE',
+      ruleId: 'spelling-b',
+      start: 4,
+      end: 11,
+    });
+    expect(textarea.value).toBe('teh recieve teh');
+
+    sendMessage.mockClear();
+    showSuggestionFor(textarea, navigationIssues(), {}, 1);
+    expect(card()?.querySelector('.quill-card-position')?.textContent).toBe('2 of 3');
+    card()?.querySelector<HTMLButtonElement>('.quill-card-add-dictionary')?.click();
+    expect(sendMessage).toHaveBeenCalledTimes(1);
+    expect(sendMessage).toHaveBeenCalledWith({ type: 'ADD_WORD', word: 'recieve' });
+  });
+
+  it('still dismisses after navigating and accepts an optional starting index', () => {
+    const textarea = makeTextarea('teh recieve teh');
+
+    // Fourth-argument form starts on the second issue.
+    const dismiss = showSuggestionFor(textarea, navigationIssues(), {}, 1);
+    expect(card()?.querySelector('.quill-card-position')?.textContent).toBe('2 of 3');
+    card()?.querySelector<HTMLButtonElement>('.quill-card-next')?.click();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(card()).toBeNull();
+    dismiss(); // idempotent after the card already closed itself
+
+    // options.currentIndex form starts on the last issue.
+    showSuggestionFor(textarea, navigationIssues(), { currentIndex: 99 });
+    expect(card()?.querySelector('.quill-card-position')?.textContent).toBe('3 of 3');
+    card()?.querySelector<HTMLButtonElement>('.quill-card-close')?.click();
+    expect(card()).toBeNull();
   });
 });
