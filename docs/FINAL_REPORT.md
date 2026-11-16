@@ -47,8 +47,8 @@ compliance guardrail.
 
 ## 2. Test and verification results
 
-- **`pnpm check` (typecheck + ESLint + Vitest): PASS** — 44 test files, **406
-  tests**. This includes the no-network/no-AI guardrail (`packages/core/audit`),
+- **`pnpm check` (typecheck + ESLint + Vitest): PASS** — 56 test files, **583
+  tests**. `pnpm format:check` is also clean. This includes the no-network/no-AI guardrail (`packages/core/audit`),
   the MV3 manifest audit, site accessibility checks, and a large-document
   performance smoke test.
 - **Targeted end-to-end suite: 30/30 pass** across the real engine, background
@@ -129,9 +129,13 @@ Steps to add a real model later:
    appears: the cards' rewrite area
    (`apps/extension/cards/renderSuggestionCard.ts` exports `AI_NOT_CONNECTED`),
    the popup (`apps/extension/popup/ui.ts`), the Mac results panel
-   (`apps/mac/ui/src/ResultsPanel.ts`), and the Docs panel strings
-   (`apps/extension/gdocs/selectors.ts`). Call `provider.rewrite(text, style)` /
-   `provider.tone(text)` there and show the result.
+   (`apps/mac/ui/src/ResultsPanel.ts`), the Mac insights panel
+   (`apps/mac/insights/src/InsightsPanel.ts`), the side panel rewrite area
+   (`apps/extension/sidepanel/ui.ts`) and the Docs panel strings
+   (`apps/extension/gdocs/selectors.ts`). For the real rewrite card, mount
+   `renderRewriteCard` from `apps/extension/rewrite` in the side panel's rewrite
+   area and inject your provider there. Call `provider.rewrite(text, style)` /
+   `provider.tone(text)` and show the result.
 4. Keep the rule-based engine untouched: spelling, grammar, style and
    readability must continue to work when no provider is configured. Add a
    "connected / not connected" status to `Settings` only if you want the UI to
@@ -139,3 +143,49 @@ Steps to add a real model later:
 
 Until steps 1–3 are done, `NullProvider` is the only implementation and every
 AI surface deliberately reads **"AI not connected"**.
+
+## 5. Wave 2 — offline Grammarly-style premium features
+
+Added after the initial build, still **100% local, rule-based and AI-free**:
+
+- **Performance scores** (`packages/core/scoring`) — explainable 0–100 Clarity,
+  Engagement, Delivery and Overall from issue density, sentence variety and word
+  choice.
+- **14 advanced clarity/style rules** (`packages/core/grammar/advanced`) —
+  wordiness, redundant phrases, sentence-length variety, weak verbs,
+  vocabulary repetition, UK/US spelling consistency, vague nouns, noun clusters
+  and more.
+- **Rule-based tone detection** (`packages/core/tone`) — local word-list and
+  punctuation heuristics label text formal / friendly / confident / hesitant /
+  neutral; no model is involved.
+- **Writing analytics** (`packages/core/analytics`) — word/character/sentence/
+  paragraph counts, reading time, daily goal progress, a local word log, weekly
+  stats and streaks.
+- **Genre & audience goals** (`packages/core/goals`) — formality, audience,
+  domain, intent and tone settings that deterministically filter or down-rank
+  issues and produce a single adherence score.
+- **Insights aggregation** (`packages/core/insights`) — combines scores, tone,
+  stats, category counts and canonical goal adherence into one serializable
+  payload.
+- **Grammarly-like side panel** (`apps/extension/sidepanel`) — four score dials,
+  category filters, issue cards, tone, goal selectors, analytics and an
+  "AI not connected" rewrite area. Its Accept now sends `APPLY_REPLACEMENT`,
+  which the background forwards to the active tab and the content script applies
+  safely to textareas and contenteditable fields.
+- **Full-sentence rewrite card** (`apps/extension/rewrite`) — calls the
+  `Provider` seam and shows "AI not connected" until you supply your model.
+- **Mac insights panel** (`apps/mac/insights`) — the same scores/tone/analytics
+  for the macOS app.
+- **Background wiring** (`apps/extension/background`, `apps/extension/engine`) —
+  handles `GET_GOALS`, `SET_GOALS`, `INSIGHTS_REQUEST` and `APPLY_REPLACEMENT`
+  using the real modules; the MV3 build emits the side panel into `dist/`.
+
+New local-only contract additions live in `packages/core/src/types.ts` and
+`apps/extension/shared/messages.ts`. The rebuilt `dist/` contains no network
+calls, and the compliance guardrail still passes.
+
+**Wave 2 limits:** tone labels are heuristic (not model-generated); analytics
+persistence across sessions must be wired to `chrome.storage` by a host; the
+side panel analyzes its own textbox rather than mirroring the active editor
+automatically; Google Docs and Mac hosting of the new insights panel remain the
+prototypes/limits listed in §3.
