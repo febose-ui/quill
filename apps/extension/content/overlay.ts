@@ -94,10 +94,15 @@ function createUnderline(decoration: Decoration, rect: Rect): HTMLElement {
   return el;
 }
 
-function toLocalRect(client: DOMRectReadOnly, fieldRect: DOMRect): Rect {
+function toLocalRect(
+  client: DOMRectReadOnly,
+  fieldRect: DOMRect,
+  scrollX = 0,
+  scrollY = 0,
+): Rect {
   return {
-    left: client.left - fieldRect.left,
-    top: client.top - fieldRect.top,
+    left: client.left - fieldRect.left - scrollX,
+    top: client.top - fieldRect.top - scrollY,
     width: client.width,
     height: client.height,
   };
@@ -193,11 +198,17 @@ function measureTextarea(field: HTMLTextAreaElement, range: DecorationRange): Re
   document.body.appendChild(mirror);
   const clientRects = mark.getClientRects();
   const fieldRect = field.getBoundingClientRect();
+  // The mirror renders the *whole* value from its top, but a scrolled textarea
+  // shows only a slice of that layout. Shift the measured rect by the field's
+  // internal scroll so underlines follow the visible text. (contenteditable
+  // ranges already reflect internal scroll, so they need no such offset.)
+  const scrollX = field.scrollLeft;
+  const scrollY = field.scrollTop;
   const out: Rect[] = [];
   for (let i = 0; i < clientRects.length; i += 1) {
     const client = clientRects[i];
     if (!client || (client.width === 0 && client.height === 0)) continue;
-    out.push(toLocalRect(client, fieldRect));
+    out.push(toLocalRect(client, fieldRect, scrollX, scrollY));
   }
   mirror.remove();
   return out;
@@ -245,4 +256,16 @@ export function removeAllOverlays(): void {
 export function redraw(field: HTMLElement): void {
   const plan = planByField.get(field);
   if (plan) renderPlan(field, plan);
+}
+
+/**
+ * Re-render every stored plan so underline rects are re-measured against the
+ * current layout. Used after viewport changes (resize/reflow) and internal
+ * field scroll, where moving the overlay container alone leaves the absolutely
+ * positioned underline children at stale coordinates.
+ */
+export function redrawAll(): void {
+  for (const field of Array.from(planByField.keys())) {
+    redraw(field);
+  }
 }

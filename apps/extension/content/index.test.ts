@@ -46,24 +46,31 @@ function stubChrome(): void {
   });
 }
 
-function stubClientRects(): void {
-  const rect = {
-    left: 5,
-    top: 2,
-    width: 30,
-    height: 14,
-    right: 35,
-    bottom: 16,
-    x: 5,
-    y: 2,
+function fakeRect(left: number, top: number, width: number, height: number): DOMRect {
+  return {
+    left,
+    top,
+    width,
+    height,
+    right: left + width,
+    bottom: top + height,
+    x: left,
+    y: top,
     toJSON: () => ({}),
   } as DOMRect;
+}
+
+function stubClientRects(rects: DOMRect[] = [fakeRect(5, 2, 30, 14)]): void {
+  const indexed: Record<string, DOMRect> = {};
+  rects.forEach((rect, index) => {
+    indexed[String(index)] = rect;
+  });
   const rectList = {
-    length: 1,
-    0: rect,
-    item: (index: number) => (index === 0 ? rect : null),
+    length: rects.length,
+    item: (index: number) => rects[index] ?? null,
+    ...indexed,
     [Symbol.iterator]: function* () {
-      yield rect;
+      yield* rects;
     },
   } as unknown as DOMRectList;
   Object.defineProperty(Range.prototype, 'getClientRects', {
@@ -545,5 +552,76 @@ describe('content controller', () => {
 
     stop();
     expect(listeners).toHaveLength(0);
+  });
+
+  it('re-measures underline rects on window resize (reflow)', () => {
+    const editor = makeContentEditable('hello world');
+    start();
+    editor.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    const check = messagesOfType('CHECK_REQUEST')[0] as SentMessage;
+    deliver({ type: 'CHECK_RESULT', requestId: check.requestId, issues: [sampleIssue()] });
+
+    const underline = (): HTMLElement | null =>
+      getOverlay(editor)?.querySelector('[data-quill-underline]') ?? null;
+    // Stubbed rect (5, 2) over a field at (0, 0): left 5, top 2 + 14 - 2 = 14.
+    expect(underline()).not.toBeNull();
+    expect(underline()?.style.left).toBe('5px');
+    expect(underline()?.style.top).toBe('14px');
+
+    // Simulate the word wrapping to a new line at new x/y coordinates.
+    stubClientRects([fakeRect(45, 70, 30, 14)]);
+    window.dispatchEvent(new Event('resize'));
+
+    expect(underline()?.style.left).toBe('45px');
+    expect(underline()?.style.top).toBe('82px'); // 70 + 14 - 2
+  });
+
+  it('re-measures underline rects when the active field scrolls internally', () => {
+    const editor = makeContentEditable('hello world');
+    start();
+    editor.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    const check = messagesOfType('CHECK_REQUEST')[0] as SentMessage;
+    deliver({ type: 'CHECK_RESULT', requestId: check.requestId, issues: [sampleIssue()] });
+
+    const underline = (): HTMLElement | null =>
+      getOverlay(editor)?.querySelector('[data-quill-underline]') ?? null;
+    expect(underline()?.style.left).toBe('5px');
+
+    stubClientRects([fakeRect(45, 70, 30, 14)]);
+    // Scroll events do not bubble; the window capture listener must still see
+    // the field's internal scroll and redraw the underline children.
+    editor.dispatchEvent(new Event('scroll'));
+
+    expect(underline()?.style.left).toBe('45px');
+    expect(underline()?.style.top).toBe('82px');
+  });
+
+  it('drops the pending check entry when sendMessage rejects', async () => {
+    sendMessage.mockImplementation(() => Promise.reject(new Error('background unavailable')));
+    const textarea = makeTextarea('hello');
+    start();
+    textarea.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    const request = messagesOfType('CHECK_REQUEST')[0] as SentMessage;
+
+    // Let the rejection handler run.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    // A late CHECK_RESULT for the failed request must be ignored: the
+    // correlation entries were removed in the error path.
+    deliver({ type: 'CHECK_RESULT', requestId: request.requestId, issues: [sampleIssue()] });
+    expect(getOverlay(textarea)).toBeUndefined();
+  });
+
+  it('drops the pending check entry when sendMessage throws synchronously', () => {
+    sendMessage.mockImplementation(() => {
+      throw new Error('background unavailable');
+    });
+    const textarea = makeTextarea('hello');
+    start();
+    textarea.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    const request = messagesOfType('CHECK_REQUEST')[0] as SentMessage;
+
+    deliver({ type: 'CHECK_RESULT', requestId: request.requestId, issues: [sampleIssue()] });
+    expect(getOverlay(textarea)).toBeUndefined();
   });
 });

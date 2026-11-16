@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Issue } from '@quill/core';
 import { buildDecorationPlan } from './logic';
-import { getOverlay, removeAllOverlays, removeOverlay, renderPlan } from './overlay';
+import { getOverlay, redrawAll, removeAllOverlays, removeOverlay, renderPlan } from './overlay';
 
 function makeIssue(overrides: Partial<Issue> = {}): Issue {
   return {
@@ -100,6 +100,25 @@ describe('underline overlay', () => {
     expect(document.body.contains(document.querySelector('[aria-hidden="true"]'))).toBe(false);
   });
 
+  it('offsets textarea underline rects by the field scroll position', () => {
+    const textarea = document.createElement('textarea');
+    textarea.value = 'hello world';
+    document.body.appendChild(textarea);
+    vi.spyOn(textarea, 'getBoundingClientRect').mockReturnValue(fakeRect(100, 200, 300, 40));
+    textarea.scrollLeft = 7;
+    textarea.scrollTop = 30;
+    stubClientRects([fakeRect(110, 245, 40, 14)]);
+
+    renderPlan(textarea, buildDecorationPlan('hello world', [makeIssue()]));
+
+    const underline = getOverlay(textarea)?.querySelector('[data-quill-underline]') as HTMLElement;
+    // local left = 110 - 100 - 7 = 3; local top = 245 - 200 - 30 = 15
+    expect(underline.style.left).toBe('3px');
+    expect(underline.style.top).toBe('27px'); // 15 + 14 - 2 (underline height)
+    // Nothing about the user's text is changed by scrolling/measuring.
+    expect(textarea.value).toBe('hello world');
+  });
+
   it('never mutates a contenteditable text node', () => {
     const editor = document.createElement('div');
     editor.setAttribute('contenteditable', 'true');
@@ -109,6 +128,28 @@ describe('underline overlay', () => {
     renderPlan(editor, buildDecorationPlan(editor.textContent ?? '', [makeIssue({ end: 4 })]));
 
     expect(editor.textContent).toBe('keep my text');
+  });
+
+  it('re-measures every stored plan when redrawAll runs', () => {
+    const a = document.createElement('div');
+    a.setAttribute('contenteditable', 'true');
+    a.textContent = 'hello world';
+    const b = document.createElement('div');
+    b.setAttribute('contenteditable', 'true');
+    b.textContent = 'hello world';
+    document.body.append(a, b);
+
+    renderPlan(a, buildDecorationPlan('hello world', [makeIssue()]));
+    renderPlan(b, buildDecorationPlan('hello world', [makeIssue()]));
+
+    stubClientRects([fakeRect(210, 305, 40, 14)]);
+    redrawAll();
+
+    for (const field of [a, b]) {
+      const underline = getOverlay(field)?.querySelector('[data-quill-underline]') as HTMLElement;
+      expect(underline.style.left).toBe('210px');
+      expect(underline.style.top).toBe('317px'); // 305 + 14 - 2
+    }
   });
 
   it('removes a single overlay and all overlays', () => {
