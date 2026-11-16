@@ -51,7 +51,14 @@ export function requestCheck(field: HTMLElement): void {
 
   const message: Message = { type: 'CHECK_REQUEST', requestId, text };
   try {
-    void Promise.resolve(runtime.sendMessage(message)).catch(() => undefined);
+    void Promise.resolve(runtime.sendMessage(message))
+      .then((response: unknown) => {
+        // The background replies to CHECK_REQUEST through `sendResponse`, which
+        // Chrome surfaces as the value of the `sendMessage` promise. Feed that
+        // value through the same path used for broadcast CHECK_RESULT messages.
+        if (response !== undefined) handleMessage(response);
+      })
+      .catch(() => undefined);
   } catch {
     /* background not available - checks are simply skipped */
   }
