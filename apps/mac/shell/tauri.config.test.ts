@@ -10,30 +10,34 @@ interface SystemTrayConfig {
 
 interface TauriSection {
   systemTray?: SystemTrayConfig;
+  /** Tauri v1 has no config field for global shortcuts; they are runtime-only. */
   globalShortcut?: string;
 }
 
 interface TauriConfig {
+  build?: { distDir?: string };
   tauri?: TauriSection;
 }
 
-const configPath = path.resolve(import.meta.dirname ?? '.', 'tauri.conf.json');
+const shellDir = import.meta.dirname ?? '.';
+// Tauri builds with the config inside src-tauri/ (watched by build.rs/cargo),
+// NOT the stale copy at the shell root.
+const configPath = path.resolve(shellDir, 'src-tauri/tauri.conf.json');
+const outerConfigPath = path.resolve(shellDir, 'tauri.conf.json');
 const raw = readFileSync(configPath, 'utf8');
 const config = JSON.parse(raw) as TauriConfig;
 
-describe('tauri.conf.json', () => {
+describe('src-tauri/tauri.conf.json (the config used by the build)', () => {
   it('declares a menu-bar (system tray) template icon', () => {
     expect(config.tauri?.systemTray?.iconPath).toBe('icons/icon.png');
     expect(config.tauri?.systemTray?.iconAsTemplate).toBe(true);
   });
 
-  it('registers the Cmd+Shift+. global shortcut in the Tauri shell', () => {
+  it('registers the Cmd+Shift+. global shortcut at runtime in the Tauri shell', () => {
     // Tauri v1 has no config field for global shortcuts; the accelerator is
-    // registered at runtime with global_shortcut_manager().register(...).
-    const mainRs = readFileSync(
-      path.resolve(import.meta.dirname ?? '.', 'src-tauri/src/main.rs'),
-      'utf8',
-    );
+    // registered with global_shortcut_manager().register(...) in main.rs.
+    expect(config.tauri?.globalShortcut).toBeUndefined();
+    const mainRs = readFileSync(path.resolve(shellDir, 'src-tauri/src/main.rs'), 'utf8');
     expect(mainRs).toContain('global_shortcut_manager()');
     expect(mainRs).toContain(CHECK_SELECTION_SHORTCUT);
     expect(CHECK_SELECTION_SHORTCUT).toBe('Cmd+Shift+.');
@@ -42,5 +46,22 @@ describe('tauri.conf.json', () => {
   it('contains no network URLs or runtime network APIs', () => {
     expect(raw).not.toMatch(/https?:\/\//);
     expect(raw).not.toMatch(/\bfetch\b|XMLHttpRequest|WebSocket|\baxios\b/);
+  });
+
+  it('keeps the outer config copy in agreement with the built one', () => {
+    const outerRaw = readFileSync(outerConfigPath, 'utf8');
+    const outer = JSON.parse(outerRaw) as TauriConfig;
+
+    // The shortcut is registered at runtime in both; neither copy invents a
+    // config field, and the tray/template-icon settings must match exactly.
+    expect(outer.tauri?.globalShortcut).toBeUndefined();
+    expect(outer.tauri?.systemTray).toEqual(config.tauri?.systemTray);
+
+    // distDir is relative to each config's own directory; both must resolve
+    // to the same webview bundle even though the strings differ.
+    expect(path.resolve(path.dirname(configPath), config.build?.distDir ?? '')).toBe(
+      path.resolve(path.dirname(outerConfigPath), outer.build?.distDir ?? ''),
+    );
+    expect(outerRaw).not.toMatch(/https?:\/\//);
   });
 });

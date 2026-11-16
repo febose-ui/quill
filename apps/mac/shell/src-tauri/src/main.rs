@@ -2,7 +2,7 @@
 
 mod commands;
 
-use commands::check_selection;
+use commands::{check_selection, replace_selection};
 use tauri::{
     CustomMenuItem, GlobalShortcutManager, Manager, SystemTray, SystemTrayEvent, SystemTrayMenu,
 };
@@ -27,7 +27,7 @@ fn main() {
                 }
             }
         })
-        .invoke_handler(tauri::generate_handler![check_selection])
+        .invoke_handler(tauri::generate_handler![check_selection, replace_selection])
         .setup(|app| {
             let handle = app.handle();
             app.global_shortcut_manager()

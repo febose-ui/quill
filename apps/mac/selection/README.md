@@ -26,7 +26,7 @@ Requires macOS and the Xcode command-line tools (`swiftc`). No package manager
 or third-party dependency is needed, and the build is fully offline.
 
 ```sh
-./build.sh                    # writes bin/quill-selection
+./build.sh                    # writes ./quill-selection (the path Rust spawns)
 ./build.sh /path/to/output    # custom output path
 ```
 
@@ -36,7 +36,7 @@ The helper is a filter: feed it one request per line on stdin and read one
 response per line on stdout.
 
 ```sh
-printf '%s\n' '{"cmd":"get_selection"}' | ./bin/quill-selection
+printf '%s\n' '{"cmd":"get_selection"}' | ./quill-selection
 ```
 
 See [PROTOCOL.md](./PROTOCOL.md) for the full request/response contract, error

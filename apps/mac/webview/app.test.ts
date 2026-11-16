@@ -235,4 +235,32 @@ describe('Mac webview host', () => {
     mounted.push(denied);
     await expect(denied.checkSelection()).resolves.toBeNull();
   });
+
+  it('surfaces a permission error in both panels instead of failing silently', async () => {
+    const roots = makeRoots();
+    const message =
+      'Accessibility permission is not granted. Enable Quill under System Settings > Privacy & Security > Accessibility.';
+    const invoke: Invoke = () => Promise.reject(new Error(message));
+    const app = mountWebview(roots, invoke);
+    mounted.push(app);
+
+    await expect(app.checkSelection()).resolves.toBeNull();
+
+    expect(app.store.getState().error).toBe(message);
+    expect(roots.results.querySelector('.quill-status')?.textContent).toBe(message);
+    expect(roots.insights.querySelector('.quill-status')?.textContent).toBe(message);
+  });
+
+  it('checks a prefetched selection without a second IPC read', async () => {
+    const roots = makeRoots();
+    const { invoke, calls } = fakeInvoke();
+    const app = mountWebview(roots, invoke);
+    mounted.push(app);
+
+    await app.checkSelection({ text: TEXT, start: 0, end: TEXT.length });
+
+    expect(calls).toEqual([]);
+    expect(roots.editor.value).toBe(TEXT);
+    expect(app.store.getState().error).toBeNull();
+  });
 });

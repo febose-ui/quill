@@ -96,4 +96,53 @@ describe('local TypeScript webview engine', () => {
       expect(entry.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     }
   });
+
+  it('records only newly written words as text grows incrementally', () => {
+    // Reset the engine's delta baseline to an empty document (records 0 words).
+    localCheck('');
+    const before = todayTotalForToday();
+
+    const typed = [
+      'one',
+      'one two',
+      'one two three',
+      'one two three four',
+      'one two three four five',
+    ];
+    for (const text of typed) {
+      localCheck(text);
+    }
+
+    // The document has 5 words: the log must grow by exactly 5, not 1+2+3+4+5.
+    expect(todayTotalForToday() - before).toBe(5);
+  });
+
+  it('does not double-count re-checks of identical text', () => {
+    localCheck('');
+    const before = todayTotalForToday();
+    localCheck('alpha beta gamma');
+    const afterFirst = todayTotalForToday();
+    localCheck('alpha beta gamma');
+    localCheck('alpha beta gamma');
+    expect(todayTotalForToday() - before).toBe(3);
+    expect(todayTotalForToday()).toBe(afterFirst);
+  });
+
+  it('records the full word count once for a new document', () => {
+    localCheck('completely different first document with six words here');
+    const before = todayTotalForToday();
+    localCheck('brand new four words');
+    expect(todayTotalForToday() - before).toBe(4);
+  });
 });
+
+/** Sum of today's entries in the local word log (test helper). */
+function todayTotalForToday(): number {
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+    now.getDate(),
+  ).padStart(2, '0')}`;
+  return getWordLog()
+    .filter((entry) => entry.date === today)
+    .reduce((sum, entry) => sum + entry.words, 0);
+}

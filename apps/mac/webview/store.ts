@@ -12,6 +12,8 @@ import type { CheckResult, InsightsPayload } from '@quill/core';
 export interface WebviewState {
   result: CheckResult;
   insights: InsightsPayload;
+  /** A host-level status/error (e.g. missing Accessibility permission). */
+  error?: string | null;
 }
 
 /** Called whenever the state changes. */

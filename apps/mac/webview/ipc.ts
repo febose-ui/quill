@@ -7,8 +7,11 @@
  * of any kind is used. A tiny `Invoke` function type keeps the webview
  * unit-testable with an injected fake invoker instead of a real Tauri runtime.
  */
-/** Name of the only remaining Rust command: read the system selection. */
+/** Rust command that reads the current system selection via the Swift helper. */
 export const SELECTION_COMMAND = 'check_selection';
+
+/** Rust command that writes a replacement into the current system selection. */
+export const REPLACE_SELECTION_COMMAND = 'replace_selection';
 
 /** The system selection reported by the local Swift accessibility helper. */
 export interface Selection {
@@ -29,12 +32,29 @@ interface TauriIpcMessage {
 
 type TauriIpc = (message: TauriIpcMessage) => void;
 
+/** An event delivered by Tauri's local event bridge. */
+export interface TauriEvent {
+  payload: unknown;
+  event?: string;
+  id?: number;
+}
+
+/** Minimal `listen` port, compatible with Tauri's local event API. */
+export type Listen = (event: string, handler: (event: TauriEvent) => void) => Promise<() => void>;
+
 declare global {
   interface Window {
     /** Tauri v1 low-level IPC bridge (used when the API package is absent). */
     __TAURI_IPC__?: TauriIpc;
+    /** Tauri v1 event-plugin bridge (in-process events, no network). */
+    __TAURI_EVENT_PLUGIN_INTERNALS__?: {
+      listen: (event: string, handler: (event: TauriEvent) => void) => Promise<() => void>;
+    };
     /** Tauri v2 style bridge, when present. */
-    __TAURI__?: { invoke?: Invoke };
+    __TAURI__?: {
+      invoke?: Invoke;
+      event?: { listen: Listen };
+    };
   }
 }
 
@@ -65,7 +85,35 @@ export function createTauriInvoke(): Invoke {
   return () => Promise.reject(new Error('Tauri IPC is unavailable'));
 }
 
+/**
+ * Resolve the local Tauri `listen` port without importing any SDK. In a plain
+ * browser preview (no Tauri runtime) the returned listener simply registers the
+ * handler and never fires, so the webview still mounts without throwing. Tests
+ * inject a fake `Listen` directly instead of relying on these globals.
+ */
+export function createTauriListen(): Listen {
+  const v2 = window.__TAURI__?.event?.listen;
+  if (v2) return v2;
+
+  const v1 = window.__TAURI_EVENT_PLUGIN_INTERNALS__?.listen;
+  if (v1) return (event, handler) => Promise.resolve(v1(event, handler));
+
+  return () => Promise.resolve(() => undefined);
+}
+
 /** Ask the shell for the current system selection (no text is sent to Rust). */
 export function getSelection(invoke: Invoke): Promise<Selection> {
   return invoke<Selection>(SELECTION_COMMAND);
+}
+
+/**
+ * Ask the shell to replace the current system selection with `text`. The Rust
+ * command returns a boolean (or `{ ok: boolean }`); both shapes are accepted.
+ * Text is only sent to Rust for the accessibility write-back, never for checks.
+ */
+export async function replaceSelection(invoke: Invoke, text: string): Promise<boolean> {
+  const result = await invoke<boolean | { ok?: boolean }>(REPLACE_SELECTION_COMMAND, { text });
+  if (typeof result === 'boolean') return result;
+  if (result && typeof result === 'object' && typeof result.ok === 'boolean') return result.ok;
+  return false;
 }
