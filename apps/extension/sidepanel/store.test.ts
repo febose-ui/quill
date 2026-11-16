@@ -297,6 +297,79 @@ describe('live editor mirror', () => {
   });
 });
 
+describe('CHECK_RESULT correlation', () => {
+  const issuesForAaa = [must(sampleIssues[0])];
+  const issuesForBbb = [must(sampleIssues[1])];
+
+  it('applies a correlated CHECK_RESULT issued for the current text', async () => {
+    const { store } = setup({ issues: sampleIssues });
+    store.setText('current text');
+    await store.check();
+    expect(store.getState().issues).toEqual(sampleIssues);
+  });
+
+  it('ignores a stale CHECK_RESULT from an older text after a manual check', async () => {
+    let resolveAaa: (() => void) | undefined;
+    const send: SendMessage = async (message) => {
+      if (message.type === 'CHECK_REQUEST') {
+        if (message.text === 'aaa') {
+          return new Promise<Message>((resolve) => {
+            resolveAaa = () =>
+              resolve({
+                type: 'CHECK_RESULT',
+                requestId: message.requestId,
+                issues: issuesForAaa,
+              });
+          });
+        }
+        return { type: 'CHECK_RESULT', requestId: message.requestId, issues: issuesForBbb };
+      }
+      return undefined;
+    };
+    const store = createSidepanelStore({
+      send,
+      initialGoals: sampleGoals,
+      editorDebounceMs: 0,
+    });
+
+    // An editor-driven check for 'aaa' starts but its reply is delayed.
+    store.handleMessage({ type: 'EDITOR_TEXT', text: 'aaa' });
+    await flush();
+
+    // The user overrides with their own text and runs an immediate check.
+    store.setText('bbb');
+    await store.check();
+    expect(store.getState().text).toBe('bbb');
+    expect(store.getState().issues).toEqual(issuesForBbb);
+
+    // The old 'aaa' check finally replies; it must not clobber 'bbb' issues.
+    if (!resolveAaa) throw new Error('Expected the aaa check to be dispatched');
+    resolveAaa();
+    await flush();
+
+    expect(store.getState().text).toBe('bbb');
+    expect(store.getState().issues).toEqual(issuesForBbb);
+    store.dispose();
+  });
+
+  it('ignores an uncorrelated CHECK_RESULT while the panel text is an override', () => {
+    const { store } = setup();
+    store.setText('typed by the user');
+    store.handleMessage({
+      type: 'CHECK_RESULT',
+      requestId: 'never-dispatched',
+      issues: sampleIssues,
+    });
+    expect(store.getState().issues).toEqual([]);
+  });
+
+  it('still applies an uncorrelated CHECK_RESULT while following the editor', () => {
+    const { store } = setup();
+    store.handleMessage({ type: 'CHECK_RESULT', requestId: 'r1', issues: sampleIssues });
+    expect(store.getState().issues).toEqual(sampleIssues);
+  });
+});
+
 describe('side panel helpers', () => {
   it('clamps percentages and replaces NaN', () => {
     expect(clampPercent(-4)).toBe(0);

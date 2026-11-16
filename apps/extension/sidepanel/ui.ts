@@ -384,12 +384,19 @@ export function renderSidepanel(root: HTMLElement, store: SidepanelStore): () =>
       activity && Number.isFinite(activity.todayWords) ? activity.todayWords : 0,
     );
 
+    // Never overwrite a control the user is currently editing. Background
+    // repaints (CHECK_RESULT / INSIGHTS_RESULT) can land mid-typing; without
+    // this guard the goal controls snap back to the stored value.
     for (const goal of SELECT_GOALS) {
       const select = goalSelects[goal];
-      if (select.value !== goals[goal]) select.value = goals[goal];
+      if (document.activeElement !== select && select.value !== goals[goal]) {
+        select.value = goals[goal];
+      }
     }
     const dailyValue = String(goals.dailyWordGoal);
-    if (dailyGoal.value !== dailyValue) dailyGoal.value = dailyValue;
+    if (document.activeElement !== dailyGoal && dailyGoal.value !== dailyValue) {
+      dailyGoal.value = dailyValue;
+    }
 
     if (document.activeElement !== text && text.value !== state.text) text.value = state.text;
 
