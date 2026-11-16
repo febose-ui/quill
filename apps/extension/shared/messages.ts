@@ -3,7 +3,7 @@
  * background service worker. OWNED BY THE LEAD ENGINEER - do not edit.
  * All messages are local (chrome.runtime); nothing leaves the browser.
  */
-import type { Issue, Locale } from '@quill/core';
+import type { InsightsPayload, Issue, Locale, WritingGoals } from '@quill/core';
 
 export interface Settings {
   enabled: boolean;
@@ -13,7 +13,18 @@ export interface Settings {
   checkGrammar: boolean;
   checkSpelling: boolean;
   checkStyle: boolean;
+  /** Optional so older stored settings remain valid; use `?? DEFAULT_GOALS`. */
+  goals?: WritingGoals;
 }
+
+export const DEFAULT_GOALS: WritingGoals = {
+  formality: 'neutral',
+  audience: 'general',
+  domain: 'general',
+  intent: 'inform',
+  tone: 'general',
+  dailyWordGoal: 1000,
+};
 
 export const DEFAULT_SETTINGS: Settings = {
   enabled: true,
@@ -23,6 +34,7 @@ export const DEFAULT_SETTINGS: Settings = {
   checkGrammar: true,
   checkSpelling: true,
   checkStyle: true,
+  goals: DEFAULT_GOALS,
 };
 
 export type Message =
@@ -33,6 +45,10 @@ export type Message =
   | { type: 'GET_SETTINGS' }
   | { type: 'SETTINGS_RESULT'; settings: Settings }
   | { type: 'SET_SETTINGS'; patch: Partial<Settings> }
+  | { type: 'GET_GOALS' }
+  | { type: 'SET_GOALS'; patch: Partial<WritingGoals> }
+  | { type: 'INSIGHTS_REQUEST'; requestId: string; text: string }
+  | { type: 'INSIGHTS_RESULT'; requestId: string; insights: InsightsPayload }
   | { type: 'AI_STATUS'; connected: false; label: 'AI not connected' };
 
 /** Narrowing helper that works across extension contexts. */

@@ -82,6 +82,50 @@ export interface Rule {
   check(context: CheckContext): Issue[];
 }
 
+/** Grammarly-style performance scores, all 0-100. */
+export interface ScoreSet {
+  clarity: number;
+  engagement: number;
+  delivery: number;
+  overall: number;
+}
+
+/** A locally-detected tone label (heuristic, never model-generated). */
+export interface ToneResult {
+  label: 'formal' | 'friendly' | 'confident' | 'hesitant' | 'neutral';
+  confidence: number;
+  evidence: string[];
+}
+
+/** Basic document statistics used by the analytics panel. */
+export interface TextStats {
+  words: number;
+  characters: number;
+  sentences: number;
+  paragraphs: number;
+  readingMinutes: number;
+}
+
+/** User-selectable writing goals that tune which rules fire and how strictly. */
+export interface WritingGoals {
+  formality: 'casual' | 'neutral' | 'formal';
+  audience: 'general' | 'business' | 'academic' | 'technical';
+  domain: 'general' | 'academic' | 'business' | 'creative' | 'technical';
+  intent: 'inform' | 'persuade' | 'tellStory' | 'describe' | 'convince';
+  tone: 'general' | 'knowledgeable' | 'confident' | 'friendly';
+  dailyWordGoal: number;
+}
+
+/** Serializable aggregate shown in the insights / side panel. */
+export interface InsightsPayload {
+  scores: ScoreSet;
+  tone: ToneResult;
+  stats: TextStats;
+  categoryCounts: Partial<Record<Category, number>>;
+  goalAdherence: number;
+  issueCount: number;
+}
+
 /** A debounced checker with incremental / cached behaviour. */
 export interface Checker {
   /** Schedule a check; the newest request wins. */

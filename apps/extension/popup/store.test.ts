@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SETTINGS, type Message, type Settings } from '@quill/extension/shared/messages';
+import {
+  DEFAULT_GOALS,
+  DEFAULT_SETTINGS,
+  type Message,
+  type Settings,
+} from '@quill/extension/shared/messages';
 import type { SendMessage } from './messages';
 import { createSettingsStore, mergeSettings, normalizeWord } from './store';
 
@@ -72,6 +77,7 @@ describe('createSettingsStore - load / save', () => {
       checkGrammar: false,
       checkSpelling: true,
       checkStyle: true,
+      goals: DEFAULT_GOALS,
     };
     const transport = fakeTransport(custom);
     const store = createSettingsStore(transport.sendMessage);

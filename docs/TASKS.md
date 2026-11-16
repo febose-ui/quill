@@ -288,3 +288,93 @@ check`.
   algorithms (rules, readability, engine, cache, facade). Write
   `docs/REVIEW-core.md` with numbered, concrete correctness findings and a
   severity for each. Owns that one file; do not edit code.
+
+---
+
+## Wave 2 — offline "Grammarly-style" premium features
+
+All Wave 2 work must obey SPEC §2 and the new SPEC §9. Worktrees already
+contain the new shared types, messages, exports and manifest side-panel entry.
+**Do not import a sibling Wave 2 core subpath that another agent is writing** —
+all new core modules are standalone and consume only `@quill/core` shared types.
+
+### W1 core-scoring
+- **Goal:** `scoreWriting(input): ScoreSet` per SPEC §9.3. Explainable 0–100
+  clarity/engagement/delivery/overall from issue density, sentence variety and
+  word choice; clamp and never return NaN.
+- **Allowed:** `packages/core/scoring/**`.
+- **Acceptance:** reference texts produce sensible ordered scores; empty text is
+  finite; every score in [0,100]; issue-heavy text scores lower; `pnpm check`.
+
+### W2 core-advanced-rules
+- **Goal:** `advancedRules: Rule[]` with >= 12 rules: wordiness, sentence-length
+  variety, weak verbs, redundant phrases, vocabulary repetition and UK/US
+  consistency. Export groups too.
+- **Allowed:** `packages/core/grammar/advanced/**`.
+- **Acceptance:** >= 12 distinct stable IDs; every rule has positive and
+  negative tests with `original === text.slice(start,end)`; no throw on unusual
+  input; `pnpm check`.
+
+### W3 core-tone
+- **Goal:** `detectTone(text): ToneResult` heuristic using local word lists and
+  punctuation. No model/network.
+- **Allowed:** `packages/core/tone/**`.
+- **Acceptance:** formal/friendly/confident/hesitant/neutral cases detected;
+  confidence in [0,1]; evidence words appear in the input; empty text neutral;
+  `pnpm check`.
+
+### W4 core-analytics
+- **Goal:** `textStats`, `goalProgress`, `recordWords`, `weeklyStats`,
+  `currentStreak` per SPEC §9.3. Local in-memory helpers only.
+- **Allowed:** `packages/core/analytics/**`.
+- **Acceptance:** known text produces exact word/char/sentence/paragraph counts
+  and reading time; goal progress 0–100; weekly/streak logic tested with fake
+  dates; `pnpm check`.
+
+### W5 core-goals
+- **Goal:** `applyGoals(issues, goals)`, `goalAdherence(issues, goals)`,
+  `describeGoals(goals)` per SPEC §9.3.
+- **Allowed:** `packages/core/goals/**`.
+- **Acceptance:** formality/audience/domain/intent changes filter or down-rank
+  issues deterministically; adherence in [0,100]; no input mutation;
+  `pnpm check`.
+
+### W6 core-insights
+- **Goal:** `buildInsights(input): InsightsPayload` — pure aggregation of the
+  values described in SPEC §9.3.
+- **Allowed:** `packages/core/insights/**`.
+- **Acceptance:** category counts sum to issueCount; scores/tone/stats passed
+  through; goalAdherence clamped; no NaN; no sibling imports; `pnpm check`.
+
+### W7 ext-sidepanel
+- **Goal:** Grammarly-like side panel: score dials, category filters, issue
+  cards with explanations, tone, goals selectors, analytics, and the literal
+  "AI not connected" rewrite area.
+- **Allowed:** `apps/extension/sidepanel/**` (include `sidepanel.html`).
+- **Acceptance:** happy-dom tests render scores, filter categories, show goal
+  controls and tone; reacts to `INSIGHTS_RESULT`/`CHECK_RESULT` messages; no
+  network; `pnpm check`.
+
+### W8 ext-rewrite
+- **Goal:** Full-sentence rewrite card using the existing `Provider` seam:
+  accept a `Provider` (default `NullProvider` from `@quill/core/ai`), call
+  `rewrite`/`tone`, display the result or "AI not connected".
+- **Allowed:** `apps/extension/rewrite/**`.
+- **Acceptance:** happy-dom tests show the placeholder with NullProvider, show
+  an injected provider's output, handle loading/error states; no SDK/network;
+  `pnpm check`.
+
+### W9 mac-insights
+- **Goal:** Panel component rendering `InsightsPayload` with score dials, tone,
+  analytics and "AI not connected".
+- **Allowed:** `apps/mac/insights/**`.
+- **Acceptance:** happy-dom tests render scores/tone/stats, empty state and AI
+  placeholder; no model/network; `pnpm check`.
+
+### W10 background-insights-wiring (launch after W1–W6 merge)
+- **Goal:** Handle `GET_GOALS`/`SET_GOALS`/`INSIGHTS_REQUEST` in the MV3
+  background and compute insights with the real core modules; keep existing
+  message behaviour intact.
+- **Allowed:** `apps/extension/background/**`, `apps/extension/engine/**`.
+- **Acceptance:** tests for goals persistence and INSIGHTS_RESULT using real
+  scoring/tone/analytics/goals/insights; `pnpm check`.

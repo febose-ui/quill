@@ -149,3 +149,59 @@ happy-dom` docblock.
 - Keep commits small and message them clearly.
 - Before reporting back: state files changed, tests added, `pnpm check` result,
   and any contract change you need (do not make it yourself).
+
+## 9. Wave 2 — offline "Grammarly-style" premium features
+
+All of §2 still applies. These features are deterministic and local; there is
+still **no AI model, LLM call, network access or server**.
+
+### 9.1 New shared types (lead-owned, in `packages/core/src/types.ts`)
+
+`ScoreSet` (`clarity`, `engagement`, `delivery`, `overall`, each 0–100),
+`ToneResult` (`label`, `confidence`, `evidence`), `TextStats` (`words`,
+`characters`, `sentences`, `paragraphs`, `readingMinutes`), `WritingGoals`
+(`formality`, `audience`, `domain`, `intent`, `tone`, `dailyWordGoal`) and
+`InsightsPayload` (scores + tone + stats + `categoryCounts` + `goalAdherence` +
+`issueCount`). Import them from `@quill/core` — never redeclare them.
+
+### 9.2 New message contract (lead-owned, `apps/extension/shared/messages.ts`)
+
+`Settings.goals: WritingGoals` plus `DEFAULT_GOALS`; new messages
+`GET_GOALS`, `SET_GOALS` (patch), `INSIGHTS_REQUEST` (`requestId`, `text`) and
+`INSIGHTS_RESULT` (`requestId`, `insights: InsightsPayload`). All remain local
+`chrome.runtime` messages.
+
+### 9.3 Component APIs
+
+- **scoring** (`@quill/core/scoring`): `scoreWriting(input: ScoringInput):
+  ScoreSet`, where `ScoringInput = { text: string; issues: Issue[]; stats?:
+  Pick<TextStats,'words'|'sentences'> }`. Sub-scores must be explainable from
+  issue density, sentence variety and word choice; clamp to 0–100, no NaN.
+- **advanced rules** (`@quill/core/grammar/advanced`): `advancedRules: Rule[]`
+  with at least 12 distinct rules covering wordiness, sentence-length variety,
+  weak verbs, redundant phrases, vocabulary repetition and UK/US spelling
+  consistency, each with positive/negative tests and valid offsets.
+- **tone** (`@quill/core/tone`): `detectTone(text): ToneResult`, a heuristic
+  based on local word lists and punctuation — never a model.
+- **analytics** (`@quill/core/analytics`): `textStats(text): TextStats`,
+  `goalProgress(stats, goals)`, `recordWords(count, date?)`, `weeklyStats()`,
+  `currentStreak()` with local in-memory storage helpers (persistence is done
+  by the UI/background via chrome.storage).
+- **goals** (`@quill/core/goals`): `applyGoals(issues: Issue[], goals:
+  WritingGoals): Issue[]` (filter/down-rank issues by formality/audience/domain/
+  intent), `goalAdherence(issues, goals): number` (0–100), `describeGoals(goals)`.
+- **insights** (`@quill/core/insights`): `buildInsights(input: InsightsInput):
+  InsightsPayload`, where `InsightsInput` contains `text`, `issues`, `scores`,
+  `tone`, `stats`, `goals`. Pure aggregation only — no sibling subpath imports.
+- **side panel** (`apps/extension/sidepanel/**`): `sidepanel.html` plus TS that
+  renders score dials, category filters, issue cards, tone, goals and analytics
+  from `INSIGHTS_RESULT` / `CHECK_RESULT`; shows "AI not connected".
+- **rewrite UI** (`apps/extension/rewrite/**`): a full-sentence rewrite card
+  that obtains a `Provider` (only `NullProvider` today) and shows its result;
+  with the shipped provider it displays "AI not connected". It must not import
+  any model SDK or add a network call.
+- **background wiring** (later round): handle
+  `GET_GOALS`/`SET_GOALS`/`INSIGHTS_REQUEST` and compute insights from the real
+  core modules.
+- **Mac insights** (`apps/mac/insights/**`): a panel component that renders an
+  `InsightsPayload` with scores, tone and analytics, plus "AI not connected".

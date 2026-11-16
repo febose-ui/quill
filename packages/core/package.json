@@ -14,7 +14,13 @@
     "./readability": "./readability/index.ts",
     "./facade": "./facade/index.ts",
     "./ai": "./ai/Provider.ts",
-    "./cache": "./cache/index.ts"
+    "./cache": "./cache/index.ts",
+    "./scoring": "./scoring/index.ts",
+    "./tone": "./tone/index.ts",
+    "./analytics": "./analytics/index.ts",
+    "./goals": "./goals/index.ts",
+    "./insights": "./insights/index.ts",
+    "./grammar/advanced": "./grammar/advanced/index.ts"
   },
   "scripts": {
     "test": "vitest run --config ../../vitest.config.ts"

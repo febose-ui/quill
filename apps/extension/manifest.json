@@ -3,7 +3,7 @@
   "name": "Quill - private writing assistant",
   "version": "0.1.0",
   "description": "Free, private, offline, rule-based writing assistant. No telemetry, no network calls.",
-  "permissions": ["storage", "activeTab", "scripting"],
+  "permissions": ["storage", "activeTab", "scripting", "sidePanel"],
   "host_permissions": [],
   "background": {
     "service_worker": "background/index.ts",
@@ -14,6 +14,9 @@
     "default_title": "Quill"
   },
   "options_page": "popup/options.html",
+  "side_panel": {
+    "default_path": "sidepanel/sidepanel.html"
+  },
   "content_scripts": [
     {
       "matches": ["<all_urls>"],
