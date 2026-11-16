@@ -146,4 +146,20 @@ describe('createChecker', () => {
     expect(() => checker.flush('anything')).not.toThrow();
     expect(checker.flush('anything').issues).toEqual([]);
   });
+
+  it('keeps issues found before a cached prefix boundary (cross-boundary regression)', () => {
+    // A repeated-word rule flags the FIRST "hello". After checking "hello ",
+    // the fresh check of "hello hello" reports an issue that starts before the
+    // unchanged prefix ends; it must not be discarded.
+    const repeated = issue('repeated-word', 0, 5, 'hello');
+    const check = vi.fn((text: string, _fromIndex: number): Issue[] =>
+      text === 'hello ' ? [] : [repeated],
+    );
+    const checker = createChecker(check);
+
+    expect(checker.flush('hello ').issues).toEqual([]);
+    check.mockClear();
+
+    expect(checker.flush('hello hello').issues).toEqual([repeated]);
+  });
 });

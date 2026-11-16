@@ -76,27 +76,26 @@ export function createChecker(check: CheckFunction, options: CheckerOptions = {}
     const prefix = longestCachedPrefix(text);
     const fromIndex = prefix === null ? 0 : prefix.length;
 
-    // Reuse issues that lie entirely inside the unchanged prefix.
+    // Reuse every issue from the cached prefix. Do not filter by offset here:
+    // an issue that straddles the changed boundary belongs to the merged result
+    // and the final dedupe step removes any duplicate the raw check also finds.
     const baseIssues: Issue[] = [];
     if (prefix !== null) {
       const prefixResult = cache.get(prefix);
       if (prefixResult !== undefined) {
-        for (const issue of prefixResult.issues) {
-          if (issue.end <= fromIndex) {
-            baseIssues.push(issue);
-          }
-        }
+        baseIssues.push(...prefixResult.issues);
       }
     }
 
-    // Ask the raw check only for the part we do not already have.
+    // Ask the raw check for the new region. A checker may return issues for the
+    // whole text; keep them all and let the dedupe step reconcile them.
     let freshIssues: Issue[];
     try {
       freshIssues = normalizeIssues(check(text, fromIndex));
     } catch {
       freshIssues = [];
     }
-    const keptFresh = freshIssues.filter((issue) => issue.start >= fromIndex);
+    const keptFresh = freshIssues;
 
     const seen = new Set<string>();
     const issues: Issue[] = [];
