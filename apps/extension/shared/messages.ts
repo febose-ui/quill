@@ -3,13 +3,7 @@
  * background service worker. OWNED BY THE LEAD ENGINEER - do not edit.
  * All messages are local (chrome.runtime); nothing leaves the browser.
  */
-import type {
-  AnalyticsSummary,
-  InsightsPayload,
-  Issue,
-  Locale,
-  WritingGoals,
-} from '@quill/core';
+import type { AnalyticsSummary, InsightsPayload, Issue, Locale, WritingGoals } from '@quill/core';
 
 export interface Settings {
   enabled: boolean;

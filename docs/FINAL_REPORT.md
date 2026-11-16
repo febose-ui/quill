@@ -47,8 +47,9 @@ compliance guardrail.
 
 ## 2. Test and verification results
 
-- **`pnpm check` (typecheck + ESLint + Vitest): PASS** — 56 test files, **583
-  tests**. `pnpm format:check` is also clean. This includes the no-network/no-AI guardrail (`packages/core/audit`),
+- **`pnpm check` (typecheck + ESLint + Vitest): PASS** — 63 test files, **652
+  tests**. `pnpm format:check`, `cargo check --offline` and `cargo test
+  --offline` are also clean. This includes the no-network/no-AI guardrail (`packages/core/audit`),
   the MV3 manifest audit, site accessibility checks, and a large-document
   performance smoke test.
 - **Targeted end-to-end suite: 30/30 pass** across the real engine, background
@@ -67,34 +68,28 @@ compliance guardrail.
 No merged diff touched another agent's folder, contained a secret, or introduced
 an AI model, LLM SDK, LanguageTool, server or network call.
 
-## 3. Known issues / limits
+## 3. Remaining limits (all previously fixable ones are now fixed)
 
-1. **No real browser/GUI session was driven.** Loading the unpacked extension
-   into a real Chrome profile, typing in live Gmail, and pressing the real
-   system-wide Mac shortcut were not possible with the available tools. Those
-   paths are covered by build inspection plus happy-dom E2E and fake-based Mac
-   flow tests instead.
-2. **Google Docs is a prototype, not a shipped integration.** Text is
-   canvas-painted, so inline underlines are impossible; the prototype reads
-   text, maps issues to a panel plan and documents the chosen approach in
-   `docs/DECISIONS.md`. It is not mounted in the built content script, applying
-   a fix is a seam only, and selectors were not verified against a signed-in
-   Docs session.
-3. **Gmail** is handled by the generic content script's `.ark-apa-container`
-   detection and MutationObserver; the dedicated `apps/extension/gmail` module
-   is a standalone observer and is not separately mounted. Not tested against
-   live signed-in Gmail.
-4. **Mac runtime** — the Tauri window does not yet mount the results panel, and
-   system-wide selection reading requires the macOS Accessibility permission.
-   These need a real macOS session to exercise.
-5. The card shows the **first issue** of each check result; there is no
-   per-issue resolution state in the message contract.
-6. Readability syllable counting is a heuristic and slightly undercounts some
-   silent-`e` words with suffixes, which can shift Flesch scores a little.
-7. Legacy v1 artifacts (`packages/engine`, `packages/extension`,
-   `docs/CONTRACT.md`) remain on `main`/`engine` by your explicit choice to keep
-   them; they are outside this workspace and outside the compliance scan.
-8. The `opencode/hy4-flash-free` model hit its free limit at first launch; all
+1. **Live-account / GUI checks were not driven here.** Loading the unpacked
+   extension into your Chrome profile, logging into real Gmail/Docs, and
+   pressing the system-wide Mac shortcut require your machine and accounts.
+   Wave 3 wired those paths in code and covers them with build verification,
+   happy-dom end-to-end tests and fake-based Mac flow tests.
+2. **Google Docs cannot show inline squiggles** because it paints text on a
+   canvas. The shipped integration reads the text and presents issues in a side
+   panel; applying a fix falls back to copying the replacement to the clipboard
+   with a "copy and paste yourself" hint.
+3. **macOS Accessibility permission** must be granted to Quill in System
+   Settings for the global "check selection" shortcut to read text; the helper
+   reports a clean `accessibility_not_authorized` error until then.
+4. **Heuristic trade-offs (by design, no AI/dictionary lookup):** tone labels
+   are word-list heuristics; the syllable counter intentionally counts `uses`
+   as one syllable (per the core review) and cannot distinguish every `-es`
+   ending without a dictionary.
+5. Legacy v1 artifacts (`packages/engine`, `packages/extension`,
+   `docs/CONTRACT.md`) remain on `main`/`engine` by your explicit choice; they
+   are outside this workspace and outside the compliance scan.
+6. The `opencode/hy4-flash-free` model hit its free limit at first launch; all
    agents were relaunched on `opencode-go/hy4-flash-free` with your approval.
 
 ## 4. Exactly where and how to plug in an AI model
@@ -184,8 +179,36 @@ New local-only contract additions live in `packages/core/src/types.ts` and
 `apps/extension/shared/messages.ts`. The rebuilt `dist/` contains no network
 calls, and the compliance guardrail still passes.
 
-**Wave 2 limits:** tone labels are heuristic (not model-generated); analytics
-persistence across sessions must be wired to `chrome.storage` by a host; the
-side panel analyzes its own textbox rather than mirroring the active editor
-automatically; Google Docs and Mac hosting of the new insights panel remain the
-prototypes/limits listed in §3.
+**Wave 2 limits were removed in Wave 3** (see below): analytics now persist in
+`chrome.storage.local`, the side panel mirrors the active editor automatically,
+Gmail and Docs are mounted, and the Mac app hosts both panels.
+
+## 6. Wave 3 — removal of the remaining product limits
+
+- **Persisted analytics** (`packages/core/analytics`,
+  `apps/extension/background`): the word log is rehydrated from
+  `chrome.storage.local` on startup and saved after real checks; `GET_ANALYTICS`
+  and `INSIGHTS_RESULT.analytics` feed the side panel's weekly words, streak and
+  today count.
+- **Live editor mirroring**: the content script emits `EDITOR_TEXT`; the
+  background forwards it locally; the side panel debounces it, runs real checks
+  and insights from the active editor and re-renders automatically (no message
+  loop, manual textbox still available).
+- **Gmail**: `observeGmailCompose` is mounted from the content entry and its
+  editors are registered with the generic controller — underlines and cards
+  work in Gmail compose.
+- **Google Docs**: `mountGdocsIntegration` is mounted from the content entry on
+  Docs pages; it reads canvas text, shows an issue panel, and applies fixes with
+  a local clipboard-copy fallback. Inline squiggles remain impossible on canvas.
+- **Mac app**: the Tauri hidden window now hosts both the results panel and the
+  insights panel over local IPC; the Rust duplicate engine was removed, so all
+  checking runs in the single TypeScript engine in the webview. The Rust side
+  only reads the system selection via the Swift helper.
+- **Issue navigation**: suggestion cards show "n of N" with previous/next
+  controls over every issue in the current result.
+- **Readability**: silent-`e` roots with suffixes are counted correctly, with
+  pronounced `-es` endings preserved.
+
+The only remaining limits are those that require your machine or accounts (real
+Chrome/Gmail/Docs session, macOS Accessibility permission) plus the inherent
+canvas and heuristic trade-offs listed in §3.

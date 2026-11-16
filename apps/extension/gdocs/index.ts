@@ -16,16 +16,6 @@ export {
 export type { QueryWindow, SelectionPlan, LocatedText, GdocsIssueView, FixPlan } from './logic';
 export { createGdocsAdapter } from './adapter';
 export type { GdocsSource, GdocsSnapshot, GdocsAdapterOptions, GdocsAdapter } from './adapter';
-export {
-  applyFixWithFallback,
-  copyReplacement,
-  defaultDocsInputDriver,
-  COPY_HINT,
-} from './apply';
-export type {
-  ClipboardLike,
-  DocsInputDriver,
-  FixApplyOptions,
-  FixApplyResult,
-} from './apply';
+export { applyFixWithFallback, copyReplacement, defaultDocsInputDriver, COPY_HINT } from './apply';
+export type { ClipboardLike, DocsInputDriver, FixApplyOptions, FixApplyResult } from './apply';
 export { DOCS_SELECTORS, DOCS_TIMING, DOCS_LIMITS, AI_STATUS_LABEL } from './selectors';

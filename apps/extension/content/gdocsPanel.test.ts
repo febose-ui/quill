@@ -80,12 +80,16 @@ describe('Google Docs integration panel', () => {
     // The panel lists it as text; there are no inline squiggles on the canvas.
     const panel = doc.querySelector(`[${GDOCS_PANEL_ATTR}]`);
     expect(panel).not.toBeNull();
-    expect(panel!.querySelector('[data-quill-gdocs-source]')!.textContent).toContain('dom-annotated');
+    expect(panel!.querySelector('[data-quill-gdocs-source]')!.textContent).toContain(
+      'dom-annotated',
+    );
     const row = panel!.querySelector('[data-quill-gdocs-issue]')!;
     expect(row.querySelector('[data-quill-gdocs-before]')!.textContent).toBe('');
     expect(row.querySelector('[data-quill-gdocs-original]')!.textContent).toBe('Teh');
     expect(row.querySelector('[data-quill-gdocs-after]')!.textContent).toBe(' cat');
-    expect(row.querySelector('[data-quill-gdocs-message]')!.textContent).toContain('Check this word');
+    expect(row.querySelector('[data-quill-gdocs-message]')!.textContent).toContain(
+      'Check this word',
+    );
     expect(panel!.textContent).toContain('AI not connected');
     expect(doc.querySelector('.kix-canvas-tile-content [data-quill-underline]')).toBeNull();
   });

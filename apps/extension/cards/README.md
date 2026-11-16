@@ -28,8 +28,12 @@ Pass an optional third argument to `renderSuggestionCard`:
 renderSuggestionCard(issue, handlers, {
   currentIndex: 1, // zero-based index of the displayed issue
   total: 3,
-  onPrevious: () => { /* swap to the previous issue */ },
-  onNext: () => { /* swap to the next issue */ },
+  onPrevious: () => {
+    /* swap to the previous issue */
+  },
+  onNext: () => {
+    /* swap to the next issue */
+  },
 });
 ```
 

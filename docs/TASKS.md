@@ -414,6 +414,7 @@ already exist in the scaffold commit.
 File ownership below is DISJOINT. Do not edit any file owned by another task.
 
 ### Y1 core + background persistence
+
 - **Goal:** Add `exportWordLog()` / `hydrateWordLog(entries)` to
   `packages/core/analytics`; background persists the word log in
   `chrome.storage.local`, rehydrates on startup, records words from real checks,
@@ -425,6 +426,7 @@ File ownership below is DISJOINT. Do not edit any file owned by another task.
   payload; existing background behaviour intact; `pnpm check`.
 
 ### Y2 content mirror + Gmail
+
 - **Goal:** Content script broadcasts `EDITOR_TEXT` on input/focus; mount
   `observeGmailCompose` from the content entry and register observed Gmail
   editors with the generic controller.
@@ -434,6 +436,7 @@ File ownership below is DISJOINT. Do not edit any file owned by another task.
   underline/card flow; `pnpm check`.
 
 ### Y3 Google Docs integration
+
 - **Goal:** Mount the Docs adapter on Docs pages from a new content-side module;
   render its issue plan in a local panel (no inline squiggles); apply fixes with
   a clipboard-copy fallback when synthetic input is blocked.
@@ -443,6 +446,7 @@ File ownership below is DISJOINT. Do not edit any file owned by another task.
   and copy fallback; decision doc updated; `pnpm check`.
 
 ### Y4 side panel live + analytics display
+
 - **Goal:** Side panel consumes `EDITOR_TEXT` to auto-check and render insights
   from the active editor instead of its own textbox, and displays the persisted
   analytics summary from `INSIGHTS_RESULT` / `ANALYTICS_RESULT`.
@@ -451,6 +455,7 @@ File ownership below is DISJOINT. Do not edit any file owned by another task.
   scores, and weekly words/streak/today render; `pnpm check`.
 
 ### Y5 Mac insights hosting
+
 - **Goal:** Host the results and insights panels in the Tauri window with data
   from local IPC; add a small offline webview bundle entry.
 - **Allowed:** `apps/mac/**` EXCEPT `apps/mac/insights/src/**` (read-only reference).
@@ -458,6 +463,7 @@ File ownership below is DISJOINT. Do not edit any file owned by another task.
   sample InsightsPayload; `pnpm check`.
 
 ### Y6 issue navigation
+
 - **Goal:** Suggestion cards show "n of N" with next/previous controls over all
   issues in the current check result.
 - **Allowed:** `apps/extension/cards/**`, `apps/extension/content/suggestions.ts`,
@@ -466,6 +472,7 @@ File ownership below is DISJOINT. Do not edit any file owned by another task.
   `pnpm check`.
 
 ### Y7 readability syllable fix
+
 - **Goal:** Correct the silent-`e` + suffix undercount in the syllable heuristic
   without changing the public API.
 - **Allowed:** `packages/core/readability/**`.
@@ -473,6 +480,7 @@ File ownership below is DISJOINT. Do not edit any file owned by another task.
   existing Flesch reference still within tolerance; `pnpm check`.
 
 ### Y8 single TypeScript engine for Mac
+
 - **Goal:** SPEC §2.2 requires all checking to be deterministic TypeScript.
   Y5 added a duplicate Rust rule engine in the Tauri shell. Remove it: the Rust
   side may only read the system selection through the local Swift helper. The

@@ -128,7 +128,9 @@ export function mountGdocsIntegration(options: GdocsPanelOptions = {}): GdocsPan
     } else if (result.copied) {
       showHint(`Docs blocked the fix. Copied "${result.text}" - ${COPY_HINT} in the document.`);
     } else {
-      showHint(`Docs blocked the fix. Select "${view.original}" and ${COPY_HINT}: "${result.text}".`);
+      showHint(
+        `Docs blocked the fix. Select "${view.original}" and ${COPY_HINT}: "${result.text}".`,
+      );
     }
     return result;
   };

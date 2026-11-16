@@ -127,6 +127,7 @@ records what changed and the boundary of what works.
   It is a no-op off `docs.google.com/document/d/<id>`, and `start()`/`stop()`
   control observation. It never imports the content controller and draws no
   inline squiggles on the canvas.
+
 - The existing `createGdocsAdapter` reads the canvas accessibility copy (or the
   selection mirror), runs an injected local checker, and maps issues to
   `GdocsIssueView` rows. When no checker is injected the mount uses the existing

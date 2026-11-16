@@ -17,12 +17,7 @@ import type {
   WritingGoals,
 } from '@quill/core';
 import { checkText } from '@quill/core/engine';
-import {
-  exportWordLog,
-  goalProgress,
-  recordWords,
-  textStats,
-} from '@quill/core/analytics';
+import { exportWordLog, goalProgress, recordWords, textStats } from '@quill/core/analytics';
 import { scoreWriting } from '@quill/core/scoring';
 import { detectTone } from '@quill/core/tone';
 import { applyGoals, goalAdherence } from '@quill/core/goals';

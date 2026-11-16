@@ -6,12 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { InsightsPayload } from '@quill/core';
-import {
-  getWordLog,
-  localCheck,
-  MAC_LOCALE,
-  wordGoalProgress,
-} from './engine';
+import { getWordLog, localCheck, MAC_LOCALE, wordGoalProgress } from './engine';
 
 const TEXT = 'I recieve teh letter. This is is a test.';
 
