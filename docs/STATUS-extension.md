@@ -52,6 +52,7 @@ not traded away: long tasks stayed at zero and per-frame paint time improved.
 |---|---|
 | `npx tsc --noEmit -p tsconfig.json` | 0 errors |
 | `npx vitest run` | 262 passed (18 files) |
+| `npx playwright test --workers=2` (full e2e, mock engine) | **214 passed, 10 skipped, 0 failed** |
 | `QUILL_PERF=1 npx playwright test perf typing-smooth --workers=1` | 6 passed |
 | `npx playwright test smoke --workers=1` (rebuilt dist) | 1 passed — extension loads, service worker reaches the engine, content script answers |
 
