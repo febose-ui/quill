@@ -14,7 +14,10 @@ export const repeatedWordRule: Rule = defineRule(
   'Repeated word',
   'The same word appears twice in a row.',
   (context) =>
-    scanAsIssues(context.text, /\b(\w+)\s+\1\b/gi, (match, text) => {
+    // Match the whole run so the 3rd+ word is covered, and only allow
+    // horizontal whitespace so a normal line wrap is not a false positive
+    // (BUGS-core-algorithms 4).
+    scanAsIssues(context.text, /\b(\w+)(?:[ \t]+\1)+\b/gi, (match, text) => {
       const start = match.index ?? 0;
       const end = start + match[0].length;
       const word = match[1] ?? '';
@@ -79,7 +82,9 @@ export const itsApostropheRule: Rule = defineRule(
   (context) =>
     fixWords(context, 'its-apostrophe', CATEGORY, 'error', 'Incorrect apostrophe in "its"', [
       {
-        pattern: /\bits'(?![A-Za-z])/gi,
+        // A straight/curly quote immediately before "its" means the apostrophe
+        // is a closing quote (e.g. the quoted word 'its'), not a bad possessive.
+        pattern: /(?<!['‘’])\bits'(?![A-Za-z])/gi,
         fix: "it's",
         note: '"its\'" is never correct. Use "it\'s" (it is) or "its" (possessive).',
       },

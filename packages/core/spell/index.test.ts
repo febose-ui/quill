@@ -77,6 +77,16 @@ describe('createSpellChecker - suggest', () => {
     expect(checker.suggest('')).toEqual([]);
     expect(checker.suggest(null as unknown as string)).toEqual([]);
   });
+
+  it('returns no suggestions for a very long token without calling the engine', () => {
+    // Regression (BUGS-core-algorithms 1): nspell.suggest() is super-linear and
+    // can OOM on a long unknown word. The public API must short-circuit it.
+    const checker = createSpellChecker('en-GB');
+    const longWord = 'x'.repeat(1000);
+    const started = Date.now();
+    expect(checker.suggest(longWord)).toEqual([]);
+    expect(Date.now() - started).toBeLessThan(3000);
+  });
 });
 
 describe('createSpellChecker - check', () => {
@@ -173,6 +183,23 @@ describe('createSpellChecker - check', () => {
       },
     } satisfies PersonalDictionary;
     expect(checker.check(makeContext('teh', 'en-GB', throwingDictionary)).length).toBe(1);
+  });
+
+  it('reports a very long token without generating suggestions (no OOM)', () => {
+    // Regression (BUGS-core-algorithms 1): check() must still flag the token,
+    // but with no replacements, and must return quickly instead of hanging.
+    const longWord = 'x'.repeat(1000);
+    const text = `Please check ${longWord} now.`;
+    const checker = createSpellChecker('en-GB');
+    const started = Date.now();
+    const issues = checker.check(makeContext(text));
+    const elapsed = Date.now() - started;
+
+    expect(elapsed).toBeLessThan(3000);
+    expect(issues).toHaveLength(1);
+    expect(issues[0]?.original).toBe(longWord);
+    expect(issues[0]?.start).toBe(text.indexOf(longWord));
+    expect(issues[0]?.replacements).toEqual([]);
   });
 });
 

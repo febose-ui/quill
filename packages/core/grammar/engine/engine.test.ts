@@ -157,6 +157,25 @@ describe('runRules', () => {
 
     expect(result.map((issue) => issue.ruleId)).toEqual(['test-rule']);
   });
+
+  it('drops issues with malformed offsets or a mismatched original', () => {
+    // Regression for BUGS-core-algorithms 9: injected malformed issues must not
+    // reach the overlay. The engine drops them instead of throwing.
+    const context = makeContext('abcdefghij');
+    const valid = makeIssue(0, 3, { ruleId: 'valid' }, context.text);
+    const malformed = [
+      makeIssue(-5, 3, { ruleId: 'negative-start', original: 'x' }, context.text),
+      makeIssue(0, context.text.length + 10, { ruleId: 'past-end', original: 'x' }, context.text),
+      makeIssue(2, 2, { ruleId: 'empty-range', original: '' }, context.text),
+      makeIssue(5, 3, { ruleId: 'reversed-range', original: 'x' }, context.text),
+      makeIssue(0, 3, { ruleId: 'bad-original', original: 'zzz' }, context.text),
+      makeIssue(0.5, 3, { ruleId: 'fractional-start', original: 'x' }, context.text),
+    ];
+
+    const result = runRules(context, [makeRule('mixed', [...malformed, valid])]);
+
+    expect(result.map((issue) => issue.ruleId)).toEqual(['valid']);
+  });
 });
 
 describe('createEngine', () => {

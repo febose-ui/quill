@@ -13,6 +13,23 @@ export interface GrammarEngine {
   check(context: CheckContext): CheckResult;
 }
 
+/**
+ * Enforce the Issue contract before an issue can reach the overlay: offsets
+ * must be integers inside the text, the range must be non-empty, and `original`
+ * must be exactly the slice at those offsets. Malformed issues are dropped
+ * rather than thrown on — checkers must never throw (BUGS... 9).
+ */
+function isValidIssue(issue: Issue, text: string): boolean {
+  return (
+    Number.isInteger(issue.start) &&
+    Number.isInteger(issue.end) &&
+    issue.start >= 0 &&
+    issue.start < issue.end &&
+    issue.end <= text.length &&
+    issue.original === text.slice(issue.start, issue.end)
+  );
+}
+
 /** Run a single rule, treating a throw or a malformed return as "no issues". */
 function checkRule(rule: Rule, context: CheckContext): Issue[] {
   try {
@@ -31,7 +48,7 @@ export function runRules(context: CheckContext, rules: Rule[]): Issue[] {
   const collected: Issue[] = [];
   for (const rule of rules) {
     for (const issue of checkRule(rule, context)) {
-      if (issue) collected.push(issue);
+      if (issue && isValidIssue(issue, context.text)) collected.push(issue);
     }
   }
   return sortIssues(resolveOverlaps(dedupeIssues(collected)));
