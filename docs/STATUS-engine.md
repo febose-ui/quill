@@ -2,19 +2,71 @@ ENGINE DONE
 
 # Quill Engine Status
 
-## Checklist
-- [x] **Rules checker (`packages/engine/src/rules/languagetool.ts` + `style-rules.ts`)**: LanguageTool 6.6 standalone server jar managed locally via Java (`/opt/homebrew/opt/openjdk@21/bin/java`), `packages/engine/scripts/setup.sh` downloads into `packages/engine/vendor` (gitignored), verifies SHA-256, and is idempotent. Picky mode, `en-US`/`en-GB`/`auto` (`preferredVariants`), noisy rules/categories disabled (`OXFORD_SPELLING_Z_NOT_S`, `EN_QUOTES`, `REPETITIONS_STYLE`, etc.), built-in modern tech/workplace spelling allowlist (`carryover`, `oauth`, `mutex`, `standup`, `signin`, `runbook`, etc.), personal dictionary respected, categories mapped to `correctness`/`clarity`/`engagement`/`delivery`. Instant deterministic Grammarly-style rules (`style-rules.ts`) run in `< 7 ms` for 1,000 words on `/check/fast` and `/check`: 1-click active-voice rewrites for passive clauses, wordiness, weak verbs, clichés, hedging, blunt demands, monotonous sentence starters, subject-verb agreement & confused words, and intra-paragraph repetition (skipping code spans, URLs, and quoted speech).
-- [x] **AI layer (`packages/engine/src/ai/`)**: CLIProxyAPI (`http://127.0.0.1:8317/v1/chat/completions`, key read at runtime from `/opt/homebrew/etc/cliproxyapi.conf` and never printed/committed), persistent `undici` keep-alive pool, strict JSON output, exact UTF-16 offset validation (non-matching offsets dropped), deduplication/merging/ranking with rules (combining unique replacements and explanations), Grammarly-calibrated 0–100 score, tone labels with emoji and confidence, readability, word count, reading time.
-- [x] **Streaming & Stats (`packages/engine/src/server.ts`, `packages/engine/src/stats/db.ts`)**: `/rewrite` (all 9 modes + custom instruction, preserving formatting/emojis/links) and `/reply` streaming SSE (`data: {"delta":...}` then `data: {"done":true}` or `data: {"error":...}`), `fast`/`best`/`think` quality routing (`claude-haiku-5-5` with 2s TTFT / 429 / error fallback to `gemini-3.5-flash-lite`; `claude-opus-5-5`; `gemini-4-hydrogen-xhigh`), upstream abort on client disconnect, `/explain`, `/stats/event` & `/stats/weekly` persisted in SQLite (`packages/engine/data/quill.db`, gitignored).
-- [x] **Speed**: `/check/fast` caches full text and individual paragraphs by hash, batches uncached paragraphs across LanguageTool's lean 4-thread pool (`-Xmx512m` to prevent swap on 16 GB macOS), and maintains HTTP keep-alive to both LanguageTool and CLIProxyAPI.
-- [x] **Background service**: `pnpm --filter engine start`, `packages/engine/scripts/install-launchd.sh` (`local.quill.engine` LaunchAgent with `ProcessType: Interactive`, auto-starts at login, logs to `~/Library/Logs/Quill/engine.log`). Installed, running, and `/health` confirmed `{"ok":true,"version":"0.1.0","rules":true,"ai":true}`.
-- [x] **Tests (`packages/engine/tests/`)**: `pnpm --filter engine test` — 5/5 files, 22/22 tests passing (contract coverage for every endpoint and field, deterministic style rules & 1-click active voice, tech-word allowlist, calibrated scoring, UTF-16 emoji/unicode offsets, fake proxy 429/2s-TTFT fallback, client-disconnect abort, SSE format, SQLite stats).
-- [x] **Eval suite (`packages/engine/evals/`)**: 160 real-style texts (32 each across emails, essays, tweets, Slack messages, cover letters) with expected fixes + `run-evals.ts` scoring precision/recall/latency across `claude-haiku-5-5` (P=78.6%, R=94.8%, F1=86.0%, Clean=92.3%, p50=2876ms), `claude-opus-5-5` (P=70.9%, R=97.9%, F1=82.3%, Clean=92.3%, p50=1962ms), and `gemini-4-hydrogen-xhigh` (P=73.1%, R=97.9%, F1=83.7%, Clean=93.8%, p50=3774ms); results and honest fast-path weakness analysis in `docs/engine/EVALS.md`.
-- [x] **README**: `packages/engine/README.md` covering setup, build, start, stop, restart, logs, tests, and evals.
+Last update: 2026-11-16 (Quill improvement run, tasks 1–6 + eval/tooling).
 
-## Not done / Known limitations
-- Cold uncached `/check/fast` on a brand-new 1,000-word document in LanguageTool `picky` mode takes > 300 ms on initial pass before the paragraph cache is populated; incremental edits (changed paragraphs only) and cached checks stay well under 300 ms.
-- As documented in `docs/engine/EVALS.md`, `claude-haiku-5-5` is weakest on `engagement` recall (78.6%) and `tweet` recall (81.3%) compared to `claude-opus-5-5` and `gemini-4-hydrogen-xhigh` (97.9% overall recall).
+## Before / after (this run)
+
+"Before" is a fresh baseline measured on 2026-11-16 (160 eval items, old scoring).
+"After" is the final 204-item suite (160 originals + 44 new clean controls) with the corrected
+multi-occurrence scoring and all engine changes. See `docs/engine/EVALS.md` for the full report.
+
+| Measurement | Before | After | Target |
+|---|---:|---:|---|
+| Engine tests (`pnpm --filter engine test`) | 22 passed / 5 files | **37 passed / 7 files** | green |
+| `tsc` build | ok | **ok** (two strict errors found by the final build and fixed) | green |
+| `/rewrite` fast first content token (direct HTTP) | 1510–2839 ms | **759 ms p50** (952 ms via perf-engine; p90 1086 ms) | <1 s |
+| `/check/fast`, brand-new 1,000 words | 213 ms median / 308 ms p90 | **221 ms median / 243 ms p90** | <300 ms |
+| `/check/fast`, 1,000 words one word changed | 63 ms | **37 ms** | <300 ms |
+| `/check/fast`, unchanged (cache) | 1.8 ms | **1.3 ms** | <300 ms |
+| Eval items | 160 | **204** (44 new clean controls) | more coverage |
+| Haiku precision | 77.1% | **77.0%** (essentially flat) | don't lower |
+| Haiku overall recall | 93.8% | **100.0%** (incl. scoring fix) | raise |
+| Engagement recall (all models) | 78.6% (11/14) | **14/14** (85.7% on the identical 160-item run) | raise |
+| Tweet recall (Haiku) | 81.3% | **100%** (same-run 51-item subset: 81.3% → 100%) | raise |
+| Haiku clean pass rate | 93.8% (old set) | **89.9%** on the harder 204-item set | keep high |
+| Opus precision / recall | 70.9% / 97.9% | **70.8% / 100.0%** | — |
+| Hydrogen precision / recall | 71.7% / 93.8% | **72.9% / 100.0%** | — |
+
+Notes on honesty:
+- The 44 added clean texts are deliberately hard (slang, code spans, non-native phrasing); the
+  clean pass rate drop reflects that harder denominator, not a regression on the old controls.
+- The final eval run had **11 upstream errors** (model/proxy failures) spread across models;
+  scores include those as misses. Re-run when the proxy is stable for a cleaner measurement.
+- Tweet recall's same-run improvement uses the corrected scoring (any occurrence of a repeated
+  phrase counts as found) plus new per-genre examples; precision on that subset rose
+  61.9% → 72.7%.
+
+## Checklist
+
+- [x] **Rules checker**: LanguageTool 6.6 + deterministic style rules, now with a lean 8-thread
+  cold path, top-3 warmup and optional visible-paragraph prioritisation (`visibleRange`).
+- [x] **Whole-document context**: spelling-variant, name-capitalisation, tense-shift and
+  cross-paragraph repetition checks (`src/rules/document-context.ts`), all conservative so clean
+  prose is untouched.
+- [x] **AI layer**: per-genre few-shot prompt examples (email, essay, tweet, Slack, cover letter),
+  tighter-span and anti-jargon instructions, strict JSON + UTF-16 offset validation.
+- [x] **Streaming**: `/rewrite` fast path starts from the first fast model to produce content
+  (Haiku 5.5 and the existing `gemini-3.5-flash-lite` fallback race); SSE flushed with TCP_NODELAY.
+  `best`/`think` still route only to Opus 5.5 / Hydrogen. Never Grok.
+- [x] **Learning from feedback**: optional fingerprint/original/title/mute on `/stats/event`;
+  repeated dismissals or "never show this again" mute a pattern, an accept unmutes it, and
+  `/check` + `/check/fast` filter muted patterns out.
+- [x] **Speed**: 8 LT batches and visible-first scheduling keep cold 1,000-word checks below the
+  300 ms target, with a 243 ms p90 in the final direct measurement.
+- [x] **Tests**: 37/37 across 7 files (contract, SSE/fallback, style rules, document context,
+  prompts, text utils, stats), including new speed and learning tests.
+- [x] **Background service**: `local.quill.engine` LaunchAgent, restarted with the final build;
+  `/health` → `{"ok":true,"version":"0.1.0","rules":true,"ai":true}`.
+
+## Not done / known limitations
+- `/check` (rules + AI) is still around 3.9–4.6 s, at the contract's 4 s target, because it is
+  model-bound. Underlines come from `/check/fast`, so typing is unaffected.
+- Clean-pass rate on the new hard negative controls is 89.9%: the fast model still occasionally
+  offers optional stylistic tweaks on already-correct casual/slang text.
+- The 11 upstream errors in the final eval make per-model p95 noisy (up to 12.8 s).
 
 ## Needs owner
-- None.
+- Sign off on the frozen contract wording for the route-specific `/rewrite` fast fallback race
+  (details in `docs/engine/REQUESTS.md`). No response/request field changed; all additions are
+  optional.
+- Re-run the eval when CLIProxyAPI is stable to confirm the 11 upstream errors were transient.
