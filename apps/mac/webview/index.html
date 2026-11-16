@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Quill</title>
+    <link rel="stylesheet" href="./webview.css" />
+  </head>
+  <body>
+    <main class="quill-window">
+      <h1 class="sr-only">Quill writing assistant</h1>
+      <label class="editor-label" for="quill-editor">Check your writing</label>
+      <textarea id="quill-editor" rows="4" spellcheck="false"></textarea>
+      <section id="quill-results" aria-label="Writing issues"></section>
+      <section id="quill-insights" aria-label="Writing insights"></section>
+    </main>
+    <script src="./webview.js"></script>
+  </body>
+</html>
