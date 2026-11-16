@@ -482,6 +482,9 @@ export class QuillEngineServer {
     res.setHeader("Connection", "keep-alive");
     res.setHeader("X-Accel-Buffering", "no");
     res.flushHeaders();
+    // Disable Nagle's algorithm so each SSE delta reaches the extension as soon
+    // as it is generated instead of waiting for a full TCP segment.
+    res.socket?.setNoDelay(true);
 
     const controller = new AbortController();
     let streamFinished = false;
