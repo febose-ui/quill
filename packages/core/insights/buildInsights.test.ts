@@ -142,6 +142,27 @@ describe('buildInsights', () => {
     expect(strict).toBeLessThan(lenient);
   });
 
+  it('prefers a supplied canonical goalAdherence and clamps it', () => {
+    const base = {
+      text: 'Hello world.',
+      issues: [],
+      scores: { clarity: 90, engagement: 80, delivery: 85, overall: 85 },
+      tone: { label: 'neutral' as const, confidence: 0, evidence: [] },
+      stats: { words: 2, characters: 12, sentences: 1, paragraphs: 1, readingMinutes: 0.01 },
+      goals: {
+        formality: 'neutral' as const,
+        audience: 'general' as const,
+        domain: 'general' as const,
+        intent: 'inform' as const,
+        tone: 'general' as const,
+        dailyWordGoal: 1000,
+      },
+    };
+    expect(buildInsights({ ...base, goalAdherence: 73 }).goalAdherence).toBe(73);
+    expect(buildInsights({ ...base, goalAdherence: 500 }).goalAdherence).toBe(100);
+    expect(buildInsights({ ...base, goalAdherence: -4 }).goalAdherence).toBe(0);
+  });
+
   it('has no sibling subpath imports, AI/model imports or network calls in shipped source', () => {
     const files = ['index.ts', 'buildInsights.ts'];
     for (const file of files) {

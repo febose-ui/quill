@@ -21,6 +21,12 @@ export interface InsightsInput {
   tone: ToneResult;
   stats: TextStats;
   goals: WritingGoals;
+  /**
+   * Canonical adherence from `@quill/core/goals`. When supplied, it is used
+   * verbatim (clamped); otherwise the standalone fallback below is computed so
+   * this module remains usable without sibling imports.
+   */
+  goalAdherence?: number;
 }
 
 /** Clamp to a finite value in [0, 100], mapping non-finite input to 0. */
@@ -91,7 +97,10 @@ export function buildInsights(input: InsightsInput): InsightsPayload {
     tone: input.tone,
     stats: input.stats,
     categoryCounts,
-    goalAdherence: computeGoalAdherence(issues, input.stats, input.goals),
+    goalAdherence:
+      input.goalAdherence !== undefined
+        ? clampPercent(input.goalAdherence)
+        : computeGoalAdherence(issues, input.stats, input.goals),
     issueCount: issues.length,
   };
 }
