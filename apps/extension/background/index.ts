@@ -7,20 +7,33 @@
  * is loaded as the real service worker.
  *
  * Messages handled (see apps/extension/shared/messages.ts for the contract):
- *   CHECK_REQUEST -> CHECK_RESULT   (debounced, newest request wins)
- *   GET_SETTINGS -> SETTINGS_RESULT
- *   SET_SETTINGS -> SETTINGS_RESULT (patch applied and persisted)
- *   ADD_WORD     -> SETTINGS_RESULT (persisted to personalDictionary)
- *   IGNORE_ISSUE -> no reply body   (ruleId + range remembered in memory)
- *   AI_STATUS    -> { connected: false, label: 'AI not connected' }
+ *   CHECK_REQUEST    -> CHECK_RESULT    (debounced, newest request wins)
+ *   GET_SETTINGS     -> SETTINGS_RESULT
+ *   SET_SETTINGS     -> SETTINGS_RESULT (patch applied and persisted)
+ *   GET_GOALS        -> SETTINGS_RESULT (settings.goals ?? DEFAULT_GOALS)
+ *   SET_GOALS        -> SETTINGS_RESULT (goals patch applied and persisted)
+ *   INSIGHTS_REQUEST -> INSIGHTS_RESULT (real offline engine + core modules)
+ *   APPLY_REPLACEMENT -> forwarded to the active tab (no reply body)
+ *   ADD_WORD         -> SETTINGS_RESULT (persisted to personalDictionary)
+ *   IGNORE_ISSUE     -> no reply body   (ruleId + range remembered in memory)
+ *   AI_STATUS        -> { connected: false, label: 'AI not connected' }
  */
 import {
+  DEFAULT_GOALS,
   DEFAULT_SETTINGS,
   isMessage,
   type Message,
   type Settings,
 } from '@quill/extension/shared/messages';
-import type { CheckContext, CheckResult, Issue, PersonalDictionary } from '@quill/core';
+import type {
+  CheckContext,
+  CheckResult,
+  InsightsPayload,
+  Issue,
+  PersonalDictionary,
+  WritingGoals,
+} from '@quill/core';
+import { computeInsights, emptyInsights } from '@quill/extension/engine/insights';
 import { check as localCheck } from './checker';
 
 /** Minimal storage surface so tests can inject a fake without a real Chrome. */
@@ -54,10 +67,32 @@ export interface ChromeStorageLocalLike {
   set(items: Record<string, unknown>, callback?: () => void): void | Promise<void>;
 }
 
+/** The small subset of `chrome.tabs.query` used to locate the active tab. */
+export interface TabsQueryInfo {
+  active?: boolean;
+  currentWindow?: boolean;
+}
+
+/** The subset of a Chrome tab that we need. */
+export interface TabInfo {
+  id?: number;
+}
+
+/**
+ * Injectable, local-only port for forwarding messages to the active tab.
+ * `chrome.tabs.sendMessage` never leaves the browser and is the only transport
+ * used here; tests supply a fake with the same shape.
+ */
+export interface TabsLike {
+  query(queryInfo: TabsQueryInfo): Promise<TabInfo[]>;
+  sendMessage(tabId: number, message: Message): Promise<unknown> | void;
+}
+
 /** Shape of the global `chrome` object we rely on. */
 export interface ChromeLike {
   runtime?: RuntimeLike;
   storage?: { local?: ChromeStorageLocalLike };
+  tabs?: TabsLike;
 }
 
 export interface IgnoredIssue {
@@ -73,6 +108,8 @@ export interface BackgroundOptions {
   check?: CheckFn;
   debounceMs?: number;
   scheduler?: Scheduler;
+  /** Optional tabs port; falls back to `chrome.tabs` when present. */
+  tabs?: TabsLike;
 }
 
 export interface BackgroundController {
@@ -150,6 +187,51 @@ function storageFromGlobal(): StorageLike {
   return local ? createChromeStorage(local) : createMemoryStorage();
 }
 
+function tabsFromGlobal(): TabsLike | undefined {
+  return getChromeLike()?.tabs;
+}
+
+/** Allowed values for each string-valued goal field (mirrors `WritingGoals`). */
+const GOAL_VALUES = {
+  formality: ['casual', 'neutral', 'formal'],
+  audience: ['general', 'business', 'academic', 'technical'],
+  domain: ['general', 'academic', 'business', 'creative', 'technical'],
+  intent: ['inform', 'persuade', 'tellStory', 'describe', 'convince'],
+  tone: ['general', 'knowledgeable', 'confident', 'friendly'],
+} as const satisfies {
+  [K in 'formality' | 'audience' | 'domain' | 'intent' | 'tone']: readonly WritingGoals[K][];
+};
+
+/** Pick a valid goal value or fall back, without widening to `any`. */
+function pickGoal<K extends keyof WritingGoals>(
+  raw: Record<string, unknown>,
+  key: K,
+  allowed: readonly WritingGoals[K][],
+  fallback: WritingGoals[K],
+): WritingGoals[K] {
+  const value = raw[key];
+  return allowed.includes(value as WritingGoals[K]) ? (value as WritingGoals[K]) : fallback;
+}
+
+/** Merge persisted goals over defaults, ignoring unknown or malformed values. */
+export function mergeGoals(raw: unknown): WritingGoals {
+  const base: WritingGoals = { ...DEFAULT_GOALS };
+  if (!isRecord(raw)) return base;
+
+  const dailyWordGoal = raw['dailyWordGoal'];
+  return {
+    formality: pickGoal(raw, 'formality', GOAL_VALUES.formality, base.formality),
+    audience: pickGoal(raw, 'audience', GOAL_VALUES.audience, base.audience),
+    domain: pickGoal(raw, 'domain', GOAL_VALUES.domain, base.domain),
+    intent: pickGoal(raw, 'intent', GOAL_VALUES.intent, base.intent),
+    tone: pickGoal(raw, 'tone', GOAL_VALUES.tone, base.tone),
+    dailyWordGoal:
+      typeof dailyWordGoal === 'number' && Number.isFinite(dailyWordGoal) && dailyWordGoal >= 0
+        ? Math.floor(dailyWordGoal)
+        : base.dailyWordGoal,
+  };
+}
+
 /** Merge persisted data over defaults, ignoring unknown or malformed keys. */
 export function mergeSettings(raw: unknown): Settings {
   if (!isRecord(raw)) return { ...DEFAULT_SETTINGS, personalDictionary: [] };
@@ -167,6 +249,8 @@ export function mergeSettings(raw: unknown): Settings {
           (word): word is string => typeof word === 'string',
         );
       }
+    } else if (key === 'goals') {
+      result.goals = mergeGoals(value);
     } else if (typeof value === 'boolean') {
       switch (key) {
         case 'enabled':
@@ -262,6 +346,38 @@ export function createBackground(options: BackgroundOptions): BackgroundControll
     }
   }
 
+  /** Forward a message to the active tab's content script over local chrome.tabs. */
+  async function forwardToActiveTab(message: Message): Promise<void> {
+    const tabs = options.tabs ?? tabsFromGlobal();
+    if (!tabs) return;
+    try {
+      const matches = await tabs.query({ active: true, currentWindow: true });
+      const tabId = matches[0]?.id;
+      if (typeof tabId !== 'number') return;
+      await tabs.sendMessage(tabId, message);
+    } catch {
+      // Best effort: the panel already applied the edit locally, and a missing
+      // receiver (no tab / no content script) must never break the worker.
+    }
+  }
+
+  /** Compute a finite insights payload; never throws on unusual input. */
+  async function runInsights(
+    message: Extract<Message, { type: 'INSIGHTS_REQUEST' }>,
+  ): Promise<Message> {
+    const requestId = message.requestId;
+    try {
+      const settings = await getSettings();
+      const goals = settings.goals ?? DEFAULT_GOALS;
+      const text = typeof message.text === 'string' ? message.text : '';
+      const issues = runCheck(text, settings);
+      const insights: InsightsPayload = computeInsights({ text, issues, goals });
+      return { type: 'INSIGHTS_RESULT', requestId, insights };
+    } catch {
+      return { type: 'INSIGHTS_RESULT', requestId, insights: emptyInsights() };
+    }
+  }
+
   function emptyResult(requestId: string): Message {
     return { type: 'CHECK_RESULT', requestId, issues: [] };
   }
@@ -313,6 +429,24 @@ export function createBackground(options: BackgroundOptions): BackgroundControll
         await persistSettings(next);
         return { type: 'SETTINGS_RESULT', settings: next };
       }
+
+      case 'GET_GOALS':
+        return { type: 'SETTINGS_RESULT', settings: await getSettings() };
+
+      case 'SET_GOALS': {
+        const current = await getSettings();
+        const goals = mergeGoals({ ...(current.goals ?? DEFAULT_GOALS), ...message.patch });
+        const next: Settings = { ...current, goals };
+        await persistSettings(next);
+        return { type: 'SETTINGS_RESULT', settings: next };
+      }
+
+      case 'INSIGHTS_REQUEST':
+        return runInsights(message);
+
+      case 'APPLY_REPLACEMENT':
+        await forwardToActiveTab(message);
+        return undefined;
 
       case 'ADD_WORD': {
         const word = typeof message.word === 'string' ? message.word.trim() : '';
