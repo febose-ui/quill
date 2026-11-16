@@ -1,0 +1,275 @@
+:root {
+  color-scheme: light;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
+  color: #1f2933;
+  background: #ffffff;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+.quill-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+  max-width: 420px;
+  margin: 0 auto;
+}
+
+.quill-header {
+  border-bottom: 1px solid #e4e7eb;
+  padding-bottom: 8px;
+}
+
+.quill-title {
+  font-size: 20px;
+  margin: 0;
+}
+
+.quill-subtitle {
+  font-size: 12px;
+  color: #667085;
+  margin: 4px 0 0;
+}
+
+.quill-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.quill-section-title {
+  font-size: 14px;
+  margin: 0;
+}
+
+.quill-text {
+  width: 100%;
+  resize: vertical;
+  padding: 8px;
+  border: 1px solid #cbd2d9;
+  border-radius: 6px;
+  font: inherit;
+}
+
+.quill-check-button {
+  align-self: flex-start;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: #2563eb;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.quill-dials {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.quill-dial {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 3px solid #2563eb;
+  background: conic-gradient(#2563eb calc(var(--score, 0) * 1%), #e4e7eb 0);
+}
+
+.quill-dial-label {
+  font-size: 10px;
+  text-transform: capitalize;
+  color: #344054;
+}
+
+.quill-dial-value {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.quill-tone-label {
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.quill-tone-confidence,
+.quill-tone-evidence {
+  font-size: 12px;
+  color: #667085;
+}
+
+.quill-stats {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.quill-stats dt {
+  color: #667085;
+}
+
+.quill-stats dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.quill-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  gap: 12px;
+}
+
+.quill-row select,
+.quill-row input {
+  flex: 0 0 55%;
+  padding: 4px;
+  border: 1px solid #cbd2d9;
+  border-radius: 4px;
+  font: inherit;
+}
+
+.quill-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.quill-filter {
+  padding: 4px 8px;
+  border: 1px solid #cbd2d9;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #344054;
+  font-size: 11px;
+  text-transform: capitalize;
+  cursor: pointer;
+}
+
+.quill-filter.is-active {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+}
+
+.quill-issue-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.quill-issue-card {
+  border: 1px solid #e4e7eb;
+  border-radius: 8px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.quill-issue-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.quill-issue-title {
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.quill-issue-category {
+  font-size: 10px;
+  text-transform: uppercase;
+  color: #667085;
+}
+
+.quill-issue-message {
+  margin: 0;
+  font-size: 12px;
+  color: #475467;
+}
+
+.quill-issue-original {
+  display: inline-block;
+  background: #f2f4f7;
+  padding: 2px 4px;
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+.quill-issue-suggestions {
+  font-size: 12px;
+}
+
+.quill-issue-suggestion {
+  margin-right: 4px;
+  padding: 2px 6px;
+  border: 1px solid #2563eb;
+  border-radius: 4px;
+  background: #eff4ff;
+  color: #2563eb;
+  cursor: pointer;
+}
+
+.quill-issue-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.quill-issue-accept,
+.quill-issue-ignore {
+  padding: 4px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.quill-issue-accept {
+  border: 0;
+  background: #2563eb;
+  color: #ffffff;
+}
+
+.quill-issue-ignore {
+  border: 1px solid #cbd2d9;
+  background: #ffffff;
+  color: #344054;
+}
+
+.quill-empty {
+  font-size: 12px;
+  color: #667085;
+  margin: 0;
+}
+
+.quill-rewrite-help {
+  margin: 0;
+  font-size: 12px;
+  color: #667085;
+}
+
+.quill-ai-note {
+  padding: 10px;
+  border: 1px dashed #98a2b3;
+  border-radius: 6px;
+  font-size: 13px;
+  color: #475467;
+  text-align: center;
+}
