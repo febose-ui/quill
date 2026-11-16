@@ -233,6 +233,96 @@ describe("Full HTTP Contract Tests (real LanguageTool + deterministic fake proxy
     expect(elapsed).toBeLessThan(300);
   });
 
+  it("POST /check/fast prioritises the visible range and validates the optional hint", async () => {
+    const filler =
+      "The quarterly planning document is available for review in the shared workspace today.";
+    const paras = Array.from(
+      { length: 30 },
+      (_, i) => `Paragraph ${i + 1}. ${filler}`,
+    );
+    // Brand-new text: nothing cached. The typo sits in paragraph 20, far from
+    // the start, and inside the supplied visible range.
+    paras[19] = "Paragraph 20. We noticed a smple typo in this visible paragraph.";
+    const text = paras.join("\n\n");
+    const rangeStart = text.indexOf("Paragraph 20.");
+    const t0 = performance.now();
+    const res = await fetch(`${baseUrl}/check/fast`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        text,
+        language: "en-US",
+        visibleRange: { start: rangeStart, end: rangeStart + 120 },
+      }),
+    });
+    const elapsed = performance.now() - t0;
+    expect(res.status).toBe(200);
+    const data = (await res.json()) as CheckFastResponse;
+    expect(data.suggestions.some((s) => s.original === "smple")).toBe(true);
+    // Visible-first: the response does not wait for every distant paragraph.
+    expect(elapsed).toBeLessThan(300);
+
+    const bad = await fetch(`${baseUrl}/check/fast`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: "Hello world.", visibleRange: { start: -2, end: 5 } }),
+    });
+    expect(bad.status).toBe(400);
+  });
+
+  it("POST /check/fast handles a brand-new 1,000-word document in under 300 ms", async () => {
+    const times: number[] = [];
+    for (let run = 0; run < 3; run++) {
+      const para =
+        `Run ${run}. Software teams often debate whether to build custom tooling or adopt existing platforms for their workflows and release pipelines. Clear documentation helps new contributors understand architectural boundaries, avoid subtle bugs, and ship reliable updates on schedule.`;
+      const doc = Array.from({ length: 40 }, (_, i) => `Section ${run}-${i + 1}: ${para}`).join("\n\n");
+      const t0 = performance.now();
+      const res = await fetch(`${baseUrl}/check/fast`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: doc, language: "en-US" }),
+      });
+      const elapsed = performance.now() - t0;
+      expect(res.status).toBe(200);
+      times.push(elapsed);
+    }
+    times.sort((a, b) => a - b);
+    expect(times[1]).toBeLessThan(300);
+  });
+
+  it("learns from feedback: 'never show this again' removes a suggestion from later checks", async () => {
+    const text = "The report has a smple typo and a teh mistake in it.";
+    const check = async () => {
+      const r = await fetch(`${baseUrl}/check/fast`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text, language: "en-US" }),
+      });
+      return (await r.json()) as CheckFastResponse;
+    };
+    const before = await check();
+    const target = before.suggestions.find((s) => s.original === "smple");
+    expect(target).toBeDefined();
+
+    const ev = await fetch(`${baseUrl}/stats/event`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        type: "dismissed",
+        category: target!.category,
+        original: target!.original,
+        title: target!.title,
+        mute: true,
+      }),
+    });
+    expect(ev.status).toBe(200);
+
+    const after = await check();
+    expect(after.suggestions.some((s) => s.original === "smple")).toBe(false);
+    // Unrelated suggestions are untouched.
+    expect(after.suggestions.some((s) => s.original === "teh")).toBe(true);
+  });
+
   it("POST /check returns merged suggestions, score, tone, counts, and stats", async () => {
     const text = "We should utilize teh new API to ship faster.";
     const res = await fetch(`${baseUrl}/check`, {

@@ -14,6 +14,7 @@ import {
   splitParagraphs,
 } from "../utils/text.js";
 import { completeChat } from "./client.js";
+import { buildGenrePromptSection } from "./prompts.js";
 
 export type AiAnalysisResult = {
   suggestions: Suggestion[];
@@ -188,9 +189,12 @@ export function buildCheckSystemPrompt(
     "3. Do NOT flag normal greetings or sign-offs (e.g. \"Hi team,\", \"Hello Elena,\", \"Dear Mr. Patel,\") unless genuinely unprofessional for the goal.",
     "4. Copy `original` verbatim (exact case-sensitive substring) from paragraph [P<p>]. Keep spans tight (only the phrase to change).",
     "5. Max 6 high-confidence suggestions. Always include 1-2 top tones in `tone`.",
+    "6. Copy the SMALLEST possible `original` span: only the single word or short phrase to change. Never flag a whole clause, an entire sentence, or surrounding words that are already correct (e.g. flag 'your' not 'your building'; 'literally' not 'literally changed').",
+    "7. Never flag: proper nouns, names, product/brand terms, technical or domain jargon (e.g. qubits, decohere, baseload, mutex), emojis, hashtags, URLs, code, or deliberately casual style. If a short text is already correct, return \"suggestions\": [].",
     "",
     "JSON schema:",
     '{"suggestions":[{"p":0,"original":"exact substring","replacements":["better"],"category":"clarity|engagement|delivery|correctness","title":"2-4 words","message":"One short sentence."}],"tone":[{"label":"Confident","emoji":"💪","confidence":0.85}]}',
+    buildGenrePromptSection(goals),
   ].join("\n");
 }
 

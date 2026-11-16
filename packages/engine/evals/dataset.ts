@@ -51,6 +51,65 @@ const COVER_LETTER_GOALS: Goals = {
   intent: "convince",
 };
 
+/**
+ * 44 already-correct texts that Quill should leave alone (Task 4). They cover
+ * casual chat, slang, code-heavy prose and writing by non-native speakers:
+ * realistic inputs that a precision-focused checker must not "fix".
+ */
+export const CLEAN_NEGATIVE_CONTROLS: EvalItem[] = [
+  // ---- casual (12) ----
+  { id: "clean-casual-01", genre: "tweet", language: "en-US", goals: TWEET_GOALS, text: "Coffee, a quiet morning, and a working test suite. That's the whole update.", expectedFixes: [] },
+  { id: "clean-casual-02", genre: "tweet", language: "en-US", goals: TWEET_GOALS, text: "Took the dog for a walk before the rain started. Worth it.", expectedFixes: [] },
+  { id: "clean-casual-03", genre: "tweet", language: "en-US", goals: TWEET_GOALS, text: "The little ceramic mug I found at the market has become my favorite thing.", expectedFixes: [] },
+  { id: "clean-casual-04", genre: "tweet", language: "en-US", goals: TWEET_GOALS, text: "Sunday plan: read the book that has been sitting on my nightstand since June.", expectedFixes: [] },
+  { id: "clean-casual-05", genre: "tweet", language: "en-US", goals: TWEET_GOALS, text: "Rain on the window, soup on the stove, nothing urgent on the calendar.", expectedFixes: [] },
+  { id: "clean-casual-06", genre: "tweet", language: "en-US", goals: TWEET_GOALS, text: "My neighbor's cat has decided my porch step belongs to her now.", expectedFixes: [] },
+  { id: "clean-casual-07", genre: "tweet", language: "en-US", goals: TWEET_GOALS, text: "Finished the puzzle at 1 a.m. and felt strangely proud of myself.", expectedFixes: [] },
+  { id: "clean-casual-08", genre: "tweet", language: "en-US", goals: TWEET_GOALS, text: "No big news today, just a nice walk and a long lunch with an old friend.", expectedFixes: [] },
+  { id: "clean-casual-09", genre: "tweet", language: "en-US", goals: TWEET_GOALS, text: "That first sip of tea after a long hike is a whole personality.", expectedFixes: [] },
+  { id: "clean-casual-10", genre: "tweet", language: "en-US", goals: TWEET_GOALS, text: "I keep meaning to learn the ukulele. Maybe this is the year.", expectedFixes: [] },
+  { id: "clean-casual-11", genre: "tweet", language: "en-US", goals: TWEET_GOALS, text: "The farmers market had peaches so ripe they needed their own napkins.", expectedFixes: [] },
+  { id: "clean-casual-12", genre: "tweet", language: "en-US", goals: TWEET_GOALS, text: "Small wins count: I watered the plants and actually finished my laundry.", expectedFixes: [] },
+
+  // ---- slang (10) ----
+  { id: "clean-slang-01", genre: "tweet", language: "en-US", goals: TWEET_GOALS, text: "That new release is fire 🔥 the animations are ridiculously smooth.", expectedFixes: [] },
+  { id: "clean-slang-02", genre: "tweet", language: "en-US", goals: TWEET_GOALS, text: "low key obsessed with this playlist, been looping it all afternoon", expectedFixes: [] },
+  { id: "clean-slang-03", genre: "tweet", language: "en-US", goals: TWEET_GOALS, text: "No cap, that was the best breakfast burrito I've had in years.", expectedFixes: [] },
+  { id: "clean-slang-04", genre: "slack", language: "en-US", goals: SLACK_GOALS, text: "Shipped the fix, gonna grab coffee, then I'll review your PR.", expectedFixes: [] },
+  { id: "clean-slang-05", genre: "tweet", language: "en-US", goals: TWEET_GOALS, text: "This is a whole vibe and I am here for it.", expectedFixes: [] },
+  { id: "clean-slang-06", genre: "slack", language: "en-US", goals: SLACK_GOALS, text: "That bug was wild, ngl. Good find on the repro steps.", expectedFixes: [] },
+  { id: "clean-slang-07", genre: "tweet", language: "en-US", goals: TWEET_GOALS, text: "Me trying to look busy while the code compiles: ☕", expectedFixes: [] },
+  { id: "clean-slang-08", genre: "tweet", language: "en-US", goals: TWEET_GOALS, text: "Honestly the keyboard sounds are half the appeal of this setup.", expectedFixes: [] },
+  { id: "clean-slang-09", genre: "slack", language: "en-US", goals: SLACK_GOALS, text: "Deploy is green, I'm out for the day. Ping me if anything pops.", expectedFixes: [] },
+  { id: "clean-slang-10", genre: "tweet", language: "en-US", goals: TWEET_GOALS, text: "Big mood. I've had that exact thought three times this week.", expectedFixes: [] },
+
+  // ---- code-heavy (12) ----
+  { id: "clean-code-01", genre: "slack", language: "en-US", goals: SLACK_GOALS, text: "Set `NODE_ENV=production` before running `pnpm build`, then the bundle is emitted into `dist/`.", expectedFixes: [] },
+  { id: "clean-code-02", genre: "slack", language: "en-US", goals: SLACK_GOALS, text: "The handler returns a 429 when the rate limit is hit; retry with exponential backoff.", expectedFixes: [] },
+  { id: "clean-code-03", genre: "essay", language: "en-US", goals: ESSAY_GOALS, text: "We measured p50 and p95 latency with `perf_hooks` and logged the results to a CSV file.", expectedFixes: [] },
+  { id: "clean-code-04", genre: "slack", language: "en-US", goals: SLACK_GOALS, text: "Run `git fetch` first, then `git rebase origin/main` on your feature branch.", expectedFixes: [] },
+  { id: "clean-code-05", genre: "slack", language: "en-US", goals: SLACK_GOALS, text: "The `useMemo` hook caches the result until a dependency changes, so the render stays cheap.", expectedFixes: [] },
+  { id: "clean-code-06", genre: "essay", language: "en-US", goals: ESSAY_GOALS, text: "A B-tree index keeps lookups logarithmic; a hash index is better for exact equality checks.", expectedFixes: [] },
+  { id: "clean-code-07", genre: "slack", language: "en-US", goals: SLACK_GOALS, text: "Add the API key to your shell profile as `export QUILL_TOKEN=...` and restart the service.", expectedFixes: [] },
+  { id: "clean-code-08", genre: "slack", language: "en-US", goals: SLACK_GOALS, text: "The test uses `vi.fn()` to stub the fetch call and asserts the payload shape afterward.", expectedFixes: [] },
+  { id: "clean-code-09", genre: "essay", language: "en-US", goals: ESSAY_GOALS, text: "UTF-16 offsets count surrogate pairs as two code units, which matters for emoji-safe edits.", expectedFixes: [] },
+  { id: "clean-code-10", genre: "slack", language: "en-US", goals: SLACK_GOALS, text: "I bumped the timeout to 5000 ms in `config.ts`; the flaky spec passes consistently now.", expectedFixes: [] },
+  { id: "clean-code-11", genre: "slack", language: "en-US", goals: SLACK_GOALS, text: "The SSE stream ends with `data: {\"done\":true}` after the last content delta.", expectedFixes: [] },
+  { id: "clean-code-12", genre: "essay", language: "en-US", goals: ESSAY_GOALS, text: "SQLite stores the events; a WAL journal lets readers continue while a writer commits.", expectedFixes: [] },
+
+  // ---- non-native (10) ----
+  { id: "clean-nonnative-01", genre: "email", language: "en-US", goals: EMAIL_GOALS, text: "Hello Anna, I have been working at the university for three years and I enjoy the research group very much.", expectedFixes: [] },
+  { id: "clean-nonnative-02", genre: "email", language: "en-US", goals: EMAIL_GOALS, text: "Dear Professor Lee, thank you for the invitation. I will send the revised figures tomorrow morning.", expectedFixes: [] },
+  { id: "clean-nonnative-03", genre: "email", language: "en-US", goals: EMAIL_GOALS, text: "My English is still improving, but I hope the attached notes are clear enough to review.", expectedFixes: [] },
+  { id: "clean-nonnative-04", genre: "email", language: "en-US", goals: EMAIL_GOALS, text: "Hi team, I moved the meeting to Thursday because of the public holiday in my country.", expectedFixes: [] },
+  { id: "clean-nonnative-05", genre: "email", language: "en-US", goals: EMAIL_GOALS, text: "I studied computer science in Madrid and now I work on data pipelines for a small company.", expectedFixes: [] },
+  { id: "clean-nonnative-06", genre: "email", language: "en-US", goals: EMAIL_GOALS, text: "Please let me know if you need any additional documents from my side before Friday.", expectedFixes: [] },
+  { id: "clean-nonnative-07", genre: "email", language: "en-US", goals: EMAIL_GOALS, text: "Thank you for your patience. I am sorry for the delay in answering your message.", expectedFixes: [] },
+  { id: "clean-nonnative-08", genre: "email", language: "en-US", goals: EMAIL_GOALS, text: "I grew up in a small town near the coast, so I am used to early mornings and quiet streets.", expectedFixes: [] },
+  { id: "clean-nonnative-09", genre: "email", language: "en-US", goals: EMAIL_GOALS, text: "The weather here has been unusual this week, but the conference venue is easy to reach by train.", expectedFixes: [] },
+  { id: "clean-nonnative-10", genre: "email", language: "en-US", goals: EMAIL_GOALS, text: "I look forward to working with you and learning more about the project in the coming months.", expectedFixes: [] },
+];
+
 export const EVAL_DATASET: EvalItem[] = [
   // ================= EMAILS (32) =================
   {
@@ -1533,4 +1592,5 @@ export const EVAL_DATASET: EvalItem[] = [
     text: "Thank you for your time and consideration. I would be thrilled to join Meridian Health.",
     expectedFixes: [],
   },
+  ...CLEAN_NEGATIVE_CONTROLS,
 ];

@@ -57,11 +57,14 @@ function parseArgs() {
   let models = DEFAULT_MODELS;
   let outMd = "";
   let outJson = "";
+  let genre = "";
 
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     if (a === "--limit" && args[i + 1]) {
       limit = Number(args[++i]);
+    } else if (a === "--genre" && args[i + 1]) {
+      genre = args[++i];
     } else if (a === "--concurrency" && args[i + 1]) {
       concurrency = Number(args[++i]);
     } else if (a === "--models" && args[i + 1]) {
@@ -72,7 +75,7 @@ function parseArgs() {
       outJson = args[++i];
     }
   }
-  return { limit, concurrency, models, outMd, outJson };
+  return { limit, concurrency, models, outMd, outJson, genre };
 }
 
 function percentile(sorted: number[], p: number): number {
@@ -90,6 +93,27 @@ function findSpan(text: string, target: string): { start: number; end: number } 
     throw new Error(`Eval dataset target not found in text: "${target}" in "${text}"`);
   }
   return { start, end: start + target.length };
+}
+
+/**
+ * Every occurrence of a target. A phrase like "literally" or "really great"
+ * often appears twice in a tweet; flagging any occurrence should count as
+ * finding the issue. The old harness only checked the first, mis-scoring valid
+ * fixes as a miss plus a false positive.
+ */
+function findAllSpans(text: string, target: string): Array<{ start: number; end: number }> {
+  const spans: Array<{ start: number; end: number }> = [];
+  let from = 0;
+  for (;;) {
+    const start = text.indexOf(target, from);
+    if (start === -1) break;
+    spans.push({ start, end: start + target.length });
+    from = start + Math.max(1, target.length);
+  }
+  if (spans.length === 0) {
+    throw new Error(`Eval dataset target not found in text: "${target}" in "${text}"`);
+  }
+  return spans;
 }
 
 function spansOverlap(
@@ -117,7 +141,7 @@ function scoreItem(
 
   const expectedSpans = item.expectedFixes.map((ef) => ({
     ...ef,
-    ...findSpan(item.text, ef.target),
+    spans: findAllSpans(item.text, ef.target),
   }));
 
   const matchedExpected = new Set<number>();
@@ -127,7 +151,7 @@ function scoreItem(
     const exp = expectedSpans[ei];
     for (let si = 0; si < suggestions.length; si++) {
       const sug = suggestions[si];
-      if (spansOverlap(exp.start, exp.end, sug.start, sug.end)) {
+      if (exp.spans.some((sp) => spansOverlap(sp.start, sp.end, sug.start, sug.end))) {
         matchedExpected.add(ei);
         matchedSuggestions.add(si);
       }
@@ -360,8 +384,11 @@ function renderMarkdownReport(summaries: ModelSummary[], datasetSize: number): s
 }
 
 async function main() {
-  const { limit, concurrency, models, outMd, outJson } = parseArgs();
-  const items = EVAL_DATASET.slice(0, limit);
+  const { limit, concurrency, models, outMd, outJson, genre } = parseArgs();
+  const filtered = genre
+    ? EVAL_DATASET.filter((i) => i.genre === genre)
+    : EVAL_DATASET;
+  const items = filtered.slice(0, limit);
 
   // Validate dataset spans before calling any models
   for (const item of items) {

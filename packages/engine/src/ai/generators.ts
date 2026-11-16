@@ -5,7 +5,7 @@ import type {
   RewriteMode,
   Suggestion,
 } from "../types.js";
-import { completeChat, streamChatCompletion } from "./client.js";
+import { completeChat, streamChatCompletion, streamChatCompletionFirstWins } from "./client.js";
 
 const MODE_INSTRUCTIONS: Record<RewriteMode, string> = {
   improve:
@@ -58,17 +58,23 @@ export async function streamRewrite(params: {
     "Return ONLY the rewritten text—never add preamble (like 'Here is...'), surrounding quotation marks, or markdown code fences unless present in the original.",
   ].join("\n");
 
-  return streamChatCompletion({
-    quality: params.quality ?? "fast",
+  const quality = params.quality ?? "fast";
+  const common = {
     messages: [
-      { role: "system", content: system },
-      { role: "user", content: params.text },
+      { role: "system" as const, content: system },
+      { role: "user" as const, content: params.text },
     ],
     temperature: params.mode === "expand" || params.mode === "improve" ? 0.35 : 0.25,
     maxTokens: 2400,
     signal: params.signal,
     onDelta: params.onDelta,
-  });
+  };
+  // Interactive fast rewrites: whichever of the primary (Haiku 5.5) or the
+  // existing fast fallback produces the first content token wins. best/think
+  // keep their normal model routing and budgets.
+  return quality === "fast"
+    ? streamChatCompletionFirstWins({ quality, ...common })
+    : streamChatCompletion({ quality, ...common });
 }
 
 export async function streamReply(params: {

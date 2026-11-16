@@ -25,6 +25,7 @@ import {
   type RewriteMode,
   type StatsEventType,
   type Suggestion,
+  type VisibleRange,
 } from "./types.js";
 import { computeStats, splitParagraphs } from "./utils/text.js";
 
@@ -124,6 +125,23 @@ function parseDictionary(value: unknown): string[] | undefined {
     throw new BadRequestError("dictionary must be an array of strings");
   }
   return value;
+}
+
+/** Optional additive hint so /check/fast can prioritise visible paragraphs. */
+function parseVisibleRange(value: unknown): VisibleRange | undefined {
+  if (value === undefined) return undefined;
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new BadRequestError("visibleRange must be an object");
+  }
+  const r = value as Record<string, unknown>;
+  if (
+    typeof r.start !== "number" || !Number.isFinite(r.start) ||
+    typeof r.end !== "number" || !Number.isFinite(r.end) ||
+    r.start < 0 || r.end < r.start
+  ) {
+    throw new BadRequestError("visibleRange needs non-negative start and end >= start");
+  }
+  return { start: Math.floor(r.start), end: Math.floor(r.end) };
 }
 
 function parseGoals(value: unknown): Goals | undefined {
@@ -271,11 +289,10 @@ export class QuillEngineServer {
         }
         const language = parseLanguage(body.language);
         const dictionary = parseDictionary(body.dictionary);
-        const suggestions = await this.deps.rules.check({
-          text: body.text,
-          language,
-          dictionary,
-        });
+        const visibleRange = parseVisibleRange(body.visibleRange);
+        const suggestions = (
+          await this.deps.rules.check({ text: body.text, language, dictionary, visibleRange })
+        ).filter((s) => !this.deps.stats.isMuted(s));
         const resp: CheckFastResponse = { suggestions };
         sendJson(res, 200, resp);
         return;
@@ -321,7 +338,7 @@ export class QuillEngineServer {
         const suggestions = mergeAndRankSuggestions(
           rulesSuggestions,
           aiResult.suggestions,
-        );
+        ).filter((s) => !this.deps.stats.isMuted(s));
         const counts = countByCategory(suggestions);
         const score = computeOverallScore(suggestions, stats.words);
 
@@ -441,7 +458,16 @@ export class QuillEngineServer {
           );
         }
         const category = parseCategory(body.category);
-        this.deps.stats.recordEvent(body.type as StatsEventType, category);
+        const type = body.type as StatsEventType;
+        this.deps.stats.recordEvent(type, category);
+        // Optional additive feedback: let the engine learn which specific
+        // suggestions to stop making. Old clients never send these fields.
+        this.deps.stats.recordFeedback(type, {
+          fingerprint: typeof body.fingerprint === "string" ? body.fingerprint : undefined,
+          original: typeof body.original === "string" ? body.original : undefined,
+          title: typeof body.title === "string" ? body.title : undefined,
+          mute: body.mute === true,
+        });
         sendJson(res, 200, { ok: true });
         return;
       }
@@ -482,6 +508,9 @@ export class QuillEngineServer {
     res.setHeader("Connection", "keep-alive");
     res.setHeader("X-Accel-Buffering", "no");
     res.flushHeaders();
+    // Disable Nagle's algorithm so each SSE delta reaches the extension as soon
+    // as it is generated instead of waiting for a full TCP segment.
+    res.socket?.setNoDelay(true);
 
     const controller = new AbortController();
     let streamFinished = false;

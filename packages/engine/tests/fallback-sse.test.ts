@@ -174,6 +174,49 @@ describe("Fake proxy fallback, SSE streaming, cancel-on-disconnect, and AI offse
     ]);
   });
 
+  it("hands a slow /rewrite primary to the fast fallback within 1 s (streaming preview)", async () => {
+    // Interactive rewrites must start writing quickly. The fast rewrite race
+    // runs the existing fallback alongside the haiku primary and uses whichever
+    // produces words first, so a stalled primary can't delay the preview
+    // (unlike /check and /reply, which keep the 2 s fallback rule).
+    proxyBehavior = async (model, _body, _req, res) => {
+      if (model === "claude-haiku-5-5") {
+        res.statusCode = 200;
+        res.setHeader("Content-Type", "text/event-stream");
+        res.flushHeaders();
+        await new Promise<void>((resolve) => {
+          const timer = setTimeout(resolve, 4000);
+          res.on("close", () => { clearTimeout(timer); resolve(); });
+        });
+        return;
+      }
+      sendSseChunks(res, ["Fast ", "preview."]);
+    };
+
+    const t0 = Date.now();
+    const res = await fetch(`${engineUrl}/rewrite`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        text: "This is a verbose sentence that needs tightening.",
+        mode: "improve",
+        quality: "fast",
+      }),
+    });
+    const events = await readSseResponse(res);
+    const elapsed = Date.now() - t0;
+    expect(elapsed).toBeLessThan(1000);
+    expect(events).toEqual([
+      { delta: "Fast " },
+      { delta: "preview." },
+      { done: true },
+    ]);
+    expect(recordedRequests.map((r) => r.model)).toEqual([
+      "claude-haiku-5-5",
+      "gemini-3.5-flash-lite",
+    ]);
+  });
+
   it("falls back from claude-haiku-5-5 to gemini-3.5-flash-lite after 2s with no first token", async () => {
     const origTtft = (MODELS_CONFIG.fast as { ttftTimeoutMs: number })
       .ttftTimeoutMs;
