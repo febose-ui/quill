@@ -57,6 +57,29 @@ describe('readDomText', () => {
     expect(readDomText(doc)).toEqual({ source: 'dom-legacy', text: 'Hello\nWorld' });
   });
 
+  it('falls through drifted annotated runs to the legacy renderer', () => {
+    const doc = makeDoc();
+    doc.body.innerHTML = `
+      <div class="kix-canvas-tile-content"><svg><g role="paragraph"><rect></rect></g></svg></div>
+      <div class="kix-paragraphrenderer">Hello world</div>`;
+    expect(readDomText(doc)).toEqual({ source: 'dom-legacy', text: 'Hello world' });
+  });
+
+  it('returns null (a drift signal) when annotated selectors match but text is unreadable', () => {
+    const doc = makeDoc();
+    doc.body.innerHTML = `
+      <div class="kix-canvas-tile-content"><svg><g role="paragraph"><rect></rect></g></svg></div>`;
+    expect(readDomText(doc)).toBeNull();
+  });
+
+  it('falls through drifted loose runs to a legacy line', () => {
+    const doc = makeDoc();
+    doc.body.innerHTML = `
+      <div class="kix-canvas-tile-content"><svg><rect></rect></svg></div>
+      <div class="kix-lineview">Legacy line</div>`;
+    expect(readDomText(doc)).toEqual({ source: 'dom-legacy', text: 'Legacy line' });
+  });
+
   it('returns null when Docs exposed no accessible text', () => {
     expect(readDomText(makeDoc())).toBeNull();
   });

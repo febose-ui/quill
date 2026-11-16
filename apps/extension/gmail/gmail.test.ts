@@ -73,9 +73,16 @@ describe('isGmailCompose', () => {
     expect(isGmailCompose(first('span'))).toBe(true);
   });
 
-  it('detects a bare contenteditable while on a Gmail mail host', () => {
+  it('does not treat a bare contenteditable on a Gmail host as a compose editor', () => {
     setUrl('https://mail.google.com/mail/u/0/#inbox');
     document.body.innerHTML = '<div contenteditable="true">Body</div>';
+    expect(isGmailCompose(first('div'))).toBe(false);
+  });
+
+  it('detects the multiline textbox role on a Gmail host', () => {
+    setUrl('https://mail.google.com/mail/u/0/#inbox');
+    document.body.innerHTML =
+      '<div contenteditable="true" role="textbox" aria-multiline="true">Body</div>';
     expect(isGmailCompose(first('div'))).toBe(true);
   });
 
@@ -109,6 +116,27 @@ describe('findComposeEditors', () => {
   it('returns an empty list when no compose editor exists', () => {
     document.body.innerHTML = '<div contenteditable="true">Plain note</div>';
     expect(findComposeEditors()).toEqual([]);
+  });
+
+  it('does not report arbitrary contenteditables on a Gmail host', () => {
+    setUrl('https://mail.google.com/mail/u/0/#compose');
+    document.body.innerHTML =
+      '<div contenteditable="true" aria-label="To">recipient@example.com</div>' +
+      '<div contenteditable="true">Chat pane</div>';
+    expect(findComposeEditors()).toEqual([]);
+  });
+
+  it('reports only the marked body, not a sibling editable inside a compose container', () => {
+    setUrl('https://mail.google.com/mail/u/0/#compose');
+    document.body.innerHTML =
+      '<div class="ark-apa-container">' +
+      '<div contenteditable="true" aria-label="To">recipient@example.com</div>' +
+      '<div role="textbox" aria-multiline="true" contenteditable="true" aria-label="Message Body">' +
+      'Body text</div>' +
+      '</div>';
+    const editors = findComposeEditors();
+    expect(editors).toHaveLength(1);
+    expect(editors[0]?.getAttribute('aria-label')).toBe('Message Body');
   });
 });
 
@@ -173,6 +201,19 @@ describe('observeGmailCompose', () => {
     await flush();
 
     expect(onEditor).toHaveBeenCalledTimes(2);
+    stop();
+  });
+
+  it('does not report arbitrary Gmail-host contenteditables as compose editors', async () => {
+    setUrl('https://mail.google.com/mail/u/0/#compose');
+    document.body.innerHTML =
+      '<div contenteditable="true" aria-label="To">recipient@example.com</div>' +
+      '<div contenteditable="true">Chat pane</div>';
+    const onEditor = vi.fn<(el: HTMLElement) => void>();
+    const stop = observeGmailCompose(onEditor);
+    await flush();
+
+    expect(onEditor).not.toHaveBeenCalled();
     stop();
   });
 

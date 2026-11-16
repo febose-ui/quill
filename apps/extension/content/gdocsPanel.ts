@@ -116,10 +116,15 @@ export function mountGdocsIntegration(options: GdocsPanelOptions = {}): GdocsPan
     if (!latest) return null;
     const replacement = view.replacement ?? view.original;
     const plan: FixPlan | null = buildFixPlan(latest.text, view.start, view.end, replacement);
+    // The synthetic path uses `plan.replacementText` (it replaces the whole
+    // unique Find window). The clipboard fallback must copy only the bare
+    // replacement - otherwise, when the plan widened a bare "the" into the
+    // unique window "the lazy", we would copy "The lazy" while telling the
+    // user to select just "the", duplicating the context word on paste.
     const result = await applyFixWithFallback({
       doc,
       plan,
-      replacement: plan?.replacementText ?? replacement,
+      replacement,
       driver: options.inputDriver,
       clipboard: options.clipboard,
     });
