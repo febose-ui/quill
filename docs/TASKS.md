@@ -411,59 +411,57 @@ all new core modules are standalone and consume only `@quill/core` shared types.
 All work is offline and rule-based; see SPEC §10. New shared types and messages
 already exist in the scaffold commit.
 
-### Y1 analytics persistence
+File ownership below is DISJOINT. Do not edit any file owned by another task.
+
+### Y1 core + background persistence
 - **Goal:** Add `exportWordLog()` / `hydrateWordLog(entries)` to
   `packages/core/analytics`; background persists the word log in
-  `chrome.storage.local`, rehydrates on startup, records words from real checks
-  and includes `analytics` in `INSIGHTS_RESULT`; `GET_ANALYTICS` /
-  `ANALYTICS_RESULT` supported; side panel renders the summary.
+  `chrome.storage.local`, rehydrates on startup, records words from real checks,
+  includes `analytics` in `INSIGHTS_RESULT`, supports `GET_ANALYTICS` /
+  `ANALYTICS_RESULT`, and forwards `EDITOR_TEXT` locally to extension pages.
 - **Allowed:** `packages/core/analytics/**`, `apps/extension/background/**`,
-  `apps/extension/engine/**`, `apps/extension/sidepanel/**`.
-- **Acceptance:** restart-safe persistence tests with fake storage; panel shows
-  weekly words/streak/today; `pnpm check`.
+  `apps/extension/engine/**`.
+- **Acceptance:** restart-safe persistence with fake storage; finite analytics
+  payload; existing background behaviour intact; `pnpm check`.
 
-### Y2 live editor mirror
-- **Goal:** Content script broadcasts `EDITOR_TEXT` on input/focus; background
-  forwards it locally to the side panel; side panel auto-runs a check and
-  insights from that text and re-renders, instead of relying on its own textbox.
-- **Allowed:** `apps/extension/content/index.ts`, `apps/extension/content/index.test.ts`,
-  `apps/extension/background/index.ts`, `apps/extension/background/index.test.ts`,
-  `apps/extension/sidepanel/store.ts`, `apps/extension/sidepanel/ui.ts`,
-  `apps/extension/sidepanel/store.test.ts`, `apps/extension/sidepanel/ui.test.ts`.
-- **Acceptance:** happy-dom tests prove typing in a textarea updates the panel
-  with real issues/insights; `pnpm check`.
-
-### Y3 Gmail observer wiring
-- **Goal:** Mount `observeGmailCompose` from the content entry and feed observed
-  compose editors into the generic controller via a registered-editor API.
-- **Allowed:** `apps/extension/content/entry.ts`, `apps/extension/content/index.ts`,
+### Y2 content mirror + Gmail
+- **Goal:** Content script broadcasts `EDITOR_TEXT` on input/focus; mount
+  `observeGmailCompose` from the content entry and register observed Gmail
+  editors with the generic controller.
+- **Allowed:** `apps/extension/content/index.ts`, `apps/extension/content/entry.ts`,
   `apps/extension/content/index.test.ts`, `apps/extension/gmail/**`.
-- **Acceptance:** happy-dom Gmail fixture test shows underline + card flow on an
-  observed compose editor; `pnpm check`.
+- **Acceptance:** happy-dom tests for EDITOR_TEXT emission and Gmail compose
+  underline/card flow; `pnpm check`.
 
-### Y4 Google Docs integration
-- **Goal:** Mount the Docs adapter on Docs pages from the content entry; render
-  its issue plan in a side-panel-style overlay (no inline squiggles); implement
-  applying a fix with a local clipboard-copy fallback when synthetic input fails.
-- **Allowed:** `apps/extension/gdocs/**`, `apps/extension/content/entry.ts`,
-  `apps/extension/content/index.ts`, `docs/DECISIONS.md`.
+### Y3 Google Docs integration
+- **Goal:** Mount the Docs adapter on Docs pages from a new content-side module;
+  render its issue plan in a local panel (no inline squiggles); apply fixes with
+  a clipboard-copy fallback when synthetic input is blocked.
+- **Allowed:** `apps/extension/gdocs/**`, `apps/extension/content/gdocsPanel.ts`,
+  `apps/extension/content/gdocsPanel.test.ts`, `docs/DECISIONS.md`.
 - **Acceptance:** happy-dom Docs fixture tests for read -> issue plan -> panel
   and copy fallback; decision doc updated; `pnpm check`.
 
+### Y4 side panel live + analytics display
+- **Goal:** Side panel consumes `EDITOR_TEXT` to auto-check and render insights
+  from the active editor instead of its own textbox, and displays the persisted
+  analytics summary from `INSIGHTS_RESULT` / `ANALYTICS_RESULT`.
+- **Allowed:** `apps/extension/sidepanel/**`.
+- **Acceptance:** happy-dom tests prove external editor text updates issues and
+  scores, and weekly words/streak/today render; `pnpm check`.
+
 ### Y5 Mac insights hosting
-- **Goal:** Host the results panel and insights panel in the Tauri hidden window
-  with data supplied over local IPC from the rule engine; add a small offline
-  webview bundle entry.
-- **Allowed:** `apps/mac/shell/**`, `apps/mac/ui/src/**`, `apps/mac/insights/src/**`,
-  `apps/mac/integration/**`, `apps/mac/webview/**`.
+- **Goal:** Host the results and insights panels in the Tauri window with data
+  from local IPC; add a small offline webview bundle entry.
+- **Allowed:** `apps/mac/**` EXCEPT `apps/mac/insights/src/**` (read-only reference).
 - **Acceptance:** `cargo check` passes; happy-dom test mounts both panels with a
   sample InsightsPayload; `pnpm check`.
 
 ### Y6 issue navigation
-- **Goal:** Suggestion cards show "n of N" and next/previous controls over all
+- **Goal:** Suggestion cards show "n of N" with next/previous controls over all
   issues in the current check result.
 - **Allowed:** `apps/extension/cards/**`, `apps/extension/content/suggestions.ts`,
-  `apps/extension/content/index.ts`, `apps/extension/content/index.test.ts`.
+  `apps/extension/content/suggestions.test.ts`.
 - **Acceptance:** happy-dom tests navigate issues and keep Accept/Ignore working;
   `pnpm check`.
 
@@ -471,5 +469,5 @@ already exist in the scaffold commit.
 - **Goal:** Correct the silent-`e` + suffix undercount in the syllable heuristic
   without changing the public API.
 - **Allowed:** `packages/core/readability/**`.
-- **Acceptance:** regression tests for makes/takes/gives/moves/uses/hopes and
-  the existing Flesch reference still within tolerance; `pnpm check`.
+- **Acceptance:** regression tests for makes/takes/gives/moves/uses/hopes and the
+  existing Flesch reference still within tolerance; `pnpm check`.
