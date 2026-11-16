@@ -27,9 +27,16 @@ describe('tauri.conf.json', () => {
     expect(config.tauri?.systemTray?.iconAsTemplate).toBe(true);
   });
 
-  it('declares the Cmd+Shift+. global shortcut', () => {
-    expect(config.tauri?.globalShortcut).toBe(CHECK_SELECTION_SHORTCUT);
-    expect(config.tauri?.globalShortcut).toBe('Cmd+Shift+.');
+  it('registers the Cmd+Shift+. global shortcut in the Tauri shell', () => {
+    // Tauri v1 has no config field for global shortcuts; the accelerator is
+    // registered at runtime with global_shortcut_manager().register(...).
+    const mainRs = readFileSync(
+      path.resolve(import.meta.dirname ?? '.', 'src-tauri/src/main.rs'),
+      'utf8',
+    );
+    expect(mainRs).toContain('global_shortcut_manager()');
+    expect(mainRs).toContain(CHECK_SELECTION_SHORTCUT);
+    expect(CHECK_SELECTION_SHORTCUT).toBe('Cmd+Shift+.');
   });
 
   it('contains no network URLs or runtime network APIs', () => {

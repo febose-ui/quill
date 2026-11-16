@@ -1,7 +1,8 @@
 {
-  "productName": "Quill",
-  "version": "0.1.0",
-  "identifier": "app.quill.desktop",
+  "package": {
+    "productName": "Quill",
+    "version": "0.1.0"
+  },
   "build": {
     "distDir": "../ui/dist"
   },
@@ -16,7 +17,6 @@
       "iconPath": "icons/icon.png",
       "iconAsTemplate": true
     },
-    "globalShortcut": "Cmd+Shift+.",
     "windows": [
       {
         "label": "main",

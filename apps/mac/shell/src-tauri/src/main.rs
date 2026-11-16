@@ -3,7 +3,9 @@
 mod commands;
 
 use commands::check_selection;
-use tauri::{CustomMenuItem, Manager, SystemTray, SystemTrayEvent, SystemTrayMenu};
+use tauri::{
+    CustomMenuItem, GlobalShortcutManager, Manager, SystemTray, SystemTrayEvent, SystemTrayMenu,
+};
 
 /// Accelerator registered globally; must match `tauri.conf.json` and the TS bridge.
 const CHECK_SELECTION_SHORTCUT: &str = "Cmd+Shift+.";
