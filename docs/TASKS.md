@@ -241,3 +241,17 @@ check`.
   offline dependencies and their licences (nspell, dictionary-en-gb,
   dictionary-en-us, preact, Tauri/Swift toolchain), with MIT/BSD attribution.
   Owns that one file.
+- **Q14 runtime-wiring-fix** — Fix three concrete integration defects found in
+  review: (1) the background replies to CHECK_REQUEST via `sendResponse`, but
+  `apps/extension/content/index.ts` ignores that response and waits on
+  `runtime.onMessage`, so CHECK_RESULT never reaches the underlines — consume
+  the `sendMessage` response as well as keeping the onMessage listener;
+  (2) add a content entry that calls `start()` once on load (the controller does
+  not auto-start) — create `apps/extension/content/entry.ts` and report the
+  manifest change needed (`content/entry.ts` instead of `content/index.ts`);
+  (3) make `apps/extension/scripts/build.mjs` strip the `?raw` query and use a
+  text loader for `.aff`/`.dic` so Q7's static dictionary imports bundle for
+  the browser. Allowed files: `apps/extension/content/entry.ts`,
+  `apps/extension/content/index.ts`, `apps/extension/content/index.test.ts`,
+  `apps/extension/scripts/build.mjs`, `apps/extension/scripts/build.test.ts`.
+  Do NOT edit the manifest (lead-owned) — report the exact change.
