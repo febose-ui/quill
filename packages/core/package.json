@@ -11,6 +11,7 @@
     "./grammar/engine": "./grammar/engine/index.ts",
     "./grammar/rules": "./grammar/rules/index.ts",
     "./readability": "./readability/index.ts",
+    "./facade": "./facade/index.ts",
     "./ai": "./ai/Provider.ts",
     "./cache": "./cache/index.ts"
   },
