@@ -16,6 +16,10 @@ export type StreamOptions = {
   signal?: AbortSignal;
   onDelta: (delta: string) => void;
   onModelUsed?: (model: string, fellBack: boolean) => void;
+  /** Override the quality's default time-to-first-token deadline (used by /rewrite). */
+  ttftTimeoutMs?: number;
+  /** When true, reasoning-only tokens do not satisfy the TTFT deadline. */
+  firstTokenRequiresContent?: boolean;
 };
 
 export type CompleteOptions = Omit<StreamOptions, "onDelta"> & {
@@ -76,6 +80,8 @@ async function streamSingleModel(params: {
   temperature: number;
   maxTokens: number;
   ttftTimeoutMs?: number;
+  /** Reasoning tokens alone do not count as the first token when this is set. */
+  firstTokenRequiresContent?: boolean;
   signal?: AbortSignal;
   onDelta: (delta: string) => void;
 }): Promise<void> {
@@ -86,6 +92,7 @@ async function streamSingleModel(params: {
     temperature,
     maxTokens,
     ttftTimeoutMs,
+    firstTokenRequiresContent,
     signal,
     onDelta,
   } = params;
@@ -195,9 +202,12 @@ async function streamSingleModel(params: {
           } else if (
             !receivedFirstToken &&
             typeof choice?.delta?.reasoning_content === "string" &&
-            choice.delta.reasoning_content.length > 0
+            choice.delta.reasoning_content.length > 0 &&
+            !firstTokenRequiresContent
           ) {
-            // Model is actively streaming reasoning tokens; reset TTFT timeout
+            // Model is actively streaming reasoning tokens; keep the request
+            // alive. For latency-critical routes (firstTokenRequiresContent)
+            // reasoning does NOT count: users need to see actual words.
             receivedFirstToken = true;
             if (ttftTimer) clearTimeout(ttftTimer);
           }
@@ -254,9 +264,11 @@ export async function streamChatCompletion(
       temperature,
       maxTokens,
       ttftTimeoutMs:
-        quality === "fast" && !options.modelOverride
+        options.ttftTimeoutMs ??
+        (quality === "fast" && !options.modelOverride
           ? spec.ttftTimeoutMs
-          : undefined,
+          : undefined),
+      firstTokenRequiresContent: options.firstTokenRequiresContent,
       signal: options.signal,
       onDelta: wrappedOnDelta,
     });
@@ -279,6 +291,83 @@ export async function streamChatCompletion(
     });
     options.onModelUsed?.(fallbackModel, true);
     return { model: fallbackModel, fellBack: true };
+  }
+}
+
+/**
+ * Interactive streaming for /rewrite: run the fast primary and the existing
+ * fast fallback concurrently and emit deltas only from whichever produces the
+ * first *content* token. The other request is aborted immediately. This keeps
+ * claude-haiku-5-5 as the primary model (and keeps the fallback) while making
+ * the first visible word independent of a slow primary warm-up.
+ */
+export async function streamChatCompletionFirstWins(
+  options: StreamOptions,
+): Promise<{ model: string; fellBack: boolean }> {
+  const apiKey = getProxyApiKey();
+  if (!apiKey) {
+    throw new ProxyAuthError("CLIProxyAPI key missing in /opt/homebrew/etc/cliproxyapi.conf");
+  }
+  const spec = getModelSpec(options.quality ?? "fast");
+  const models = [spec.primary, spec.fallback].filter(
+    (m): m is string => typeof m === "string" && m.length > 0,
+  );
+  if (models.length === 0) {
+    throw new ProxyUpstreamError(502, "No models configured");
+  }
+
+  const controllers = models.map(() => new AbortController());
+  const onParentAbort = () => controllers.forEach((c) => c.abort(options.signal?.reason));
+  if (options.signal) {
+    if (options.signal.aborted) throw new DOMException("Aborted", "AbortError");
+    options.signal.addEventListener("abort", onParentAbort, { once: true });
+  }
+
+  let winner = -1;
+  let failures = 0;
+  let lastError: unknown;
+  const globalTimer = setTimeout(() => {
+    controllers.forEach((c) => c.abort(new Error("Rewrite race timed out")));
+  }, 8000);
+
+  const claim = (i: number): boolean => {
+    if (winner !== -1 && winner !== i) return false;
+    if (winner === -1) {
+      winner = i;
+      controllers.forEach((c, j) => { if (j !== i) c.abort(new Error("Lost rewrite race")); });
+    }
+    return true;
+  };
+
+  try {
+    const runs = models.map((model, i) =>
+      streamSingleModel({
+        model,
+        apiKey,
+        messages: options.messages,
+        temperature: options.temperature ?? 0.3,
+        maxTokens: options.maxTokens ?? 2048,
+        signal: controllers[i].signal,
+        onDelta: (delta) => {
+          if (claim(i)) options.onDelta(delta);
+        },
+      }).then(
+        () => { claim(i); },
+        (err) => {
+          if (winner === i) throw err;
+          failures++;
+          lastError = err;
+        },
+      ),
+    );
+    await Promise.all(runs);
+    if (winner === -1) throw lastError ?? new ProxyUpstreamError(502, "No model produced output");
+    const usedModel = models[winner];
+    options.onModelUsed?.(usedModel, winner > 0);
+    return { model: usedModel, fellBack: winner > 0 };
+  } finally {
+    clearTimeout(globalTimer);
+    if (options.signal) options.signal.removeEventListener("abort", onParentAbort);
   }
 }
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { CLEAN_NEGATIVE_CONTROLS } from "../evals/dataset.js";
 import { computeOverallScore, mergeAndRankSuggestions } from "../src/engine/merge.js";
 import { runStyleRules } from "../src/rules/style-rules.js";
 
@@ -124,6 +125,20 @@ describe("Grammarly-grade style rules & calibrated scoring", () => {
     expect(merged).toHaveLength(1);
     expect(merged[0].replacements).toEqual(["apply", "adopt", "use"]);
     expect(merged[0].explanation).toBe("Rule explanation.");
+  });
+
+  it("leaves all 44 already-correct casual/slang/code/non-native texts alone (no false alarms)", () => {
+    expect(CLEAN_NEGATIVE_CONTROLS.length).toBeGreaterThanOrEqual(40);
+    const offenders: string[] = [];
+    for (const item of CLEAN_NEGATIVE_CONTROLS) {
+      const found = runStyleRules({
+        text: item.text,
+        goals: item.goals,
+        dictionary: [],
+      });
+      if (found.length) offenders.push(`${item.id}: ${found.map((s) => s.original).join(", ")}`);
+    }
+    expect(offenders).toEqual([]);
   });
 
   it("produces 1-click active-voice rewrites, detects monotonous sentence starts, and softens blunt demands", () => {

@@ -41,10 +41,14 @@ export type RewriteMode =
   | "simplify"
   | "custom";
 
+/** Optional client hint: character range currently visible in the editor. */
+export type VisibleRange = { start: number; end: number };
+
 export type CheckFastRequest = {
   text: string;
   language?: LanguageOption;
   dictionary?: string[];
+  visibleRange?: VisibleRange;
 };
 
 export type CheckFastResponse = {
@@ -98,10 +102,22 @@ export type ExplainResponse = {
 
 export type StatsEventType = "accepted" | "dismissed" | "rewrite";
 
+/**
+ * Optional feedback details let Quill learn which *specific* suggestions to
+ * stop making. All fields are optional: the frozen contract works unchanged.
+ */
+export type FeedbackDetails = {
+  fingerprint?: string;
+  original?: string;
+  title?: string;
+  /** Immediately stop showing this pattern ("Never show this again"). */
+  mute?: boolean;
+};
+
 export type StatsEventRequest = {
   type: StatsEventType;
   category?: Category;
-};
+} & FeedbackDetails;
 
 export type StatsWeeklyResponse = {
   words: number;

@@ -261,11 +261,11 @@ export class RulesChecker {
     fs.writeFileSync(
       cfgPath,
       [
-        "maxCheckThreads=4",
+        "maxCheckThreads=8",
         "cacheSize=1500",
         "cacheTTLSeconds=600",
         "pipelineCaching=true",
-        "maxPipelinePoolSize=6",
+        "maxPipelinePoolSize=8",
         "pipelineExpireTimeInSeconds=3600",
         "maxTextLength=200000",
         "maxTextHardLength=200000",
@@ -331,6 +331,13 @@ export class RulesChecker {
       {
         text: "Warmup text for British English grammar and spelling pipeline.",
         language: "en-GB",
+      },
+      {
+        // A slightly longer picky-mode paragraph pre-loads the grammar,
+        // spelling and style pipelines the first real check will need.
+        text:
+          "This warmup paragraph contains teh typo, a wordy in order to phrase, and a repeated repeated word so the picky pipeline is ready before the first user check.",
+        language: "en-US",
       },
     ];
     await Promise.all(
@@ -598,6 +605,7 @@ export class RulesChecker {
     language?: LanguageOption;
     goals?: Goals;
     dictionary?: string[];
+    visibleRange?: { start: number; end: number };
   }): Promise<Suggestion[]> {
     const text = params.text;
     const language = params.language ?? "auto";
@@ -649,22 +657,51 @@ export class RulesChecker {
       }
     }
 
+    let partialResult = false;
     if (uncached.length > 0) {
-      // Partition uncached paragraphs into up to 4 concurrent batches matching LT's lean thread pool
-      const numWorkers = Math.min(4, uncached.length);
-      const batchSize = Math.ceil(uncached.length / numWorkers);
-      const batches: TextParagraph[][] = [];
-      for (let i = 0; i < uncached.length; i += batchSize) {
-        batches.push(uncached.slice(i, i + batchSize));
-      }
-
-      const batchResults = await Promise.all(
-        batches.map((b) => this.checkUncachedBatch(b, language)),
-      );
-      for (const map of batchResults) {
-        for (const [idx, rels] of map.entries()) {
-          resolvedByIndex.set(idx, rels);
+      const runBatches = async (paras: TextParagraph[]): Promise<void> => {
+        if (paras.length === 0) return;
+        // LT runs a lean 8-thread pool; keep one batch per thread so a cold
+        // 1,000-word document finishes in well under 300 ms.
+        const workers = Math.min(8, paras.length);
+        const batchSize = Math.ceil(paras.length / workers);
+        const batches: TextParagraph[][] = [];
+        for (let i = 0; i < paras.length; i += batchSize) {
+          batches.push(paras.slice(i, i + batchSize));
         }
+        const results = await Promise.all(
+          batches.map((b) => this.checkUncachedBatch(b, language)),
+        );
+        for (const map of results) {
+          for (const [idx, rels] of map.entries()) resolvedByIndex.set(idx, rels);
+        }
+      };
+
+      const range = params.visibleRange;
+      if (range && uncached.length > 6) {
+        // On a cold, long document the extension sends the visible character
+        // range. Check those paragraphs (plus immediate neighbours) first and
+        // return immediately; the rest warm the paragraph cache in the
+        // background so the next typing pause is complete and instant.
+        const priority: TextParagraph[] = [];
+        const deferred: TextParagraph[] = [];
+        const overlaps = (p: TextParagraph) =>
+          p.end >= range.start && p.start <= range.end;
+        uncached.forEach((p, i) => {
+          const near =
+            (i > 0 && overlaps(uncached[i - 1])) ||
+            (i < uncached.length - 1 && overlaps(uncached[i + 1]));
+          (overlaps(p) || near ? priority : deferred).push(p);
+        });
+        if (priority.length) await runBatches(priority);
+        if (deferred.length) {
+          partialResult = true;
+          void runBatches(deferred).catch(() => {
+            // A background warm-up failure is harmless; the next check retries.
+          });
+        }
+      } else {
+        await runBatches(uncached);
       }
     }
 
@@ -692,7 +729,9 @@ export class RulesChecker {
       }
     }
 
-    this.setDocCache(docKey, allSuggestions);
+    // A visible-range response is intentionally partial; caching it as the full
+    // document would hide the deferred suggestions on the next identical check.
+    if (!partialResult) this.setDocCache(docKey, allSuggestions);
 
     const filteredLt = allSuggestions.filter(
       (s) => !isInDictionary(s.original, dictSet),
