@@ -1,18 +1,20 @@
 // @vitest-environment happy-dom
 /**
- * happy-dom test for the Mac webview host. It proves both panels mount from a
- * single local store, that a sample InsightsPayload + issues render in both,
- * the literal AI placeholder is present in both, and that a check is issued
- * over local Tauri IPC (an injected fake invoker stands in for the shell).
+ * happy-dom test for the Mac webview host. It proves a local TypeScript check
+ * of text with a misspelling/repeated word produces issues and a finite
+ * InsightsPayload, that both panels render it with the literal "AI not
+ * connected", and that no text is ever sent to Rust (the only IPC reads the
+ * system selection).
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { InsightsPayload, Issue } from '@quill/core';
 import { mountWebview, renderPanels, type MountedWebview } from './app';
-import { CHECK_TEXT_COMMAND, type CheckPayload, type Invoke } from './ipc';
+import type { Invoke, Selection } from './ipc';
 import { emptyState } from './store';
 
 const mounted: MountedWebview[] = [];
 const containers: HTMLElement[] = [];
+const TEXT = 'I recieve teh letter. This is is a test.';
 
 function makeRoots(): {
   results: HTMLElement;
@@ -38,15 +40,15 @@ afterEach(() => {
 
 const issues: Issue[] = [
   {
-    ruleId: 'misspelling',
+    ruleId: 'spelling',
     category: 'spelling',
     severity: 'warning',
     title: 'Misspelling',
     message: 'Possible spelling mistake.',
-    start: 0,
-    end: 3,
-    original: 'teh',
-    replacements: [{ value: 'the', label: 'the' }],
+    start: 2,
+    end: 9,
+    original: 'recieve',
+    replacements: [{ value: 'receive', label: 'receive' }],
   },
   {
     ruleId: 'repeated-word',
@@ -54,72 +56,77 @@ const issues: Issue[] = [
     severity: 'suggestion',
     title: 'Repeated word',
     message: 'This word is repeated.',
-    start: 9,
-    end: 13,
-    original: 'the the',
-    replacements: [{ value: 'the' }],
+    start: 28,
+    end: 32,
+    original: 'is is',
+    replacements: [{ value: 'is' }],
   },
 ];
 
 const insights: InsightsPayload = {
   scores: { clarity: 82, engagement: 74, delivery: 91, overall: 83 },
   tone: { label: 'friendly', confidence: 0.86, evidence: ['thanks'] },
-  stats: { words: 120, characters: 640, sentences: 8, paragraphs: 2, readingMinutes: 1 },
+  stats: { words: 9, characters: 41, sentences: 2, paragraphs: 1, readingMinutes: 0.045 },
   categoryCounts: { spelling: 1, grammar: 1 },
   goalAdherence: 78,
   issueCount: 2,
 };
 
-const payload: CheckPayload = {
-  result: { text: 'teh cat the the', issues },
-  insights,
-};
-
-/** An injectable invoker that records every call and resolves to `payload`. */
-function fakeInvoke(): {
+/** An invoker that records every call; used only to read the selection. */
+function fakeInvoke(selection?: Selection): {
   invoke: Invoke;
   calls: Array<{ command: string; args?: Record<string, unknown> }>;
 } {
   const calls: Array<{ command: string; args?: Record<string, unknown> }> = [];
   const invoke: Invoke = <T>(command: string, args?: Record<string, unknown>): Promise<T> => {
     calls.push({ command, args });
-    return Promise.resolve(payload as unknown as T);
+    return Promise.resolve((selection ?? {}) as unknown as T);
   };
   return { invoke, calls };
 }
 
 describe('Mac webview host', () => {
-  it('mounts both panels with a sample payload and issues from one store', async () => {
+  it('checks locally and renders both panels with real issues and finite insights', async () => {
     const roots = makeRoots();
     const { invoke, calls } = fakeInvoke();
     const app = mountWebview(roots, invoke);
     mounted.push(app);
 
-    await app.check(payload.result.text);
+    const payload = await app.check(TEXT);
 
-    // Results panel: both issues are present, grouped by category.
+    // Real local issues: a misspelling and a repeated word.
+    expect(payload.result.issues.some((issue) => issue.ruleId === 'spelling')).toBe(true);
+    expect(payload.result.issues.some((issue) => issue.ruleId === 'repeated-word')).toBe(true);
+
+    // Finite insights, consistent with the issue count.
+    expect(Number.isFinite(payload.insights.scores.overall)).toBe(true);
+    expect(Number.isFinite(payload.insights.goalAdherence)).toBe(true);
+    expect(payload.insights.issueCount).toBe(payload.result.issues.length);
+
+    // Results panel renders both issues, grouped by category.
     expect(roots.results.querySelector('.quill-results-panel')).not.toBeNull();
-    expect(roots.results.querySelectorAll('.issue').length).toBe(2);
-    expect(roots.results.querySelector('.issue-count')?.textContent).toBe('2 issues');
+    expect(roots.results.querySelectorAll('.issue').length).toBe(payload.result.issues.length);
+    expect(roots.results.querySelector('.issue-count')?.textContent).toBe(
+      `${payload.result.issues.length} issues`,
+    );
 
-    // Insights panel: score dials, tone, analytics and the issue summary.
+    // Insights panel renders score dials, tone and analytics from the local payload.
     expect(roots.insights.querySelector('.quill-insights-panel')).not.toBeNull();
     expect(roots.insights.querySelectorAll('.score-dial').length).toBe(4);
-    expect(roots.insights.querySelector('.tone-result')?.getAttribute('data-tone')).toBe(
-      'friendly',
-    );
+    expect(roots.insights.querySelector('.tone-result')).not.toBeNull();
     expect(roots.insights.querySelector('.stat[data-stat="words"] .stat-value')?.textContent).toBe(
-      '120',
+      String(payload.insights.stats.words),
     );
-    expect(roots.insights.querySelector('.issue-count')?.textContent).toBe('2 issues');
+    expect(roots.insights.querySelector('.issue-count')?.textContent).toBe(
+      `${payload.insights.issueCount} issues`,
+    );
 
     // The literal AI placeholder is visible in both panels.
     expect(roots.results.querySelector('.ai-status')?.textContent).toBe('AI not connected');
     expect(roots.insights.querySelector('.ai-status')?.textContent).toBe('AI not connected');
 
-    // The check went through local Tauri IPC only.
-    expect(calls).toEqual([{ command: CHECK_TEXT_COMMAND, args: { text: payload.result.text } }]);
-    expect(CHECK_TEXT_COMMAND).toBe('check_text');
+    // No check was sent over IPC — checking is entirely local TypeScript.
+    expect(calls).toEqual([]);
   });
 
   it('renders the empty state in both panels before any check', () => {
@@ -135,13 +142,12 @@ describe('Mac webview host', () => {
 
   it('publishes new snapshots to store subscribers', async () => {
     const roots = makeRoots();
-    const { invoke } = fakeInvoke();
-    const app = mountWebview(roots, invoke);
+    const app = mountWebview(roots);
     mounted.push(app);
 
     const listener = vi.fn();
     const unsubscribe = app.store.subscribe(listener);
-    await app.check('teh cat the the');
+    await app.check(TEXT);
 
     expect(listener).toHaveBeenCalledTimes(1);
     expect(listener).toHaveBeenCalledWith(app.store.getState());
@@ -150,22 +156,22 @@ describe('Mac webview host', () => {
 
   it('renders both panels directly when renderPanels is called', () => {
     const roots = makeRoots();
-    renderPanels({ result: payload.result, insights }, roots);
+    renderPanels({ result: { text: TEXT, issues }, insights }, roots);
 
     expect(roots.results.querySelectorAll('.issue').length).toBe(2);
     expect(roots.insights.querySelectorAll('.score-dial').length).toBe(4);
   });
 
-  it('forwards panel actions to the supplied handlers', async () => {
+  it('forwards panel actions to the supplied handlers', () => {
     const roots = makeRoots();
-    const { invoke } = fakeInvoke();
     const onApply = vi.fn();
     const onIgnore = vi.fn();
     const onAddToDictionary = vi.fn();
-    const app = mountWebview(roots, invoke, { onApply, onIgnore, onAddToDictionary });
-    mounted.push(app);
-
-    await app.check(payload.result.text);
+    renderPanels({ result: { text: TEXT, issues }, insights }, roots, {
+      onApply,
+      onIgnore,
+      onAddToDictionary,
+    });
 
     roots.results
       .querySelector('.apply-button')
@@ -177,23 +183,23 @@ describe('Mac webview host', () => {
       .querySelector('.add-dictionary-button')
       ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 
-    expect(onApply).toHaveBeenCalledWith(issues[0], { value: 'the', label: 'the' });
+    expect(onApply).toHaveBeenCalledWith(issues[0], { value: 'receive', label: 'receive' });
     expect(onIgnore).toHaveBeenCalledWith(issues[0]);
-    expect(onAddToDictionary).toHaveBeenCalledWith('teh');
+    expect(onAddToDictionary).toHaveBeenCalledWith('recieve');
   });
 
-  it('checks editor input locally and unmounts cleanly on dispose', async () => {
+  it('checks editor input locally (no IPC) and unmounts cleanly on dispose', async () => {
     const roots = makeRoots();
     const { invoke, calls } = fakeInvoke();
     const app = mountWebview(roots, invoke);
     mounted.push(app);
 
-    roots.editor.value = 'teh cat the the';
+    roots.editor.value = TEXT;
     roots.editor.dispatchEvent(new Event('input'));
     await Promise.resolve();
 
-    expect(calls.length).toBe(1);
-    expect(app.store.getState().result.issues.length).toBe(2);
+    expect(calls).toEqual([]);
+    expect(app.store.getState().result.issues.length).toBeGreaterThan(0);
 
     app.dispose();
     expect(roots.results.textContent).toBe('');
@@ -201,6 +207,32 @@ describe('Mac webview host', () => {
 
     roots.editor.dispatchEvent(new Event('input'));
     await Promise.resolve();
-    expect(calls.length).toBe(1);
+    expect(calls).toEqual([]);
+  });
+
+  it('reads the system selection over IPC then checks its text locally', async () => {
+    const roots = makeRoots();
+    const { invoke, calls } = fakeInvoke({ text: TEXT, start: 0, end: TEXT.length });
+    const app = mountWebview(roots, invoke);
+    mounted.push(app);
+
+    const payload = await app.checkSelection();
+
+    expect(calls).toEqual([{ command: 'check_selection', args: undefined }]);
+    expect(roots.editor.value).toBe(TEXT);
+    expect(payload?.result.issues.some((issue) => issue.ruleId === 'repeated-word')).toBe(true);
+    expect(roots.results.querySelector('.ai-status')?.textContent).toBe('AI not connected');
+  });
+
+  it('returns null from checkSelection without an IPC bridge or on denial', async () => {
+    const roots = makeRoots();
+    const withoutBridge = mountWebview(roots);
+    mounted.push(withoutBridge);
+    await expect(withoutBridge.checkSelection()).resolves.toBeNull();
+
+    const invoke: Invoke = () => Promise.reject(new Error('permission denied'));
+    const denied = mountWebview(makeRoots(), invoke);
+    mounted.push(denied);
+    await expect(denied.checkSelection()).resolves.toBeNull();
   });
 });

@@ -1,10 +1,10 @@
 /**
  * A tiny local store shared by the two Mac panels.
  *
- * The webview never fetches anything: the shell pushes a check payload over
- * Tauri IPC, the store keeps the latest result/insights pair, and both panels
- * re-render from that single snapshot. This is deliberately framework-free so
- * it can be unit-tested without a DOM.
+ * The webview never fetches anything: the local TypeScript engine produces a
+ * check payload, the store keeps the latest result/insights pair, and both
+ * panels re-render from that single snapshot. This is deliberately
+ * framework-free so it can be unit-tested without a DOM.
  */
 import type { CheckResult, InsightsPayload } from '@quill/core';
 

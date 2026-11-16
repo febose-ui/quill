@@ -1,19 +1,20 @@
 /**
- * Local Tauri IPC bridge for the Mac webview.
+ * Thin, local Tauri IPC bridge for the Mac webview.
  *
- * The only channel to the shell is Tauri's in-process IPC; no network APIs of
- * any kind are used. A tiny `Invoke` function type is used so the webview can
- * be unit-tested with an injected fake invoker instead of a real Tauri runtime.
+ * Rust is only allowed to read the system selection through the Swift
+ * accessibility helper; all checking happens locally in TypeScript (see
+ * `engine.ts`). No text is ever sent to Rust for analysis, and no network API
+ * of any kind is used. A tiny `Invoke` function type keeps the webview
+ * unit-testable with an injected fake invoker instead of a real Tauri runtime.
  */
-import type { CheckResult, InsightsPayload } from '@quill/core';
+/** Name of the only remaining Rust command: read the system selection. */
+export const SELECTION_COMMAND = 'check_selection';
 
-/** Name of the Rust command that runs the local, rule-based engine. */
-export const CHECK_TEXT_COMMAND = 'check_text';
-
-/** Serializable payload returned by the `check_text` Tauri command. */
-export interface CheckPayload {
-  result: CheckResult;
-  insights: InsightsPayload;
+/** The system selection reported by the local Swift accessibility helper. */
+export interface Selection {
+  text: string;
+  start: number;
+  end: number;
 }
 
 /** A minimal `invoke` compatible with Tauri's local IPC. */
@@ -64,7 +65,7 @@ export function createTauriInvoke(): Invoke {
   return () => Promise.reject(new Error('Tauri IPC is unavailable'));
 }
 
-/** Ask the shell to run the local rule engine over `text`. */
-export function checkText(invoke: Invoke, text: string): Promise<CheckPayload> {
-  return invoke<CheckPayload>(CHECK_TEXT_COMMAND, { text });
+/** Ask the shell for the current system selection (no text is sent to Rust). */
+export function getSelection(invoke: Invoke): Promise<Selection> {
+  return invoke<Selection>(SELECTION_COMMAND);
 }

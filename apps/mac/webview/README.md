@@ -1,4 +1,4 @@
-# Mac webview host (Y5)
+# Mac webview host
 
 The hidden Tauri window loads this small, fully offline webview. It hosts both
 panels in one document:
@@ -8,14 +8,22 @@ panels in one document:
 
 Both are pure Preact views. This folder is only their host:
 
+- `engine.ts` is the **single local checking engine**. It assembles the merged,
+  offline `@quill/core` modules — `engine` (`checkText`), `analytics`
+  (`textStats`, `goalProgress`, `exportWordLog`), `scoring` (`scoreWriting`),
+  `tone` (`detectTone`), `goals` (`applyGoals`, `goalAdherence`) and `insights`
+  (`buildInsights`, given the canonical `goalAdherence` override) — to produce
+  both the issue list and a finite `InsightsPayload`. No text is sent to Rust.
 - `store.ts` holds the single `{ result, insights }` snapshot both panels render
   from. It is a framework-free observable store, unit-tested without a DOM.
-- `ipc.ts` is the only channel to the shell — Tauri's in-process IPC. There is
-  **no** `fetch`, `XMLHttpRequest`, WebSocket, remote script/font or any other
-  network code. It can be driven by an injected `Invoke` in tests.
+- `ipc.ts` is a thin wrapper around Tauri's in-process IPC. Its **only** command
+  is `check_selection`, which asks the local Swift accessibility helper for the
+  current system selection. Checking never crosses IPC. There is no `fetch`,
+  `XMLHttpRequest`, WebSocket, remote script/font or any other network code.
 - `app.ts` mounts both panels, re-renders them from the store, checks editor
-  input over IPC, and forwards Apply/Ignore/Add-to-dictionary actions to the
-  shell-supplied handlers.
+  input locally, and forwards Apply/Ignore/Add-to-dictionary actions to the
+  shell-supplied handlers. `checkSelection()` reads the system selection over
+  IPC and then checks its text locally.
 - `entry.ts` is the browser entry that finds the host elements and starts the
   app with the real Tauri bridge.
 - `index.html` / `webview.css` are local-only assets (no remote URLs).
@@ -26,18 +34,20 @@ Both are pure Preact views. This folder is only their host:
 node apps/mac/webview/build.mjs
 ```
 
-esbuild (a root devDependency) bundles `entry.ts` plus both panels into a single
-self-contained `dist/webview.js` and copies the local HTML/CSS alongside it.
+esbuild (a root devDependency) bundles `entry.ts`, both panels and the real
+core modules into a single self-contained `dist/webview.js`, inlines the
+Hunspell dictionaries as strings, and copies the local HTML/CSS alongside it.
 `src-tauri/tauri.conf.json` points `build.distDir` at this `dist` folder while
 keeping the window hidden and the menu-bar tray.
 
 ## Runtime flow
 
-1. The Rust shell exposes `check_text(text)` as a Tauri command. It runs a
-   deterministic, local rule engine and returns a serializable
-   `{ result, insights }` payload. No HTTP/network crate is involved.
-2. The webview calls that command over Tauri IPC (`checkText` in `ipc.ts`).
-3. The returned payload is written to the local store, and both panels update.
+1. Rust exposes only `check_selection()`, which reads the system selection via
+   the local Swift helper. It contains no rule, check, score or insight code.
+2. The webview checks text locally in TypeScript (`engine.ts`) — triggered by
+   editor input or a selection read. The rules, readability, scores, tone,
+   goals and analytics all come from the offline `@quill/core` modules.
+3. The resulting payload is written to the local store and both panels update.
 
 "AI not connected" is rendered literally by both panels at all times; there is
 no AI seam or model in this folder.
