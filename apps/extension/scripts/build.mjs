@@ -42,7 +42,12 @@ async function listFiles(dir, base = dir) {
 
 /** True for a compilable TypeScript source (tests and declarations excluded). */
 function isSourceFile(rel) {
-  return /\.tsx?$/.test(rel) && !/\.d\.ts$/.test(rel) && !/\.test\.tsx?$/.test(rel);
+  return (
+    /\.tsx?$/.test(rel) &&
+    !/\.d\.ts$/.test(rel) &&
+    !/\.test\.tsx?$/.test(rel) &&
+    !/(^|\/)fixtures?(\/|\.|$)/.test(rel)
+  );
 }
 
 /** Point a source path at the JS that esbuild emits next to it. */

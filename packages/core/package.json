@@ -14,6 +14,7 @@
     "./readability": "./readability/index.ts",
     "./facade": "./facade/index.ts",
     "./ai": "./ai/Provider.ts",
+    "./ai/Provider": "./ai/Provider.ts",
     "./cache": "./cache/index.ts",
     "./scoring": "./scoring/index.ts",
     "./tone": "./tone/index.ts",
