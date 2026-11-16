@@ -11,6 +11,9 @@ export default tseslint.config(
       'packages/extension/**',
       'packages/engine/**',
       'apps/extension/dist/**',
+      'apps/**/src-tauri/target/**',
+      // External git worktrees that may be checked out inside this repo.
+      '.main-fix/**',
     ],
   },
   js.configs.recommended,
