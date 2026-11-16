@@ -371,10 +371,24 @@ all new core modules are standalone and consume only `@quill/core` shared types.
 - **Acceptance:** happy-dom tests render scores/tone/stats, empty state and AI
   placeholder; no model/network; `pnpm check`.
 
-### W10 background-insights-wiring (launch after W1–W6 merge)
+### W10 background-insights-wiring
 - **Goal:** Handle `GET_GOALS`/`SET_GOALS`/`INSIGHTS_REQUEST` in the MV3
-  background and compute insights with the real core modules; keep existing
-  message behaviour intact.
+  background and compute insights with the real core modules (`@quill/core/analytics`,
+  `/scoring`, `/tone`, `/goals`, `/insights`), passing the canonical
+  `goalAdherence` into `buildInsights`. Forward `APPLY_REPLACEMENT` to the active
+  tab over local `chrome.tabs.sendMessage`. Keep existing message behaviour.
 - **Allowed:** `apps/extension/background/**`, `apps/extension/engine/**`.
-- **Acceptance:** tests for goals persistence and INSIGHTS_RESULT using real
-  scoring/tone/analytics/goals/insights; `pnpm check`.
+- **Acceptance:** tests for goals persistence and INSIGHTS_RESULT using the real
+  modules; `pnpm check`.
+
+### W11 sidepanel-accept-wiring
+- **Goal:** Make the side panel's Accept actually edit the active editor: the
+  panel emits `APPLY_REPLACEMENT` and the content script applies it using the
+  same safe editor-edit path as suggestion cards (verify `issue.original` before
+  mutating).
+- **Allowed:** `apps/extension/sidepanel/store.ts`, `apps/extension/sidepanel/ui.ts`,
+  `apps/extension/sidepanel/store.test.ts`, `apps/extension/sidepanel/ui.test.ts`,
+  `apps/extension/content/index.ts`, `apps/extension/content/index.test.ts`,
+  `apps/extension/content/suggestions.ts`.
+- **Acceptance:** tests cover the emitted message and the content-side edit;
+  no network/AI code; `pnpm check`.
