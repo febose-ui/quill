@@ -7,6 +7,7 @@ import { h, icon, ICONS, px } from "./dom";
 export interface CardActions {
   accept(s: Suggestion, replacement: string): void;
   dismiss(s: Suggestion): void;
+  neverShow(s: Suggestion): void;
   addToDictionary(s: Suggestion): void;
   explain(s: Suggestion): Promise<string | null>;
   openPanel(): void;
@@ -133,6 +134,12 @@ export class HoverCard {
     const dis = h("button", { class: "q-btn", type: "button", "data-act": "dismiss" }, "Dismiss");
     dis.addEventListener("click", () => a.dismiss(s));
     actions.appendChild(dis);
+    const never = h("button", {
+      class: "q-btn q-btn-ghost q-never", type: "button", "data-act": "never",
+      title: "Hide this kind of suggestion for good",
+    }, "Never show this again");
+    never.addEventListener("click", () => a.neverShow(s));
+    actions.appendChild(never);
     if (s.category === "correctness" && isSingleWord(s.original)) {
       const dict = h("button", { class: "q-btn", type: "button", "data-act": "dictionary" }, "Add to dictionary");
       dict.addEventListener("click", () => a.addToDictionary(s));
