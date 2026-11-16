@@ -1,0 +1,331 @@
+/**
+ * Grammar and commonly-confused-word rules.
+ */
+
+import type { Rule } from '@quill/core';
+import { defineRule, fixWords, makeIssue, replacement, scanAsIssues } from './util';
+
+const CATEGORY = 'grammar' as const;
+
+export const repeatedWordRule: Rule = defineRule(
+  'repeated-word',
+  CATEGORY,
+  'warning',
+  'Repeated word',
+  'The same word appears twice in a row.',
+  (context) =>
+    scanAsIssues(context.text, /\b(\w+)\s+\1\b/gi, (match, text) => {
+      const start = match.index ?? 0;
+      const end = start + match[0].length;
+      const word = match[1] ?? '';
+      return makeIssue(
+        'repeated-word',
+        CATEGORY,
+        'warning',
+        'Repeated word',
+        `The word "${word}" is repeated.`,
+        start,
+        end,
+        text,
+        [replacement(word, word)],
+      );
+    }),
+);
+
+export const couldHaveRule: Rule = defineRule(
+  'could-have',
+  CATEGORY,
+  'warning',
+  'Could have, not could of',
+  'The modal verbs could/should/would/must are followed by "have", not "of".',
+  (context) =>
+    fixWords(context, 'could-have', CATEGORY, 'warning', 'Could have, not could of', [
+      {
+        pattern: /\b(could|should|would|must)\s+of\b/gi,
+        fix: (match) => `${match[1]} have`,
+        note: 'Use "have" after a modal verb, not "of".',
+      },
+    ]),
+);
+
+export const doubleNegativeRule: Rule = defineRule(
+  'double-negative',
+  CATEGORY,
+  'warning',
+  'Double negative',
+  'Two negatives in one clause cancel each other out.',
+  (context) =>
+    fixWords(context, 'double-negative', CATEGORY, 'warning', 'Double negative', [
+      {
+        pattern:
+          /\b(?:don't|doesn't|didn't|can't|couldn't|won't|wouldn't)\s+(?:have\s+)?(?:no|none|nobody|nothing|never)\b/gi,
+        fix: (match) => match[0].replace(/\b(no|none|nobody|nothing|never)\b/i, 'any'),
+        note: 'Avoid using two negatives in the same clause.',
+      },
+      {
+        pattern: /\bnever\s+(?:ever|none|nobody|nothing)\b/gi,
+        fix: (match) => match[0].replace(/\b(?:ever|none|nobody|nothing)\b/i, 'anything'),
+        note: 'Avoid using two negatives in the same clause.',
+      },
+    ]),
+);
+
+export const itsApostropheRule: Rule = defineRule(
+  'its-apostrophe',
+  CATEGORY,
+  'error',
+  'Incorrect apostrophe in "its"',
+  'The possessive "its" has no apostrophe; "it\'s" means "it is".',
+  (context) =>
+    fixWords(context, 'its-apostrophe', CATEGORY, 'error', 'Incorrect apostrophe in "its"', [
+      {
+        pattern: /\bits'(?![A-Za-z])/gi,
+        fix: "it's",
+        note: '"its\'" is never correct. Use "it\'s" (it is) or "its" (possessive).',
+      },
+    ]),
+);
+
+export const theirThereTheyreRule: Rule = defineRule(
+  'their-there-theyre',
+  CATEGORY,
+  'error',
+  "Their / there / they're",
+  'These three homophones are not interchangeable.',
+  (context) =>
+    fixWords(context, 'their-there-theyre', CATEGORY, 'error', "Their / there / they're", [
+      {
+        pattern: /\btheir(?=\s+(?:is|are|was|were)\b)/gi,
+        fix: 'there',
+        note: 'Use "there" before a form of "to be".',
+      },
+      {
+        pattern: /\b(?:there|their)(?=\s+going\b)/gi,
+        fix: "they're",
+        note: 'Use "they\'re" (they are) before "going".',
+      },
+    ]),
+);
+
+export const yourYoureRule: Rule = defineRule(
+  'your-youre',
+  CATEGORY,
+  'error',
+  "Your / you're",
+  '"Your" is possessive; "you\'re" means "you are".',
+  (context) =>
+    fixWords(context, 'your-youre', CATEGORY, 'error', "Your / you're", [
+      {
+        pattern: /\byour(?=\s+(?:welcome|the)\b)/gi,
+        fix: "you're",
+        note: 'Use "you\'re" (you are) here.',
+      },
+    ]),
+);
+
+export const toTooRule: Rule = defineRule(
+  'to-too',
+  CATEGORY,
+  'error',
+  'To / too',
+  '"Too" means "also" or "excessively"; "to" is a preposition or infinitive marker.',
+  (context) =>
+    fixWords(context, 'to-too', CATEGORY, 'error', 'To / too', [
+      {
+        pattern: /\bto(?=\s+(?:much|many|few|late|early|hot|cold|difficult|easy)\b)/gi,
+        fix: 'too',
+        note: 'Use "too" to mean "excessively".',
+      },
+    ]),
+);
+
+export const affectEffectRule: Rule = defineRule(
+  'affect-effect',
+  CATEGORY,
+  'warning',
+  'Affect / effect',
+  '"Affect" is usually a verb; "effect" is usually a noun.',
+  (context) =>
+    fixWords(context, 'affect-effect', CATEGORY, 'warning', 'Affect / effect', [
+      {
+        pattern: /\b(will|would|can|could|may|might|does|do|did|to)\s+effect\b/gi,
+        fix: (match) => `${match[1]} affect`,
+        note: 'Use the verb "affect" here.',
+      },
+      {
+        pattern: /\b(an|the|a)\s+affect\b/gi,
+        fix: (match) => `${match[1]} effect`,
+        note: 'Use the noun "effect" here.',
+      },
+    ]),
+);
+
+export const aLotRule: Rule = defineRule(
+  'a-lot',
+  CATEGORY,
+  'error',
+  '"Alot" is one word',
+  'The correct spelling is the two words "a lot".',
+  (context) =>
+    fixWords(context, 'a-lot', CATEGORY, 'error', '"Alot" is one word', [
+      { pattern: /\balot\b/gi, fix: 'a lot', note: 'Write "a lot" as two words.' },
+    ]),
+);
+
+export const irregardlessRule: Rule = defineRule(
+  'irregardless',
+  CATEGORY,
+  'warning',
+  'Use "regardless"',
+  '"Irregardless" is non-standard; use "regardless".',
+  (context) =>
+    fixWords(context, 'irregardless', CATEGORY, 'warning', 'Use "regardless"', [
+      {
+        pattern: /\birregardless\b/gi,
+        fix: 'regardless',
+        note: 'Use the standard word "regardless".',
+      },
+    ]),
+);
+
+const COMPARATIVE_FIXES: Record<string, string> = {
+  better: 'better',
+  best: 'best',
+  worse: 'worse',
+  worst: 'worst',
+  easier: 'easier',
+  easiest: 'easiest',
+  harder: 'harder',
+  hardest: 'hardest',
+  faster: 'faster',
+  fastest: 'fastest',
+  less: 'less',
+  least: 'least',
+};
+
+export const doubleComparativeRule: Rule = defineRule(
+  'double-comparative',
+  CATEGORY,
+  'warning',
+  'Double comparative',
+  'Do not stack "more"/"most" on a word that is already comparative.',
+  (context) =>
+    fixWords(context, 'double-comparative', CATEGORY, 'warning', 'Double comparative', [
+      {
+        pattern:
+          /\b(?:more|most)\s+(?:better|best|worse|worst|easier|easiest|harder|hardest|faster|fastest|less|least)\b/gi,
+        fix: (match) => {
+          const parts = match[0].trim().split(/\s+/);
+          const tail = parts[parts.length - 1] ?? '';
+          return COMPARATIVE_FIXES[tail.toLowerCase()] ?? tail;
+        },
+        note: 'Use a single comparative or superlative form.',
+      },
+    ]),
+);
+
+export const fewerLessRule: Rule = defineRule(
+  'fewer-less',
+  CATEGORY,
+  'warning',
+  'Fewer / less',
+  'Use "fewer" with countable nouns and "less" with masses.',
+  (context) =>
+    fixWords(context, 'fewer-less', CATEGORY, 'warning', 'Fewer / less', [
+      {
+        pattern:
+          /\bless\s+(?:people|persons|things|items|apples|books|minutes|days|dollars|errors|words)\b/gi,
+        fix: (match) => `fewer ${match[0].trim().split(/\s+/).slice(1).join(' ')}`,
+        note: 'Use "fewer" with countable nouns.',
+      },
+    ]),
+);
+
+export const subjectVerbAgreementRule: Rule = defineRule(
+  'subject-verb-agreement',
+  CATEGORY,
+  'error',
+  'Subject–verb agreement',
+  'The verb must agree with its subject in number and person.',
+  (context) =>
+    fixWords(context, 'subject-verb-agreement', CATEGORY, 'error', 'Subject–verb agreement', [
+      {
+        pattern: /\b(he|she|it)\s+don't\b/gi,
+        fix: (match) => `${match[1]} doesn't`,
+      },
+      {
+        pattern: /\b(he|she|it)\s+are\b/gi,
+        fix: (match) => `${match[1]} is`,
+      },
+      {
+        pattern: /\b(he|she|it)\s+have\b/gi,
+        fix: (match) => `${match[1]} has`,
+      },
+      {
+        pattern: /\bthey\s+was\b/gi,
+        fix: 'they were',
+      },
+      {
+        pattern: /\b(I|we|you|they)\s+is\b/gi,
+        fix: (match) => {
+          const subject = match[1] ?? '';
+          return subject.toLowerCase() === 'i' ? 'I am' : `${subject} are`;
+        },
+      },
+    ]),
+);
+
+export const thenThanRule: Rule = defineRule(
+  'then-than',
+  CATEGORY,
+  'error',
+  'Then / than',
+  '"Than" is used for comparisons; "then" refers to time.',
+  (context) =>
+    fixWords(context, 'then-than', CATEGORY, 'error', 'Then / than', [
+      {
+        pattern: /\b(more|less|further|rather|other|better|worse)\s+then\b/gi,
+        fix: (match) => `${match[1]} than`,
+        note: 'Use "than" for comparisons.',
+      },
+    ]),
+);
+
+export const adviceAdviseRule: Rule = defineRule(
+  'advice-advise',
+  CATEGORY,
+  'warning',
+  'Advice / advise',
+  '"Advice" is a noun; "advise" is a verb.',
+  (context) =>
+    fixWords(context, 'advice-advise', CATEGORY, 'warning', 'Advice / advise', [
+      {
+        pattern: /\badvice(?=\s+(?:you|me|him|her|them|us)\b)/gi,
+        fix: 'advise',
+        note: 'Use the verb "advise" here.',
+      },
+      {
+        pattern: /\b(some|my|your|the|good|bad)\s+advise\b/gi,
+        fix: (match) => `${match[1]} advice`,
+        note: 'Use the noun "advice" here.',
+      },
+    ]),
+);
+
+export const grammarRules: Rule[] = [
+  repeatedWordRule,
+  couldHaveRule,
+  doubleNegativeRule,
+  itsApostropheRule,
+  theirThereTheyreRule,
+  yourYoureRule,
+  toTooRule,
+  affectEffectRule,
+  aLotRule,
+  irregardlessRule,
+  doubleComparativeRule,
+  fewerLessRule,
+  subjectVerbAgreementRule,
+  thenThanRule,
+  adviceAdviseRule,
+];
