@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Install Quill, the free, private, open-source, offline, rule-based writing assistant. No telemetry, no network."
+    />
+    <title>Install Quill</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="site">
+        <a class="brand" href="index.html">Quill</a>
+        <nav aria-label="Main navigation">
+          <a href="index.html">Home</a>
+          <a href="privacy.html">Privacy</a>
+        </nav>
+      </header>
+
+      <main>
+        <h1>Install Quill</h1>
+        <p class="tagline">
+          Quill is free, private, and open-source. It is local-only: there is no telemetry and no
+          network access at runtime, and every check is rule-based. An AI slot coming later may host
+          an optional provider; until then AI features show "AI not connected".
+        </p>
+
+        <h2>Browser extension (Chrome / Brave)</h2>
+        <ol>
+          <li>Build the extension from the repository root:</li>
+        </ol>
+        <pre><code>pnpm install --offline
+pnpm check
+pnpm --filter @quill/extension build</code></pre>
+        <ol start="2">
+          <li>Open <code>chrome://extensions</code> and enable Developer mode.</li>
+          <li>
+            Choose <strong>Load unpacked</strong> and select <code>apps/extension/dist</code>.
+          </li>
+          <li>
+            Pin Quill, open a text field, and start typing. Underlines and suggestion cards are
+            computed locally.
+          </li>
+          <li>
+            Use the popup to set the locale (en-GB / en-US), toggle check categories, and manage
+            your personal dictionary.
+          </li>
+        </ol>
+
+        <h2>macOS menu-bar app</h2>
+        <p>
+          The desktop app is a Tauri shell with a Swift accessibility helper. Press
+          <code>Cmd+Shift+.</code> to check the current selection.
+        </p>
+        <pre><code>pnpm --filter @quill/mac build</code></pre>
+        <p>
+          Grant Accessibility permission in System Settings → Privacy &amp; Security → Accessibility
+          so the helper can read and replace selected text.
+        </p>
+
+        <h2>Offline by design</h2>
+        <p>
+          Quill is local-only. The extension declares no host permissions and ships no remote fonts
+          or scripts. There is no telemetry of any kind, and there is no network component to
+          install. Checks are rule-based and dictionaries are bundled, so Quill works without a
+          connection.
+        </p>
+        <p class="note">
+          There are no AI models or API calls. The AI slot coming later is a single inert seam; all
+          AI features read "AI not connected" today.
+        </p>
+      </main>
+
+      <footer class="site">
+        <p>
+          Quill is free, private, open-source, local-only software. No telemetry. No network.
+          Rule-based checks, with an AI slot coming later.
+        </p>
+      </footer>
+    </div>
+  </body>
+</html>

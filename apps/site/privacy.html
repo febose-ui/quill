@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Quill is free, private, open-source, local-only software with no telemetry and no network access."
+    />
+    <title>Privacy — Quill</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="site">
+        <a class="brand" href="index.html">Quill</a>
+        <nav aria-label="Main navigation">
+          <a href="index.html">Home</a>
+          <a href="install.html">Install</a>
+        </nav>
+      </header>
+
+      <main>
+        <h1>Privacy</h1>
+        <p class="tagline">
+          Quill is free, private, and open-source. Privacy is a property of the architecture, not a
+          setting: Quill is local-only.
+        </p>
+
+        <h2>The short version</h2>
+        <ul class="claims">
+          <li><strong>No telemetry</strong> — no analytics, usage stats, or crash reports.</li>
+          <li><strong>No network</strong> — no runtime calls to any server or service.</li>
+          <li>
+            <strong>Rule-based</strong> — checks come from local rules and bundled dictionaries.
+          </li>
+          <li><strong>Local-only</strong> — your text never leaves your device.</li>
+        </ul>
+
+        <h2>No AI models</h2>
+        <p>
+          Quill does not call any AI or language model, local or remote. An AI slot coming later may
+          host an optional provider; until then AI features are not connected and the UI shows "AI
+          not connected".
+        </p>
+
+        <h2>What Quill stores</h2>
+        <p>
+          Only preferences you choose (locale and enabled check categories) and your personal
+          dictionary. In the browser these live in
+          <code>chrome.storage</code>; in the macOS app they live in local application storage. None
+          of it is uploaded or shared with third parties.
+        </p>
+
+        <h2>What Quill does not do</h2>
+        <p>
+          It does not transmit your text, phone home, check for updates over the network, use
+          cookies or trackers, or request broad host permissions. It is free and open-source under
+          the MIT License so you can audit the source and build it yourself.
+        </p>
+      </main>
+
+      <footer class="site">
+        <p>
+          Quill is free, private, open-source, local-only software. No telemetry. No network.
+          Rule-based, with an AI slot coming later.
+        </p>
+      </footer>
+    </div>
+  </body>
+</html>
