@@ -149,6 +149,101 @@ describe('word-log persistence', () => {
   });
 });
 
+describe('analytics counts only newly typed words', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(localDate(2024, 2, 10));
+  });
+
+  async function flushCheck(
+    background: ReturnType<typeof createBackground>,
+    requestId: string,
+    text: string,
+  ): Promise<void> {
+    const pending = background.handle({ type: 'CHECK_REQUEST', requestId, text });
+    await vi.advanceTimersByTimeAsync(10);
+    await pending;
+  }
+
+  it('records only the positive delta as a document grows', async () => {
+    const storage = createMemoryStorage();
+    const background = createBackground({
+      storage,
+      check: (context: CheckContext) => ({ text: context.text, issues: [] }),
+      debounceMs: 10,
+    });
+
+    await flushCheck(background, 'c1', 'one two three four');
+    await flushCheck(background, 'c2', 'one two three four five');
+
+    // Was 4 + 5 = 9 words before the fix; only the 1 new word is counted.
+    expect((await storage.get(WORD_LOG_KEY))[WORD_LOG_KEY]).toEqual([
+      { date: '2024-03-10', words: 5 },
+    ]);
+  });
+
+  it('de-duplicates CHECK and INSIGHTS for the same text', async () => {
+    const storage = createMemoryStorage();
+    const background = createBackground({
+      storage,
+      check: (context: CheckContext) => ({ text: context.text, issues: [] }),
+      debounceMs: 10,
+    });
+
+    await flushCheck(background, 'c1', 'one two three four');
+    await background.handle({
+      type: 'INSIGHTS_REQUEST',
+      requestId: 'i1',
+      text: 'one two three four',
+    });
+
+    // The same string is counted once, not twice (was 8 before the fix).
+    expect((await storage.get(WORD_LOG_KEY))[WORD_LOG_KEY]).toEqual([
+      { date: '2024-03-10', words: 4 },
+    ]);
+  });
+
+  it('records the full word count for a genuinely new document', async () => {
+    const storage = createMemoryStorage();
+    const background = createBackground({
+      storage,
+      check: (context: CheckContext) => ({ text: context.text, issues: [] }),
+      debounceMs: 10,
+    });
+
+    await flushCheck(background, 'c1', 'one two three four five');
+    await flushCheck(background, 'c2', 'alpha beta gamma');
+
+    // A replaced document records its full count rather than a negative delta.
+    expect((await storage.get(WORD_LOG_KEY))[WORD_LOG_KEY]).toEqual([
+      { date: '2024-03-10', words: 8 },
+    ]);
+  });
+
+  it('keeps dedupe state in memory only, not in the persisted word log', async () => {
+    const storage = createMemoryStorage();
+    const first = createBackground({
+      storage,
+      check: (context: CheckContext) => ({ text: context.text, issues: [] }),
+      debounceMs: 10,
+    });
+    await flushCheck(first, 'c1', 'one two three four');
+
+    // A restarted controller has no in-memory dedupe state, so the same text
+    // is counted again from the persisted log (4 + 4 = 8).
+    const restarted = createBackground({
+      storage,
+      check: (context: CheckContext) => ({ text: context.text, issues: [] }),
+      debounceMs: 10,
+    });
+    await flushCheck(restarted, 'c2', 'one two three four');
+
+    expect((await storage.get(WORD_LOG_KEY))[WORD_LOG_KEY]).toEqual([
+      { date: '2024-03-10', words: 8 },
+    ]);
+  });
+});
+
 describe('analytics in INSIGHTS_RESULT', () => {
   beforeEach(() => {
     vi.useFakeTimers();

@@ -7,16 +7,16 @@
  * is loaded as the real service worker.
  *
  * Messages handled (see apps/extension/shared/messages.ts for the contract):
- *   CHECK_REQUEST    -> CHECK_RESULT    (debounced, newest request wins)
+ *   CHECK_REQUEST    -> CHECK_RESULT    (debounced per requestId; independent callers)
  *   GET_SETTINGS     -> SETTINGS_RESULT
  *   SET_SETTINGS     -> SETTINGS_RESULT (patch applied and persisted)
  *   GET_GOALS        -> SETTINGS_RESULT (settings.goals ?? DEFAULT_GOALS)
  *   SET_GOALS        -> SETTINGS_RESULT (goals patch applied and persisted)
  *   INSIGHTS_REQUEST -> INSIGHTS_RESULT (real offline engine + core modules,
  *                      with a finite persisted analytics summary attached)
- *   APPLY_REPLACEMENT -> forwarded to the active tab (no reply body)
+ *   APPLY_REPLACEMENT -> forwarded to the sender's tab, or the active tab (no reply body)
  *   ADD_WORD         -> SETTINGS_RESULT (persisted to personalDictionary)
- *   IGNORE_ISSUE     -> no reply body   (ruleId + range remembered in memory)
+ *   IGNORE_ISSUE     -> no reply body   (ruleId + original text remembered in memory)
  *   EDITOR_TEXT      -> no reply body   (mirrored to all local extension pages)
  *   GET_ANALYTICS    -> ANALYTICS_RESULT (persisted word log summary)
  *   AI_STATUS        -> { connected: false, label: 'AI not connected' }
@@ -126,6 +126,17 @@ export interface IgnoredIssue {
   ruleId: string;
   start: number;
   end: number;
+  /**
+   * Offending text captured from the most recent check when the issue was
+   * ignored. Stable across edits, so an ignore survives offset shifts; the
+   * raw offsets remain as a fallback for ignores with no captured text.
+   */
+  original?: string;
+}
+
+/** The subset of Chrome's message sender the worker needs (the originating tab). */
+export interface MessageSenderLike {
+  tab?: { id?: number };
 }
 
 export type CheckFn = (context: CheckContext) => CheckResult;
@@ -142,7 +153,8 @@ export interface BackgroundOptions {
 }
 
 export interface BackgroundController {
-  handle(message: Message): Promise<Message | undefined>;
+  /** `sender` is the local chrome.runtime sender; used to target APPLY_REPLACEMENT. */
+  handle(message: Message, sender?: MessageSenderLike): Promise<Message | undefined>;
   getSettings(): Promise<Settings>;
   getIgnoredIssues(): readonly IgnoredIssue[];
   dispose(): void;
@@ -152,6 +164,7 @@ interface PendingCheck {
   requestId: string;
   text: string;
   resolve: (response: Message) => void;
+  timer: ReturnType<typeof setTimeout>;
 }
 
 const defaultScheduler: Scheduler = {
@@ -278,10 +291,13 @@ function pickGoal<K extends keyof WritingGoals>(
   return allowed.includes(value as WritingGoals[K]) ? (value as WritingGoals[K]) : fallback;
 }
 
-/** Merge persisted goals over defaults, ignoring unknown or malformed values. */
-export function mergeGoals(raw: unknown): WritingGoals {
-  const base: WritingGoals = { ...DEFAULT_GOALS };
-  if (!isRecord(raw)) return base;
+/**
+ * Merge goal values over a base, ignoring unknown or malformed values.
+ * On load the base is `DEFAULT_GOALS`; when patching it is the current goals,
+ * so an invalid patch field preserves the user's existing setting.
+ */
+export function mergeGoals(raw: unknown, base: WritingGoals = { ...DEFAULT_GOALS }): WritingGoals {
+  if (!isRecord(raw)) return { ...base };
 
   const dailyWordGoal = raw['dailyWordGoal'];
   return {
@@ -370,10 +386,14 @@ function buildContext(settings: Settings, text: string): CheckContext {
 }
 
 function isIgnored(issue: Issue, ignored: readonly IgnoredIssue[]): boolean {
-  return ignored.some(
-    (entry) =>
-      entry.ruleId === issue.ruleId && entry.start === issue.start && entry.end === issue.end,
-  );
+  return ignored.some((entry) => {
+    if (entry.ruleId !== issue.ruleId) return false;
+    // Prefer the stable text identity so a later edit that shifts offsets does
+    // not resurrect an issue the user already dismissed. Fall back to raw
+    // offsets only for ignores captured before a check result was available.
+    if (entry.original !== undefined) return entry.original === issue.original;
+    return entry.start === issue.start && entry.end === issue.end;
+  });
 }
 
 /** Create the message router. All dependencies are injectable for testing. */
@@ -384,8 +404,20 @@ export function createBackground(options: BackgroundOptions): BackgroundControll
   const ignored: IgnoredIssue[] = [];
 
   let settingsCache: Settings | undefined;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let pending: PendingCheck | undefined;
+
+  /**
+   * Independent checks are keyed by requestId so a side-panel check can never
+   * cancel the content script's check (and answer it with a spurious empty
+   * result). Each request owns its own debounce timer and resolution.
+   */
+  const pendingByRequest = new Map<string, PendingCheck>();
+
+  /** In-memory analytics dedupe: the last text seen and its word count. */
+  let lastRecordedText: string | undefined;
+  let lastRecordedWords = 0;
+
+  /** Issues from the latest check, used to capture IGNORE_ISSUE's original text. */
+  let lastCheckIssues: readonly Issue[] = [];
 
   async function getSettings(): Promise<Settings> {
     if (settingsCache) return settingsCache;
@@ -423,11 +455,29 @@ export function createBackground(options: BackgroundOptions): BackgroundControll
     }
   }
 
-  /** Count the words of a real check, then persist the updated word log. */
+  /**
+   * Count only newly typed words, de-duplicating CHECK/INSIGHTS calls for the
+   * same text. Dedupe state stays in memory; the persisted word log keeps only
+   * the accumulated totals. Three cases:
+   *  - identical text             -> skip (one string is counted once)
+   *  - text grew from the previous -> record the positive delta
+   *  - replaced/shorter text       -> record the full count (new document)
+   */
   async function recordFromText(text: string): Promise<void> {
+    const value = typeof text === 'string' ? text : '';
+    if (value === lastRecordedText) return;
+
+    const words = textStats(value).words;
+    const grew = lastRecordedText !== undefined && words > lastRecordedWords;
+    const delta = grew ? words - lastRecordedWords : words;
+
+    lastRecordedText = value;
+    lastRecordedWords = words;
+    if (delta <= 0) return;
+
     try {
       await ensureHydrated();
-      recordWords(textStats(typeof text === 'string' ? text : '').words);
+      recordWords(delta);
       await persistWordLog();
     } catch {
       // Analytics are non-critical: never let them fail a check or insights.
@@ -439,22 +489,32 @@ export function createBackground(options: BackgroundOptions): BackgroundControll
     try {
       const result = checkFn(buildContext(settings, text));
       const issues = Array.isArray(result?.issues) ? result.issues : [];
+      // Remember the unfiltered result so IGNORE_ISSUE can resolve the
+      // offending text even for an issue that was already filtered out.
+      lastCheckIssues = issues;
       return issues.filter((issue) => !isIgnored(issue, ignored));
     } catch {
       // Checkers must not break the worker; an unusual input yields no issues.
+      lastCheckIssues = [];
       return [];
     }
   }
 
-  /** Forward a message to the active tab's content script over local chrome.tabs. */
-  async function forwardToActiveTab(message: Message): Promise<void> {
+  /**
+   * Forward a message to a specific tab's content script over local chrome.tabs.
+   * Falls back to the active tab only when the sender did not supply a tab id.
+   */
+  async function forwardToActiveTab(message: Message, tabId?: number): Promise<void> {
     const tabs = options.tabs ?? tabsFromGlobal();
     if (!tabs) return;
     try {
-      const matches = await tabs.query({ active: true, currentWindow: true });
-      const tabId = matches[0]?.id;
-      if (typeof tabId !== 'number') return;
-      await tabs.sendMessage(tabId, message);
+      let target = tabId;
+      if (typeof target !== 'number') {
+        const matches = await tabs.query({ active: true, currentWindow: true });
+        target = matches[0]?.id;
+      }
+      if (typeof target !== 'number') return;
+      await tabs.sendMessage(target, message);
     } catch {
       // Best effort: the panel already applied the edit locally, and a missing
       // receiver (no tab / no content script) must never break the worker.
@@ -496,11 +556,11 @@ export function createBackground(options: BackgroundOptions): BackgroundControll
     return { type: 'CHECK_RESULT', requestId, issues: [] };
   }
 
-  function flush(): void {
-    timer = undefined;
-    const current = pending;
-    pending = undefined;
+  /** Run one request's debounced check; never touches another request's slot. */
+  function flush(requestId: string): void {
+    const current = pendingByRequest.get(requestId);
     if (!current) return;
+    pendingByRequest.delete(requestId);
 
     void (async () => {
       const settings = await getSettings();
@@ -516,16 +576,25 @@ export function createBackground(options: BackgroundOptions): BackgroundControll
 
   function scheduleCheck(message: Extract<Message, { type: 'CHECK_REQUEST' }>): Promise<Message> {
     return new Promise<Message>((resolve) => {
-      // A superseded request gets an empty (stale) result so no sender hangs.
-      if (pending) pending.resolve(emptyResult(pending.requestId));
-      if (timer !== undefined) scheduler.clearTimeout(timer);
+      const requestId = message.requestId;
+      // Re-issuing the SAME requestId is a newest-text-wins update: settle the
+      // old promise with an empty result and replace its timer. A DIFFERENT
+      // requestId is an independent caller and is left completely untouched.
+      const existing = pendingByRequest.get(requestId);
+      if (existing) {
+        scheduler.clearTimeout(existing.timer);
+        existing.resolve(emptyResult(requestId));
+      }
 
-      pending = { requestId: message.requestId, text: message.text, resolve };
-      timer = scheduler.setTimeout(flush, delay);
+      const timer = scheduler.setTimeout(() => flush(requestId), delay);
+      pendingByRequest.set(requestId, { requestId, text: message.text, resolve, timer });
     });
   }
 
-  async function handle(message: Message): Promise<Message | undefined> {
+  async function handle(
+    message: Message,
+    sender?: MessageSenderLike,
+  ): Promise<Message | undefined> {
     switch (message.type) {
       case 'CHECK_REQUEST':
         return scheduleCheck(message);
@@ -549,7 +618,9 @@ export function createBackground(options: BackgroundOptions): BackgroundControll
 
       case 'SET_GOALS': {
         const current = await getSettings();
-        const goals = mergeGoals({ ...(current.goals ?? DEFAULT_GOALS), ...message.patch });
+        // Merge the patch over the CURRENT goals: invalid patch values fall
+        // back to the existing setting, never silently to DEFAULT_GOALS.
+        const goals = mergeGoals(message.patch, current.goals ?? DEFAULT_GOALS);
         const next: Settings = { ...current, goals };
         await persistSettings(next);
         return { type: 'SETTINGS_RESULT', settings: next };
@@ -569,7 +640,7 @@ export function createBackground(options: BackgroundOptions): BackgroundControll
       }
 
       case 'APPLY_REPLACEMENT':
-        await forwardToActiveTab(message);
+        await forwardToActiveTab(message, sender?.tab?.id);
         return undefined;
 
       case 'ADD_WORD': {
@@ -585,19 +656,26 @@ export function createBackground(options: BackgroundOptions): BackgroundControll
       }
 
       case 'IGNORE_ISSUE': {
+        // The contract message carries only ruleId + offsets. Resolve the
+        // offending text from the latest check so the ignore stays stable when
+        // later edits shift the offsets of the same logical issue.
+        const sameRule = lastCheckIssues.filter((issue) => issue.ruleId === message.ruleId);
+        const source =
+          sameRule.find((issue) => issue.start === message.start && issue.end === message.end) ??
+          (sameRule.length === 1 ? sameRule[0] : undefined);
+        const original = source?.original;
         const entry: IgnoredIssue = {
           ruleId: message.ruleId,
           start: message.start,
           end: message.end,
+          ...(typeof original === 'string' ? { original } : {}),
         };
-        if (
-          !ignored.some(
-            (item) =>
-              item.ruleId === entry.ruleId && item.start === entry.start && item.end === entry.end,
-          )
-        ) {
-          ignored.push(entry);
-        }
+        const duplicate = ignored.some((item) =>
+          original !== undefined
+            ? item.ruleId === entry.ruleId && item.original === original
+            : item.ruleId === entry.ruleId && item.start === entry.start && item.end === entry.end,
+        );
+        if (!duplicate) ignored.push(entry);
         return undefined;
       }
 
@@ -611,14 +689,11 @@ export function createBackground(options: BackgroundOptions): BackgroundControll
   }
 
   function dispose(): void {
-    if (timer !== undefined) {
-      scheduler.clearTimeout(timer);
-      timer = undefined;
+    for (const entry of pendingByRequest.values()) {
+      scheduler.clearTimeout(entry.timer);
+      entry.resolve(emptyResult(entry.requestId));
     }
-    if (pending) {
-      pending.resolve(emptyResult(pending.requestId));
-      pending = undefined;
-    }
+    pendingByRequest.clear();
   }
 
   return {
@@ -640,9 +715,14 @@ export function startBackground(options: Partial<BackgroundOptions> = {}): Backg
     runtimeSend: options.runtimeSend,
   });
 
-  getChromeLike()?.runtime?.onMessage?.addListener((message, _sender, sendResponse) => {
+  getChromeLike()?.runtime?.onMessage?.addListener((message, sender, sendResponse) => {
     if (!isMessage(message)) return false;
-    void controller.handle(message).then((response) => sendResponse(response));
+    void controller.handle(message, sender as MessageSenderLike | undefined).then(
+      (response) => sendResponse(response),
+      // A storage failure must still answer the sender and never surface as an
+      // unhandled rejection (the response value is optional in the contract).
+      () => sendResponse(undefined),
+    );
     return true;
   });
 

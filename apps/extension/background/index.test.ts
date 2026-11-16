@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { CheckContext, Issue, PersonalDictionary } from '@quill/core';
+import type { CheckContext, Issue, PersonalDictionary, WritingGoals } from '@quill/core';
 import { checkText } from '@quill/core/engine';
 import { goalAdherence } from '@quill/core/goals';
 import { isFiniteInsights } from '@quill/extension/engine/insights';
@@ -154,6 +154,43 @@ describe('goals', () => {
     });
   });
 
+  it('SET_GOALS ignores invalid patch values instead of resetting to defaults', async () => {
+    const storage = createMemoryStorage();
+    const background = createBackground({ storage });
+
+    await background.handle({
+      type: 'SET_GOALS',
+      patch: { formality: 'formal', dailyWordGoal: 500 },
+    });
+
+    // Malformed values must be ignored, preserving the deliberate settings.
+    const invalid = await background.handle({
+      type: 'SET_GOALS',
+      patch: {
+        formality: 'bogus',
+        dailyWordGoal: -5,
+        audience: 'not-an-audience',
+      } as unknown as Partial<WritingGoals>,
+    });
+    expect(invalid).toEqual({
+      type: 'SETTINGS_RESULT',
+      settings: {
+        ...DEFAULT_SETTINGS,
+        goals: { ...DEFAULT_GOALS, formality: 'formal', dailyWordGoal: 500 },
+      },
+    });
+
+    // A mixed patch applies the valid fields while keeping the invalid ones.
+    const mixed = await background.handle({
+      type: 'SET_GOALS',
+      patch: { tone: 'friendly', intent: 'nonsense' as 'inform' },
+    });
+    expect(mixed?.type).toBe('SETTINGS_RESULT');
+    if (mixed?.type !== 'SETTINGS_RESULT') return;
+    expect(mixed.settings.goals?.tone).toBe('friendly');
+    expect(mixed.settings.goals?.intent).toBe('inform');
+  });
+
   it('SET_GOALS patches, persists and reloads goals across a controller restart', async () => {
     const storage = createMemoryStorage();
     const setSpy = vi.spyOn(storage, 'set');
@@ -256,6 +293,33 @@ describe('APPLY_REPLACEMENT', () => {
     expect(sendMessage).toHaveBeenCalledWith(42, replacement);
   });
 
+  it('targets the originating sender tab instead of the active tab', async () => {
+    const query = vi.fn(() => Promise.resolve([{ id: 99 }]));
+    const sendMessage = vi.fn(() => Promise.resolve());
+    const background = createBackground({
+      storage: createMemoryStorage(),
+      tabs: { query, sendMessage },
+    });
+
+    await expect(background.handle(replacement, { tab: { id: 7 } })).resolves.toBeUndefined();
+    expect(sendMessage).toHaveBeenCalledWith(7, replacement);
+    // The active tab is only queried when the sender has no tab id.
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the active tab when the sender has no tab id', async () => {
+    const query = vi.fn(() => Promise.resolve([{ id: 99 }]));
+    const sendMessage = vi.fn(() => Promise.resolve());
+    const background = createBackground({
+      storage: createMemoryStorage(),
+      tabs: { query, sendMessage },
+    });
+
+    await expect(background.handle(replacement, {})).resolves.toBeUndefined();
+    expect(query).toHaveBeenCalledWith({ active: true, currentWindow: true });
+    expect(sendMessage).toHaveBeenCalledWith(99, replacement);
+  });
+
   it('falls back to the global chrome.tabs port when none is injected', async () => {
     const sendMessage = vi.fn(() => Promise.resolve());
     (globalThis as unknown as { chrome: unknown }).chrome = {
@@ -318,6 +382,90 @@ describe('ignored issues', () => {
       issues: [],
     });
   });
+
+  it('captures the offending text and survives offset shifts from later edits', async () => {
+    vi.useFakeTimers();
+    // The checker reports the same logical issue at shifting offsets.
+    let issues: Issue[] = [{ ...sampleIssue, start: 4, end: 7, original: 'the' }];
+    const background = createBackground({
+      storage: createMemoryStorage(),
+      check: () => ({ text: 'the the cat', issues }),
+      debounceMs: 10,
+    });
+
+    // A check must resolve first so the last result is known when ignoring.
+    const first = background.handle({
+      type: 'CHECK_REQUEST',
+      requestId: 'before',
+      text: 'the the cat',
+    });
+    await vi.advanceTimersByTimeAsync(10);
+    await first;
+
+    await background.handle({
+      type: 'IGNORE_ISSUE',
+      ruleId: 'repeated-word',
+      start: 4,
+      end: 7,
+    });
+    expect(background.getIgnoredIssues()).toEqual([
+      { ruleId: 'repeated-word', start: 4, end: 7, original: 'the' },
+    ]);
+
+    // Simulate an edit that shifts the same issue from 4-7 to 6-9.
+    issues = [{ ...sampleIssue, start: 6, end: 9, original: 'the' }];
+    const shifted = background.handle({
+      type: 'CHECK_REQUEST',
+      requestId: 'after',
+      text: 'a b the the cat',
+    });
+    await vi.advanceTimersByTimeAsync(10);
+    await expect(shifted).resolves.toEqual({
+      type: 'CHECK_RESULT',
+      requestId: 'after',
+      issues: [],
+    });
+  });
+
+  it('does not ignore an unrelated issue that only shares the ruleId', async () => {
+    vi.useFakeTimers();
+    let issues: Issue[] = [{ ...sampleIssue, start: 4, end: 7, original: 'the' }];
+    const background = createBackground({
+      storage: createMemoryStorage(),
+      check: () => ({ text: 'the the cat', issues }),
+      debounceMs: 10,
+    });
+
+    const first = background.handle({
+      type: 'CHECK_REQUEST',
+      requestId: 'before',
+      text: 'the the cat',
+    });
+    await vi.advanceTimersByTimeAsync(10);
+    await first;
+
+    await background.handle({
+      type: 'IGNORE_ISSUE',
+      ruleId: 'repeated-word',
+      start: 4,
+      end: 7,
+    });
+
+    // Same ruleId and offsets but different offending text -> keep the issue.
+    const different = { ...sampleIssue, start: 4, end: 7, original: 'xxx' };
+    issues = [different];
+    const result = background.handle({
+      type: 'CHECK_REQUEST',
+      requestId: 'different',
+      text: 'xxx the cat',
+    });
+    await vi.advanceTimersByTimeAsync(10);
+    await expect(result).resolves.toEqual({
+      type: 'CHECK_RESULT',
+      requestId: 'different',
+      issues: [different],
+    });
+  });
 });
 
 describe('AI seam', () => {
@@ -338,7 +486,7 @@ describe('AI seam', () => {
 });
 
 describe('debounced checks', () => {
-  it('runs only the newest request and echoes its requestId', async () => {
+  it('checks each independent requestId and echoes each requestId', async () => {
     vi.useFakeTimers();
     const check = vi.fn((context: CheckContext) => ({ text: context.text, issues: [] }));
     const background = createBackground({
@@ -354,12 +502,69 @@ describe('debounced checks', () => {
     await vi.advanceTimersByTimeAsync(100);
     const [a, b, c] = await Promise.all([first, second, third]);
 
-    expect(check).toHaveBeenCalledTimes(1);
-    expect(check.mock.calls[0]?.[0].text).toBe('three');
-    expect(c).toEqual({ type: 'CHECK_RESULT', requestId: '3', issues: [] });
-    // Superseded requests still resolve so no sender is left waiting.
+    // Distinct requestIds are independent callers: none may cancel another.
+    expect(check).toHaveBeenCalledTimes(3);
+    expect(check.mock.calls.map((call) => call[0].text)).toEqual(['one', 'two', 'three']);
     expect(a).toEqual({ type: 'CHECK_RESULT', requestId: '1', issues: [] });
     expect(b).toEqual({ type: 'CHECK_RESULT', requestId: '2', issues: [] });
+    expect(c).toEqual({ type: 'CHECK_RESULT', requestId: '3', issues: [] });
+  });
+
+  it('keeps newest-text-wins only when the same requestId is re-issued', async () => {
+    vi.useFakeTimers();
+    const check = vi.fn((context: CheckContext) => ({ text: context.text, issues: [] }));
+    const background = createBackground({
+      storage: createMemoryStorage(),
+      check,
+      debounceMs: 100,
+    });
+
+    const first = background.handle({ type: 'CHECK_REQUEST', requestId: 'same', text: 'old' });
+    const second = background.handle({ type: 'CHECK_REQUEST', requestId: 'same', text: 'new' });
+
+    await vi.advanceTimersByTimeAsync(100);
+    const [a, b] = await Promise.all([first, second]);
+
+    expect(check).toHaveBeenCalledTimes(1);
+    expect(check.mock.calls[0]?.[0].text).toBe('new');
+    // The superseded same-id promise still resolves so its sender is not hung.
+    expect(a).toEqual({ type: 'CHECK_RESULT', requestId: 'same', issues: [] });
+    expect(b).toEqual({ type: 'CHECK_RESULT', requestId: 'same', issues: [] });
+  });
+
+  it('does not let a side-panel check erase a concurrent content-script result', async () => {
+    vi.useFakeTimers();
+    const issue = { ...sampleIssue };
+    const check = vi.fn((context: CheckContext) => ({ text: context.text, issues: [issue] }));
+    const background = createBackground({
+      storage: createMemoryStorage(),
+      check,
+      debounceMs: 100,
+    });
+
+    // A content-script check is pending, then a side-panel check arrives.
+    const contentCheck = background.handle({
+      type: 'CHECK_REQUEST',
+      requestId: 'content-1',
+      text: 'the the cat',
+    });
+    const panelCheck = background.handle({
+      type: 'CHECK_REQUEST',
+      requestId: 'panel-1',
+      text: 'the the cat',
+    });
+
+    await vi.advanceTimersByTimeAsync(100);
+    const [contentResult, panelResult] = await Promise.all([contentCheck, panelCheck]);
+
+    // Both callers receive the genuine issues - neither gets a spurious empty
+    // result that would erase underlines in the content script.
+    expect(contentResult).toEqual({
+      type: 'CHECK_RESULT',
+      requestId: 'content-1',
+      issues: [issue],
+    });
+    expect(panelResult).toEqual({ type: 'CHECK_RESULT', requestId: 'panel-1', issues: [issue] });
   });
 
   it('dispose cancels a pending check', async () => {
@@ -433,5 +638,43 @@ describe('chrome runtime wiring', () => {
       expect(reply).toHaveBeenCalledWith({ type: 'SETTINGS_RESULT', settings: DEFAULT_SETTINGS });
     });
     expect(local.get).toHaveBeenCalled();
+  });
+
+  it('always answers sendResponse (and never rejects) when storage fails', async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => unhandled.push(reason);
+    process.on('unhandledRejection', onUnhandled);
+
+    try {
+      const addListener = vi.fn();
+      (globalThis as unknown as { chrome: unknown }).chrome = {
+        runtime: { onMessage: { addListener } },
+        storage: {
+          local: {
+            // Throwing from the callback-style adapter makes the promise-based
+            // `getSettings()` reject, exercising the listener's catch path.
+            get: () => {
+              throw new Error('storage down');
+            },
+            set: (_items: Record<string, unknown>, callback?: () => void) => {
+              callback?.();
+            },
+          },
+        },
+      };
+
+      vi.resetModules();
+      await import('./index');
+      const listener = addListener.mock.calls[0]?.[0] as Listener;
+
+      const reply = vi.fn();
+      expect(listener({ type: 'GET_SETTINGS' }, {}, reply)).toBe(true);
+      // The listener must reply even though the storage adapter cannot resolve.
+      await vi.waitFor(() => expect(reply).toHaveBeenCalledTimes(1));
+      expect(reply).toHaveBeenCalledWith(undefined);
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+    }
   });
 });
