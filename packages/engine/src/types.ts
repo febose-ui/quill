@@ -41,10 +41,14 @@ export type RewriteMode =
   | "simplify"
   | "custom";
 
+/** Optional client hint: character range currently visible in the editor. */
+export type VisibleRange = { start: number; end: number };
+
 export type CheckFastRequest = {
   text: string;
   language?: LanguageOption;
   dictionary?: string[];
+  visibleRange?: VisibleRange;
 };
 
 export type CheckFastResponse = {

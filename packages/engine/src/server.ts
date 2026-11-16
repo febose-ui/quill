@@ -25,6 +25,7 @@ import {
   type RewriteMode,
   type StatsEventType,
   type Suggestion,
+  type VisibleRange,
 } from "./types.js";
 import { computeStats, splitParagraphs } from "./utils/text.js";
 
@@ -124,6 +125,23 @@ function parseDictionary(value: unknown): string[] | undefined {
     throw new BadRequestError("dictionary must be an array of strings");
   }
   return value;
+}
+
+/** Optional additive hint so /check/fast can prioritise visible paragraphs. */
+function parseVisibleRange(value: unknown): VisibleRange | undefined {
+  if (value === undefined) return undefined;
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new BadRequestError("visibleRange must be an object");
+  }
+  const r = value as Record<string, unknown>;
+  if (
+    typeof r.start !== "number" || !Number.isFinite(r.start) ||
+    typeof r.end !== "number" || !Number.isFinite(r.end) ||
+    r.start < 0 || r.end < r.start
+  ) {
+    throw new BadRequestError("visibleRange needs non-negative start and end >= start");
+  }
+  return { start: Math.floor(r.start), end: Math.floor(r.end) };
 }
 
 function parseGoals(value: unknown): Goals | undefined {
@@ -271,10 +289,12 @@ export class QuillEngineServer {
         }
         const language = parseLanguage(body.language);
         const dictionary = parseDictionary(body.dictionary);
+        const visibleRange = parseVisibleRange(body.visibleRange);
         const suggestions = await this.deps.rules.check({
           text: body.text,
           language,
           dictionary,
+          visibleRange,
         });
         const resp: CheckFastResponse = { suggestions };
         sendJson(res, 200, resp);
