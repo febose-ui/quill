@@ -287,19 +287,27 @@ export function countSyllables(word: string): number {
     previousWasVowel = vowel;
   }
 
+  // A silent trailing "e" does not add a syllable ("make", "hope", "use").
+  // A consonant-only suffix such as "-s" or "-ed" can follow that silent "e"
+  // ("makes", "hopes", "used"); the "e" is still silent, so it must not be
+  // counted there either. Locate the candidate "e" at the end of the word,
+  // optionally followed by a single "s" or "d" suffix letter.
   const last = letters.charAt(letters.length - 1);
   const beforeLast = letters.charAt(letters.length - 2);
+  let eIndex = -1;
+  if (last === 'e') {
+    eIndex = letters.length - 1;
+  } else if ((last === 's' || last === 'd') && beforeLast === 'e') {
+    eIndex = letters.length - 2;
+  }
 
-  // Subtract a silent trailing "e" as in "make", but keep the final "e" in
-  // "-le" words ("table", "little") and in "-ee" words ("coffee", "degree").
-  if (
-    letters.length > 2 &&
-    last === 'e' &&
-    beforeLast !== 'e' &&
-    beforeLast !== 'l' &&
-    groups > 1
-  ) {
-    groups--;
+  if (eIndex > 0 && groups > 1) {
+    const beforeE = letters.charAt(eIndex - 1);
+    // Keep the final "e" in "-le" words ("table", "little") and in "-ee"
+    // words ("coffee", "degree").
+    if (beforeE !== 'e' && beforeE !== 'l') {
+      groups--;
+    }
   }
 
   return Math.max(1, groups);

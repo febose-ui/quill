@@ -62,6 +62,36 @@ describe('syllable counting', () => {
     expect(countSyllables("can't")).toBe(2);
     expect(countSyllables("it's")).toBe(2);
   });
+
+  it('keeps ordinary silent-e words at one syllable', () => {
+    expect(countSyllables('make')).toBe(1);
+    expect(countSyllables('hope')).toBe(1);
+    expect(countSyllables('use')).toBe(1);
+  });
+
+  it('does not count the silent-e of a root twice when a suffix is added', () => {
+    // Regression: the trailing "e" is no longer the last letter once "-s"
+    // (or "-es") is attached, but it is still silent. These all stayed at two
+    // syllables under the old last-letter-only guard and inflated Flesch
+    // syllables/words. See docs/REVIEW-core.md finding 3.
+    for (const word of ['makes', 'takes', 'gives', 'moves', 'uses', 'hopes']) {
+      expect(countSyllables(word), word).toBe(1);
+    }
+  });
+
+  it('counts suffixed silent-e words correctly inside sentenceStats', () => {
+    const stats = sentenceStats('She makes tea and hopes he takes it.');
+    expect(stats.words).toBe(8);
+    // she(1) makes(1) tea(1) and(1) hopes(1) he(1) takes(1) it(1) = 8
+    expect(stats.syllables).toBe(8);
+  });
+
+  it('still applies the -le / -ee exceptions for suffixed-looking endings', () => {
+    expect(countSyllables('table')).toBe(2);
+    expect(countSyllables('little')).toBe(2);
+    expect(countSyllables('people')).toBe(2);
+    expect(countSyllables('coffee')).toBe(2);
+  });
 });
 
 describe('Flesch scores', () => {
