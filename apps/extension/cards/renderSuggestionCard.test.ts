@@ -127,4 +127,71 @@ describe('renderSuggestionCard', () => {
     expect(card.querySelector('.quill-card-add-dictionary')).not.toBeNull();
     expect(card.textContent).toContain(AI_NOT_CONNECTED);
   });
+
+  it('renders no navigation UI without a navigation argument', () => {
+    const card = mount(spellingIssue, makeHandlers());
+
+    expect(card.querySelector('.quill-card-position')).toBeNull();
+    expect(card.querySelector('.quill-card-prev')).toBeNull();
+    expect(card.querySelector('.quill-card-next')).toBeNull();
+  });
+
+  it('renders an "n of N" label and previous/next controls when navigation is supplied', () => {
+    const handlers = makeHandlers();
+    const onPrevious = vi.fn<() => void>();
+    const onNext = vi.fn<() => void>();
+    const card = renderSuggestionCard(spellingIssue, handlers, {
+      currentIndex: 1,
+      total: 3,
+      onPrevious,
+      onNext,
+    });
+    document.body.appendChild(card);
+
+    expect(card.querySelector('.quill-card-position')?.textContent).toBe('2 of 3');
+    const previous = card.querySelector<HTMLButtonElement>('.quill-card-prev');
+    const next = card.querySelector<HTMLButtonElement>('.quill-card-next');
+    expect(previous?.disabled).toBe(false);
+    expect(next?.disabled).toBe(false);
+
+    previous?.click();
+    next?.click();
+    expect(onPrevious).toHaveBeenCalledTimes(1);
+    expect(onNext).toHaveBeenCalledTimes(1);
+    // Navigation controls do not fire any issue action.
+    expect(handlers.onAccept).not.toHaveBeenCalled();
+    expect(handlers.onIgnore).not.toHaveBeenCalled();
+    expect(handlers.onAddToDictionary).not.toHaveBeenCalled();
+  });
+
+  it('disables previous on the first issue and next on the last issue', () => {
+    const first = renderSuggestionCard(spellingIssue, makeHandlers(), {
+      currentIndex: 0,
+      total: 3,
+      onPrevious: () => undefined,
+      onNext: () => undefined,
+    });
+    expect(first.querySelector<HTMLButtonElement>('.quill-card-prev')?.disabled).toBe(true);
+    expect(first.querySelector<HTMLButtonElement>('.quill-card-next')?.disabled).toBe(false);
+
+    const last = renderSuggestionCard(spellingIssue, makeHandlers(), {
+      currentIndex: 2,
+      total: 3,
+      onPrevious: () => undefined,
+      onNext: () => undefined,
+    });
+    expect(last.querySelector<HTMLButtonElement>('.quill-card-prev')?.disabled).toBe(false);
+    expect(last.querySelector<HTMLButtonElement>('.quill-card-next')?.disabled).toBe(true);
+
+    // A single issue shows "1 of 1" with both controls disabled.
+    const only = renderSuggestionCard(spellingIssue, makeHandlers(), {
+      currentIndex: 0,
+      total: 1,
+      onPrevious: () => undefined,
+      onNext: () => undefined,
+    });
+    expect(only.querySelector('.quill-card-position')?.textContent).toBe('1 of 1');
+    expect(only.querySelector<HTMLButtonElement>('.quill-card-prev')?.disabled).toBe(true);
+    expect(only.querySelector<HTMLButtonElement>('.quill-card-next')?.disabled).toBe(true);
+  });
 });

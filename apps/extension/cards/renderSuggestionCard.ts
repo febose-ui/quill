@@ -13,6 +13,22 @@ export interface SuggestionCardElement extends HTMLElement {
   close(): void;
 }
 
+/**
+ * Optional navigation context for a card. When supplied the card renders an
+ * "n of N" position label plus previous/next controls. The callbacks only move
+ * the displayed issue; re-checking is never triggered by navigation.
+ */
+export interface CardNavigation {
+  /** Zero-based index of the issue currently displayed in the card. */
+  currentIndex: number;
+  /** Total number of issues in the current check result. */
+  total: number;
+  /** Move to the previous issue; omitted/disabled at the first issue. */
+  onPrevious?: () => void;
+  /** Move to the next issue; omitted/disabled at the last issue. */
+  onNext?: () => void;
+}
+
 function makeButton(className: string, label: string): HTMLButtonElement {
   const button = document.createElement('button');
   button.type = 'button';
@@ -36,7 +52,11 @@ export function closeSuggestionCard(card: HTMLElement): void {
  * The caller is responsible for positioning the returned element near the
  * underlined issue; Escape (or the close button) removes it from the DOM.
  */
-export function renderSuggestionCard(issue: Issue, handlers: CardHandlers): HTMLElement {
+export function renderSuggestionCard(
+  issue: Issue,
+  handlers: CardHandlers,
+  navigation?: CardNavigation,
+): HTMLElement {
   const card = document.createElement('div');
   card.className = 'quill-suggestion-card';
   card.dataset.ruleId = issue.ruleId;
@@ -77,11 +97,39 @@ export function renderSuggestionCard(issue: Issue, handlers: CardHandlers): HTML
   title.textContent = issue.title;
   header.appendChild(title);
 
+  if (navigation) {
+    const position = document.createElement('span');
+    position.className = 'quill-card-position';
+    position.setAttribute('aria-live', 'polite');
+    position.setAttribute('aria-label', 'Issue position');
+    position.textContent = `${navigation.currentIndex + 1} of ${navigation.total}`;
+    header.appendChild(position);
+  }
+
   const closeButton = makeButton('quill-card-close', '\u00d7');
   closeButton.setAttribute('aria-label', 'Close suggestion');
   closeButton.addEventListener('click', close);
   header.appendChild(closeButton);
   card.appendChild(header);
+
+  if (navigation) {
+    const nav = document.createElement('div');
+    nav.className = 'quill-card-nav';
+
+    const previous = makeButton('quill-card-prev', '\u2039 Previous');
+    previous.setAttribute('aria-label', 'Previous issue');
+    previous.disabled = navigation.currentIndex <= 0 || !navigation.onPrevious;
+    previous.addEventListener('click', () => navigation.onPrevious?.());
+    nav.appendChild(previous);
+
+    const next = makeButton('quill-card-next', 'Next \u203a');
+    next.setAttribute('aria-label', 'Next issue');
+    next.disabled = navigation.currentIndex >= navigation.total - 1 || !navigation.onNext;
+    next.addEventListener('click', () => navigation.onNext?.());
+    nav.appendChild(next);
+
+    card.appendChild(nav);
+  }
 
   const message = document.createElement('p');
   message.className = 'quill-card-message';

@@ -4,6 +4,6 @@ export {
   closeSuggestionCard,
   renderSuggestionCard,
 } from './renderSuggestionCard';
-export type { SuggestionCardElement } from './renderSuggestionCard';
+export type { CardNavigation, SuggestionCardElement } from './renderSuggestionCard';
 export { createContractHandlers } from './handlers';
 export type { CardHandlers, ContractHandlerOptions, SendMessage } from './handlers';
