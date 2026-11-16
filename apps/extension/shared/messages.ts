@@ -3,7 +3,13 @@
  * background service worker. OWNED BY THE LEAD ENGINEER - do not edit.
  * All messages are local (chrome.runtime); nothing leaves the browser.
  */
-import type { InsightsPayload, Issue, Locale, WritingGoals } from '@quill/core';
+import type {
+  AnalyticsSummary,
+  InsightsPayload,
+  Issue,
+  Locale,
+  WritingGoals,
+} from '@quill/core';
 
 export interface Settings {
   enabled: boolean;
@@ -49,6 +55,10 @@ export type Message =
   | { type: 'SET_GOALS'; patch: Partial<WritingGoals> }
   | { type: 'INSIGHTS_REQUEST'; requestId: string; text: string }
   | { type: 'INSIGHTS_RESULT'; requestId: string; insights: InsightsPayload }
+  /** Content script mirrors the active editor text to the background/panel. */
+  | { type: 'EDITOR_TEXT'; text: string }
+  | { type: 'GET_ANALYTICS' }
+  | { type: 'ANALYTICS_RESULT'; analytics: AnalyticsSummary }
   | {
       type: 'APPLY_REPLACEMENT';
       ruleId: string;

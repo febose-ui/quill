@@ -205,3 +205,32 @@ InsightsPayload`, where `InsightsInput` contains `text`, `issues`, `scores`,
   core modules.
 - **Mac insights** (`apps/mac/insights/**`): a panel component that renders an
   `InsightsPayload` with scores, tone and analytics, plus "AI not connected".
+
+## 10. Wave 3 — remove the remaining product limits
+
+Still offline, local and rule-based; no AI/network anywhere.
+
+- New shared types `DailyWords`, `AnalyticsSummary`, and optional
+  `InsightsPayload.analytics` (lead-owned `packages/core/src/types.ts`).
+- New local messages `EDITOR_TEXT { text }` (content -> background -> side
+  panel), `GET_ANALYTICS`, `ANALYTICS_RESULT { analytics }`.
+- **Analytics persistence:** `@quill/core/analytics` additionally exports
+  `exportWordLog(): DailyWords[]` and `hydrateWordLog(entries)` so the background
+  can persist the word log in `chrome.storage.local` and rehydrate it on startup.
+  The background records words from real checks and includes
+  `InsightsPayload.analytics` in insights replies; the side panel displays it.
+- **Live editor mirror:** the content script broadcasts `EDITOR_TEXT` on input;
+  the background forwards it locally; the side panel checks and re-renders
+  insights from the active editor automatically instead of its own textbox.
+- **Gmail:** the dedicated `observeGmailCompose` module is mounted from the
+  content entry; observed editors are registered with the generic controller.
+- **Google Docs:** the Docs adapter is mounted on Docs pages and its issue plan
+  is rendered in the side panel; applying a fix has a real fallback that copies
+  the suggested text to the clipboard for manual paste when synthetic input is
+  blocked (clipboard write is local, not a network call).
+- **Mac:** the Tauri hidden window hosts both the results panel and the insights
+  panel with data supplied over local Tauri IPC from the rule engine.
+- **Issue navigation:** suggestion cards show "n of N" with next/previous
+  controls over all issues in the current check result.
+- **Readability:** the syllable heuristic handles silent-`e` words with
+  common suffixes so Flesch scores stay accurate.

@@ -116,6 +116,19 @@ export interface WritingGoals {
   dailyWordGoal: number;
 }
 
+/** One day's locally recorded word count. */
+export interface DailyWords {
+  date: string;
+  words: number;
+}
+
+/** Persisted writing activity summary. */
+export interface AnalyticsSummary {
+  weekly: DailyWords[];
+  streak: number;
+  todayWords: number;
+}
+
 /** Serializable aggregate shown in the insights / side panel. */
 export interface InsightsPayload {
   scores: ScoreSet;
@@ -124,6 +137,8 @@ export interface InsightsPayload {
   categoryCounts: Partial<Record<Category, number>>;
   goalAdherence: number;
   issueCount: number;
+  /** Optional persisted analytics, supplied by the background when available. */
+  analytics?: AnalyticsSummary;
 }
 
 /** A debounced checker with incremental / cached behaviour. */
