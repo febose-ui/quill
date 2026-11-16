@@ -290,6 +290,39 @@ describe("Full HTTP Contract Tests (real LanguageTool + deterministic fake proxy
     expect(times[1]).toBeLessThan(300);
   });
 
+  it("learns from feedback: 'never show this again' removes a suggestion from later checks", async () => {
+    const text = "The report has a smple typo and a teh mistake in it.";
+    const check = async () => {
+      const r = await fetch(`${baseUrl}/check/fast`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text, language: "en-US" }),
+      });
+      return (await r.json()) as CheckFastResponse;
+    };
+    const before = await check();
+    const target = before.suggestions.find((s) => s.original === "smple");
+    expect(target).toBeDefined();
+
+    const ev = await fetch(`${baseUrl}/stats/event`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        type: "dismissed",
+        category: target!.category,
+        original: target!.original,
+        title: target!.title,
+        mute: true,
+      }),
+    });
+    expect(ev.status).toBe(200);
+
+    const after = await check();
+    expect(after.suggestions.some((s) => s.original === "smple")).toBe(false);
+    // Unrelated suggestions are untouched.
+    expect(after.suggestions.some((s) => s.original === "teh")).toBe(true);
+  });
+
   it("POST /check returns merged suggestions, score, tone, counts, and stats", async () => {
     const text = "We should utilize teh new API to ship faster.";
     const res = await fetch(`${baseUrl}/check`, {

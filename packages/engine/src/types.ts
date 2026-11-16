@@ -102,10 +102,22 @@ export type ExplainResponse = {
 
 export type StatsEventType = "accepted" | "dismissed" | "rewrite";
 
+/**
+ * Optional feedback details let Quill learn which *specific* suggestions to
+ * stop making. All fields are optional: the frozen contract works unchanged.
+ */
+export type FeedbackDetails = {
+  fingerprint?: string;
+  original?: string;
+  title?: string;
+  /** Immediately stop showing this pattern ("Never show this again"). */
+  mute?: boolean;
+};
+
 export type StatsEventRequest = {
   type: StatsEventType;
   category?: Category;
-};
+} & FeedbackDetails;
 
 export type StatsWeeklyResponse = {
   words: number;

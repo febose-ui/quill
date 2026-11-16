@@ -5,8 +5,10 @@ import { SERVER_CONFIG } from "../config.js";
 import {
   CATEGORIES,
   type Category,
+  type FeedbackDetails,
   type StatsEventType,
   type StatsWeeklyResponse,
+  type Suggestion,
 } from "../types.js";
 import { sha256 } from "../utils/hash.js";
 import { countWords, type TextParagraph } from "../utils/text.js";
@@ -25,6 +27,9 @@ function daysAgo(n: number, now = new Date()): string {
 
 export class StatsStore {
   private db: DatabaseSync;
+  private mutedCache = new Set<string>();
+  /** Number of dismissals before a pattern is muted automatically. */
+  static readonly MUTE_AFTER = 3;
 
   constructor(dbPath: string = SERVER_CONFIG.dbPath) {
     if (dbPath !== ":memory:") {
@@ -62,7 +67,92 @@ export class StatsStore {
       CREATE TABLE IF NOT EXISTS daily_activity (
         day TEXT PRIMARY KEY
       );
+
+      CREATE TABLE IF NOT EXISTS suggestion_feedback (
+        fingerprint TEXT NOT NULL,
+        type TEXT NOT NULL,
+        hits INTEGER NOT NULL DEFAULT 0,
+        category TEXT,
+        original TEXT,
+        title TEXT,
+        updated_at INTEGER NOT NULL,
+        PRIMARY KEY (fingerprint, type)
+      );
+
+      CREATE TABLE IF NOT EXISTS muted_patterns (
+        fingerprint TEXT PRIMARY KEY,
+        category TEXT,
+        original TEXT,
+        title TEXT,
+        created_at INTEGER NOT NULL
+      );
     `);
+    this.loadMuted();
+  }
+
+  private loadMuted(): void {
+    const rows = this.db
+      .prepare("SELECT fingerprint FROM muted_patterns")
+      .all() as Array<{ fingerprint: string }>;
+    this.mutedCache = new Set(rows.map((r) => r.fingerprint));
+  }
+
+  /** Stable identity of a suggestion across rechecks (offsets/ids change). */
+  static fingerprintOf(s: Pick<Suggestion, "original" | "title">): string {
+    return `${s.title.trim()}\u0000${s.original.trim().toLowerCase()}`;
+  }
+
+  /**
+   * Record an accept/dismiss for a specific suggestion. Repeated dismissals
+   * (or an explicit "never show this again") mute the pattern for future checks.
+   */
+  recordFeedback(
+    type: "accepted" | "dismissed" | "rewrite",
+    details: FeedbackDetails = {},
+    now: Date = new Date(),
+  ): void {
+    const original = details.original?.trim() ?? "";
+    const title = details.title?.trim() ?? "";
+    if (!details.fingerprint && !original) return;
+    const fp = details.fingerprint || StatsStore.fingerprintOf({ original, title });
+    const ts = now.getTime();
+
+    if (type === "accepted") {
+      // Accepting the same pattern is a clear signal the user wants it back.
+      this.db.prepare("DELETE FROM suggestion_feedback WHERE fingerprint = ? AND type = 'dismissed'").run(fp);
+      this.db.prepare("DELETE FROM muted_patterns WHERE fingerprint = ?").run(fp);
+      this.mutedCache.delete(fp);
+      return;
+    }
+
+    if (type !== "dismissed") return;
+
+    this.db
+      .prepare(
+        "INSERT INTO suggestion_feedback (fingerprint, type, hits, category, original, title, updated_at) VALUES (?, 'dismissed', 1, ?, ?, ?, ?) " +
+          "ON CONFLICT(fingerprint, type) DO UPDATE SET hits = hits + 1, updated_at = excluded.updated_at",
+      )
+      .run(fp, details.category ?? null, original || null, title || null, ts);
+
+    const row = this.db
+      .prepare("SELECT hits FROM suggestion_feedback WHERE fingerprint = ? AND type = 'dismissed'")
+      .get(fp) as { hits: number };
+    if (details.mute || row.hits >= StatsStore.MUTE_AFTER) {
+      this.db
+        .prepare(
+          "INSERT OR REPLACE INTO muted_patterns (fingerprint, category, original, title, created_at) VALUES (?, ?, ?, ?, ?)",
+        )
+        .run(fp, details.category ?? null, original || null, title || null, ts);
+      this.mutedCache.add(fp);
+    }
+  }
+
+  isMuted(s: Suggestion): boolean {
+    return this.mutedCache.has(StatsStore.fingerprintOf(s));
+  }
+
+  mutedCount(): number {
+    return this.mutedCache.size;
   }
 
   recordEvent(

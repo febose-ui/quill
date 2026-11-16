@@ -290,12 +290,9 @@ export class QuillEngineServer {
         const language = parseLanguage(body.language);
         const dictionary = parseDictionary(body.dictionary);
         const visibleRange = parseVisibleRange(body.visibleRange);
-        const suggestions = await this.deps.rules.check({
-          text: body.text,
-          language,
-          dictionary,
-          visibleRange,
-        });
+        const suggestions = (
+          await this.deps.rules.check({ text: body.text, language, dictionary, visibleRange })
+        ).filter((s) => !this.deps.stats.isMuted(s));
         const resp: CheckFastResponse = { suggestions };
         sendJson(res, 200, resp);
         return;
@@ -341,7 +338,7 @@ export class QuillEngineServer {
         const suggestions = mergeAndRankSuggestions(
           rulesSuggestions,
           aiResult.suggestions,
-        );
+        ).filter((s) => !this.deps.stats.isMuted(s));
         const counts = countByCategory(suggestions);
         const score = computeOverallScore(suggestions, stats.words);
 
@@ -461,7 +458,16 @@ export class QuillEngineServer {
           );
         }
         const category = parseCategory(body.category);
-        this.deps.stats.recordEvent(body.type as StatsEventType, category);
+        const type = body.type as StatsEventType;
+        this.deps.stats.recordEvent(type, category);
+        // Optional additive feedback: let the engine learn which specific
+        // suggestions to stop making. Old clients never send these fields.
+        this.deps.stats.recordFeedback(type, {
+          fingerprint: typeof body.fingerprint === "string" ? body.fingerprint : undefined,
+          original: typeof body.original === "string" ? body.original : undefined,
+          title: typeof body.title === "string" ? body.title : undefined,
+          mute: body.mute === true,
+        });
         sendJson(res, 200, { ok: true });
         return;
       }
