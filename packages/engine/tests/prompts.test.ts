@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+import { buildCheckSystemPrompt } from "../src/ai/analyzer.js";
+import { buildGenrePromptSection, inferGenre } from "../src/ai/prompts.js";
+import { MODELS_CONFIG } from "../src/config.js";
+import type { Goals } from "../src/types.js";
+
+const G = (over: Partial<Goals> = {}): Goals => ({
+  audience: "general",
+  formality: "neutral",
+  domain: "general",
+  intent: "inform",
+  ...over,
+});
+
+describe("genre-aware check prompts", () => {
+  it("infers all five genres from goals alone (no contract change)", () => {
+    expect(inferGenre(G({ domain: "email", formality: "formal" }))).toBe("email");
+    expect(inferGenre(G({ domain: "academic", formality: "formal" }))).toBe("essay");
+    expect(inferGenre(G({ domain: "casual", formality: "informal" }))).toBe("tweet");
+    expect(inferGenre(G({ domain: "business", formality: "neutral" }))).toBe("slack");
+    expect(inferGenre(G({ domain: "business", formality: "formal" }))).toBe("cover_letter");
+    expect(inferGenre(G())).toBe("general");
+  });
+
+  it("adds concrete per-genre few-shot examples to the system prompt", () => {
+    const cases: Array<[Goals, string[]]> = [
+      [G({ domain: "email", formality: "formal" }), ["was signed by our legal team", "just maybe"]],
+      [G({ domain: "academic", formality: "formal" }), ["very important", "In order to"]],
+      [G({ domain: "casual", formality: "informal" }), ["literally", "really great", "you're"]],
+      [G({ domain: "business", formality: "neutral" }), ["did a review of", "Due to the fact that"]],
+      [G({ domain: "business", formality: "formal" }), ["was responsible for managing", "outside the box"]],
+    ];
+    for (const [goals, needles] of cases) {
+      const prompt = buildCheckSystemPrompt(goals, "en-US");
+      for (const n of needles) expect(prompt).toContain(n);
+      expect(prompt).toContain("SMALLEST possible");
+      expect(prompt).toContain("technical or domain jargon");
+    }
+  });
+
+  it("tells the fast model to leave casual tweets alone and keep spans tight", () => {
+    const tweet = buildGenrePromptSection(G({ domain: "casual", formality: "informal" }));
+    expect(tweet).toContain("TWEETS ARE CASUAL");
+    expect(tweet).toContain("'your building'");
+    expect(tweet).toContain("'literally changed'");
+  });
+
+  it("keeps the model routing: Haiku fast, Opus best, Hydrogen think, never Grok", () => {
+    expect(MODELS_CONFIG.fast.primary).toBe("claude-haiku-5-5");
+    expect(MODELS_CONFIG.fast.fallback).toBe("gemini-3.5-flash-lite");
+    expect(MODELS_CONFIG.best.primary).toBe("claude-opus-5-5");
+    expect(MODELS_CONFIG.think.primary).toBe("gemini-4-hydrogen-xhigh");
+    expect(JSON.stringify(MODELS_CONFIG).toLowerCase()).not.toContain("grok");
+  });
+});
