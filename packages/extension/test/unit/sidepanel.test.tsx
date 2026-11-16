@@ -440,6 +440,7 @@ describe("side panel UI", () => {
     expect(textOf(card)).toContain("Quill engine isn’t running");
     expect(textOf(card)).toContain(ENGINE_HELP.command);
     expect(textOf(card)).toContain("http://127.0.0.1:9999");
+    expect(textOf(card)).toContain("your writing never leaves it");
     await mounted!.unmount(); mounted = null;
 
     const offline = (c: EngineCall) => (c.kind === "health" || c.kind === "statsWeekly" ? { ok: false, offline: true, error: "Quill engine is not running." } : defaultEngine(c));

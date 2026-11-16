@@ -4,6 +4,7 @@ import { RefreshIcon } from "./icons";
 
 export const NO_FIELD_TEXT = "Click into any text box and start writing — Quill will check as you type.";
 export const CLEAN_TEXT = "Looking sharp — no issues found.";
+export const OFFLINE_WHY = "Quill’s engine runs locally on this Mac, so your writing never leaves it.";
 
 function Illustration({ kind }: { kind: "write" | "clean" | "off" | "plug" | "error" | "lock" }) {
   const paths: Record<typeof kind, preact.JSX.Element> = {
@@ -44,10 +45,14 @@ export function Restricted() {
   );
 }
 
-export function Clean({ onRecheck }: { onRecheck: () => void }) {
+export function Clean({ onRecheck, score }: { onRecheck: () => void; score?: number | null }) {
   return (
     <EmptyCard kind="clean" title={CLEAN_TEXT} testId="state-clean">
-      <p class="q-muted">Keep writing — Quill checks as you type.</p>
+      <p class="q-muted">
+        {score !== null && score !== undefined
+          ? `No changes suggested. Your writing scored ${score}/100 — keep going.`
+          : "Keep writing — Quill checks as you type."}
+      </p>
       <button type="button" class="q-btn q-btn-ghost" onClick={onRecheck}><RefreshIcon /> Check again</button>
     </EmptyCard>
   );
@@ -80,6 +85,7 @@ export function Offline({ engineUrl, onRetry, retrying }: { engineUrl: string; o
         <div>
           <h2 class="sp-empty-title">Quill engine isn’t running</h2>
           <p class="q-muted">{ENGINE_HELP.summary}</p>
+          <p class="q-faint sp-offline-why">{OFFLINE_WHY}</p>
         </div>
       </div>
       <ol class="sp-steps">

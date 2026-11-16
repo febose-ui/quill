@@ -90,7 +90,7 @@ export function App({ connection, weeklyIntervalMs, healthPollMs }: AppProps) {
         {status === "error" && <ErrorCard error={state.error ?? "The check failed."} onRetry={() => send({ kind: "recheck" })} />}
         {!hasText && nSuggestions === 0 ? <NoField />
           : pendingFirst ? <Skeleton />
-          : nSuggestions === 0 && status !== "error" ? <Clean onRecheck={() => send({ kind: "recheck" })} />
+          : nSuggestions === 0 && status !== "error" ? <Clean score={state.score} onRecheck={() => send({ kind: "recheck" })} />
           : nSuggestions > 0 ? <Suggestions key={state.fieldId} state={state} send={send} onResult={onResult} busy={busy} onNotice={onNotice} />
           : null}
       </>
