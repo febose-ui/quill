@@ -3,4 +3,4 @@
  * local word-count tracking. No models, no network, no persistent storage.
  */
 export { textStats, goalProgress } from './stats';
-export { recordWords, weeklyStats, currentStreak } from './storage';
+export { recordWords, weeklyStats, currentStreak, exportWordLog, hydrateWordLog } from './storage';

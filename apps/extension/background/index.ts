@@ -12,11 +12,18 @@
  *   SET_SETTINGS     -> SETTINGS_RESULT (patch applied and persisted)
  *   GET_GOALS        -> SETTINGS_RESULT (settings.goals ?? DEFAULT_GOALS)
  *   SET_GOALS        -> SETTINGS_RESULT (goals patch applied and persisted)
- *   INSIGHTS_REQUEST -> INSIGHTS_RESULT (real offline engine + core modules)
+ *   INSIGHTS_REQUEST -> INSIGHTS_RESULT (real offline engine + core modules,
+ *                      with a finite persisted analytics summary attached)
  *   APPLY_REPLACEMENT -> forwarded to the active tab (no reply body)
  *   ADD_WORD         -> SETTINGS_RESULT (persisted to personalDictionary)
  *   IGNORE_ISSUE     -> no reply body   (ruleId + range remembered in memory)
+ *   EDITOR_TEXT      -> no reply body   (mirrored to all local extension pages)
+ *   GET_ANALYTICS    -> ANALYTICS_RESULT (persisted word log summary)
  *   AI_STATUS        -> { connected: false, label: 'AI not connected' }
+ *
+ * The daily word log is rehydrated from `chrome.storage.local` lazily (before
+ * the first check / insights / analytics query) and persisted after each real
+ * check. All transports are local Chrome messaging; no network is involved.
  */
 import {
   DEFAULT_GOALS,
@@ -26,13 +33,23 @@ import {
   type Settings,
 } from '@quill/extension/shared/messages';
 import type {
+  AnalyticsSummary,
   CheckContext,
   CheckResult,
+  DailyWords,
   InsightsPayload,
   Issue,
   PersonalDictionary,
   WritingGoals,
 } from '@quill/core';
+import {
+  currentStreak,
+  exportWordLog,
+  hydrateWordLog,
+  recordWords,
+  textStats,
+  weeklyStats,
+} from '@quill/core/analytics';
 import { computeInsights, emptyInsights } from '@quill/extension/engine/insights';
 import { check as localCheck } from './checker';
 
@@ -59,6 +76,16 @@ export interface RuntimeLike {
       ) => boolean,
     ): void;
   };
+  /** Broadcast to all local extension pages (popup, side panel, options). */
+  sendMessage?: (message: Message) => Promise<unknown> | void;
+}
+
+/**
+ * Injectable, local-only port for forwarding messages to every extension page.
+ * `chrome.runtime.sendMessage` never leaves the browser; tests supply a fake.
+ */
+export interface RuntimeSendLike {
+  sendMessage(message: Message): Promise<unknown> | void;
 }
 
 /** Shape of `chrome.storage.local` (callback style is supported by all MV3 browsers). */
@@ -110,6 +137,8 @@ export interface BackgroundOptions {
   scheduler?: Scheduler;
   /** Optional tabs port; falls back to `chrome.tabs` when present. */
   tabs?: TabsLike;
+  /** Optional runtime port for broadcasting to extension pages. */
+  runtimeSend?: RuntimeSendLike;
 }
 
 export interface BackgroundController {
@@ -189,6 +218,42 @@ function storageFromGlobal(): StorageLike {
 
 function tabsFromGlobal(): TabsLike | undefined {
   return getChromeLike()?.tabs;
+}
+
+/** Storage key holding the serialised daily word log. */
+export const WORD_LOG_KEY = 'wordLog';
+
+/** Runtime broadcaster backed by the global `chrome.runtime`, when available. */
+function runtimeSendFromGlobal(): RuntimeSendLike | undefined {
+  const runtime = getChromeLike()?.runtime;
+  if (!runtime || typeof runtime.sendMessage !== 'function') return undefined;
+  return { sendMessage: (message) => runtime.sendMessage?.(message) };
+}
+
+/** Validate persisted word-log data before handing it to the analytics core. */
+export function parseWordLog(raw: unknown): DailyWords[] {
+  if (!Array.isArray(raw)) return [];
+  const entries: DailyWords[] = [];
+  for (const item of raw) {
+    if (!isRecord(item)) continue;
+    const date = item['date'];
+    const words = item['words'];
+    if (typeof date !== 'string' || date === '') continue;
+    if (typeof words !== 'number' || !Number.isFinite(words) || words <= 0) continue;
+    entries.push({ date, words });
+  }
+  return entries;
+}
+
+/** Build a finite, serialisable analytics summary from the in-memory word log. */
+export function currentAnalytics(): AnalyticsSummary {
+  const weekly = weeklyStats();
+  const today = weekly[weekly.length - 1];
+  return {
+    weekly,
+    streak: currentStreak(),
+    todayWords: today?.words ?? 0,
+  };
 }
 
 /** Allowed values for each string-valued goal field (mirrors `WritingGoals`). */
@@ -334,6 +399,41 @@ export function createBackground(options: BackgroundOptions): BackgroundControll
     await options.storage.set({ settings: next });
   }
 
+  /**
+   * Rehydrate the word log from storage once, before its first use. Keeping
+   * this lazy preserves the "no storage access" guarantee of AI_STATUS and the
+   * settings-only message paths while still restoring the log on startup.
+   */
+  let hydration: Promise<void> | undefined;
+  function ensureHydrated(): Promise<void> {
+    if (!hydration) {
+      hydration = options.storage.get(WORD_LOG_KEY).then(
+        (stored) => hydrateWordLog(parseWordLog(stored[WORD_LOG_KEY])),
+        () => hydrateWordLog([]),
+      );
+    }
+    return hydration;
+  }
+
+  async function persistWordLog(): Promise<void> {
+    try {
+      await options.storage.set({ [WORD_LOG_KEY]: exportWordLog() });
+    } catch {
+      // Persistence is best effort; analytics must never break a check.
+    }
+  }
+
+  /** Count the words of a real check, then persist the updated word log. */
+  async function recordFromText(text: string): Promise<void> {
+    try {
+      await ensureHydrated();
+      recordWords(textStats(typeof text === 'string' ? text : '').words);
+      await persistWordLog();
+    } catch {
+      // Analytics are non-critical: never let them fail a check or insights.
+    }
+  }
+
   function runCheck(text: string, settings: Settings): Issue[] {
     if (!settings.enabled) return [];
     try {
@@ -361,6 +461,17 @@ export function createBackground(options: BackgroundOptions): BackgroundControll
     }
   }
 
+  /** Broadcast a local message to all extension pages via chrome.runtime. */
+  async function forwardToExtensionPages(message: Message): Promise<void> {
+    const sender = options.runtimeSend ?? runtimeSendFromGlobal();
+    if (!sender) return;
+    try {
+      await sender.sendMessage(message);
+    } catch {
+      // Best effort: a missing receiver must never break the worker.
+    }
+  }
+
   /** Compute a finite insights payload; never throws on unusual input. */
   async function runInsights(
     message: Extract<Message, { type: 'INSIGHTS_REQUEST' }>,
@@ -371,7 +482,10 @@ export function createBackground(options: BackgroundOptions): BackgroundControll
       const goals = settings.goals ?? DEFAULT_GOALS;
       const text = typeof message.text === 'string' ? message.text : '';
       const issues = runCheck(text, settings);
-      const insights: InsightsPayload = computeInsights({ text, issues, goals });
+      await recordFromText(text);
+      const base: InsightsPayload = computeInsights({ text, issues, goals });
+      // Attach the persisted analytics summary from the rehydrated word log.
+      const insights: InsightsPayload = { ...base, analytics: currentAnalytics() };
       return { type: 'INSIGHTS_RESULT', requestId, insights };
     } catch {
       return { type: 'INSIGHTS_RESULT', requestId, insights: emptyInsights() };
@@ -388,16 +502,16 @@ export function createBackground(options: BackgroundOptions): BackgroundControll
     pending = undefined;
     if (!current) return;
 
-    void getSettings().then(
-      (settings) => {
-        current.resolve({
-          type: 'CHECK_RESULT',
-          requestId: current.requestId,
-          issues: runCheck(current.text, settings),
-        });
-      },
-      () => current.resolve(emptyResult(current.requestId)),
-    );
+    void (async () => {
+      const settings = await getSettings();
+      const issues = runCheck(current.text, settings);
+      await recordFromText(current.text);
+      current.resolve({
+        type: 'CHECK_RESULT',
+        requestId: current.requestId,
+        issues,
+      });
+    })().catch(() => current.resolve(emptyResult(current.requestId)));
   }
 
   function scheduleCheck(message: Extract<Message, { type: 'CHECK_REQUEST' }>): Promise<Message> {
@@ -443,6 +557,16 @@ export function createBackground(options: BackgroundOptions): BackgroundControll
 
       case 'INSIGHTS_REQUEST':
         return runInsights(message);
+
+      case 'EDITOR_TEXT':
+        // Mirror the active editor locally so the side panel can auto-check it.
+        await forwardToExtensionPages(message);
+        return undefined;
+
+      case 'GET_ANALYTICS': {
+        await ensureHydrated();
+        return { type: 'ANALYTICS_RESULT', analytics: currentAnalytics() };
+      }
 
       case 'APPLY_REPLACEMENT':
         await forwardToActiveTab(message);
@@ -512,6 +636,8 @@ export function startBackground(options: Partial<BackgroundOptions> = {}): Backg
     check: options.check,
     debounceMs: options.debounceMs,
     scheduler: options.scheduler,
+    tabs: options.tabs,
+    runtimeSend: options.runtimeSend,
   });
 
   getChromeLike()?.runtime?.onMessage?.addListener((message, _sender, sendResponse) => {
