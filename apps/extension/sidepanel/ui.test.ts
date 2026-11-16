@@ -241,14 +241,46 @@ describe('renderSidepanel', () => {
     }
   });
 
-  it('removes the card locally when Accept is clicked', () => {
+  it('emits APPLY_REPLACEMENT and removes the card locally when Accept is clicked', () => {
     const { root, store, sent, cleanup } = setup();
     try {
       store.handleMessage({ type: 'CHECK_RESULT', requestId: 'r1', issues: sampleIssues });
+      const first = sampleIssues[0];
+      if (!first) throw new Error('Missing fixture');
+
       must<HTMLButtonElement>(root, '.quill-issue-card [data-action="accept"]').click();
 
+      expect(sent).toContainEqual({
+        type: 'APPLY_REPLACEMENT',
+        ruleId: first.ruleId,
+        start: first.start,
+        end: first.end,
+        value: 'the',
+      });
       expect(mustAll(root, '.quill-issue-card')).toHaveLength(2);
       expect(sent.filter((message) => message.type === 'IGNORE_ISSUE')).toHaveLength(0);
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('emits APPLY_REPLACEMENT with the chosen value when a suggestion chip is clicked', () => {
+    const { root, store, sent, cleanup } = setup();
+    try {
+      store.handleMessage({ type: 'CHECK_RESULT', requestId: 'r1', issues: sampleIssues });
+      const first = sampleIssues[0];
+      if (!first) throw new Error('Missing fixture');
+
+      must<HTMLButtonElement>(root, '.quill-issue-card .quill-issue-suggestion').click();
+
+      expect(sent).toContainEqual({
+        type: 'APPLY_REPLACEMENT',
+        ruleId: first.ruleId,
+        start: first.start,
+        end: first.end,
+        value: 'the',
+      });
+      expect(mustAll(root, '.quill-issue-card')).toHaveLength(2);
     } finally {
       cleanup();
     }

@@ -199,8 +199,23 @@ export function createSidepanelStore(options: SidepanelStoreOptions): SidepanelS
 
   function acceptIssue(issue: Issue, value?: string): void {
     const chosen = value ?? issue.replacements[0]?.value;
+    // Always dismiss the card locally, even when there is no fix to apply.
     state = { ...state, issues: state.issues.filter((item) => !sameIssue(item, issue)) };
     notify();
+
+    if (chosen !== undefined) {
+      // The panel cannot edit the active editor itself: the background
+      // forwards this message to the content script, which applies the edit
+      // through the same safe path used by suggestion cards.
+      void dispatch({
+        type: 'APPLY_REPLACEMENT',
+        ruleId: issue.ruleId,
+        start: issue.start,
+        end: issue.end,
+        value: chosen,
+      });
+    }
+
     onAccept?.(issue, chosen);
   }
 

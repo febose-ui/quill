@@ -35,8 +35,11 @@ interface TextPoint {
   offset: number;
 }
 
+/** The only issue fields the safe edit path needs to verify and splice text. */
+export type ReplacementIssue = Pick<Issue, 'start' | 'end' | 'original'>;
+
 /** Resolve an issue's absolute offsets against the field's current text. */
-function resolveRange(text: string, issue: Issue): TextRange | null {
+function resolveRange(text: string, issue: ReplacementIssue): TextRange | null {
   if (!Number.isFinite(issue.start) || !Number.isFinite(issue.end)) return null;
   const start = Math.max(0, Math.min(text.length, Math.floor(issue.start)));
   const end = Math.max(start, Math.min(text.length, Math.floor(issue.end)));
@@ -64,14 +67,15 @@ function setNativeValue(field: HTMLTextAreaElement | HTMLInputElement, value: st
 function applyToTextControl(
   field: HTMLTextAreaElement | HTMLInputElement,
   value: string,
-  issue: Issue,
-): void {
+  issue: ReplacementIssue,
+): boolean {
   const text = field.value;
   const range = resolveRange(text, issue);
-  if (!range) return;
+  if (!range) return false;
 
   setNativeValue(field, text.slice(0, range.start) + value + text.slice(range.end));
   field.dispatchEvent(new Event('input', { bubbles: true }));
+  return true;
 }
 
 /** Map an absolute character offset to a text node + offset within `root`. */
@@ -102,36 +106,51 @@ function textPointAt(root: Node, target: number): TextPoint | null {
   return result;
 }
 
-function applyToContentEditable(field: HTMLElement, value: string, issue: Issue): void {
+function applyToContentEditable(
+  field: HTMLElement,
+  value: string,
+  issue: ReplacementIssue,
+): boolean {
   const text = field.textContent ?? '';
   const range = resolveRange(text, issue);
-  if (!range) return;
+  if (!range) return false;
 
   const start = textPointAt(field, range.start);
   const end = textPointAt(field, range.end);
-  if (!start || !end) return;
+  if (!start || !end) return false;
 
   const domRange = document.createRange();
   try {
     domRange.setStart(start.node, start.offset);
     domRange.setEnd(end.node, end.offset);
   } catch {
-    return;
+    return false;
   }
-  if (domRange.toString() !== issue.original) return;
+  if (domRange.toString() !== issue.original) return false;
 
   domRange.deleteContents();
   domRange.insertNode(document.createTextNode(value));
   field.dispatchEvent(new Event('input', { bubbles: true }));
+  return true;
 }
 
-/** Apply the chosen replacement to the only place we may mutate: the editor. */
-function applyReplacement(field: HTMLElement, value: string, issue: Issue): void {
+/**
+ * Apply the chosen replacement to the only place we may mutate: the editor.
+ *
+ * This is the single safe editor-edit implementation, shared by suggestion-card
+ * Accept actions and by APPLY_REPLACEMENT messages from the side panel. It
+ * refuses to touch text that has drifted from the checked issue and returns
+ * true only when the edit was made (and an input event was fired).
+ */
+export function applyReplacement(
+  field: HTMLElement,
+  value: string,
+  issue: ReplacementIssue,
+): boolean {
   if (field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement) {
-    applyToTextControl(field, value, issue);
-    return;
+    return applyToTextControl(field, value, issue);
   }
-  applyToContentEditable(field, value, issue);
+  return applyToContentEditable(field, value, issue);
 }
 
 /** Place the card just below the field so it never covers the caret. */

@@ -101,6 +101,10 @@ function fixableIssue(): Issue {
   };
 }
 
+function deliver(message: unknown): void {
+  listeners.forEach((listener) => listener(message));
+}
+
 function makeTextarea(value = 'hello'): HTMLTextAreaElement {
   const textarea = document.createElement('textarea');
   textarea.value = value;
@@ -117,6 +121,22 @@ function makeTextarea(value = 'hello'): HTMLTextAreaElement {
     toJSON: () => ({}),
   } as DOMRect);
   return textarea;
+}
+
+function makeContentEditable(text = 'teh cat'): HTMLElement {
+  const editor = document.createElement('div');
+  editor.setAttribute('contenteditable', 'true');
+  editor.appendChild(document.createTextNode(text));
+  document.body.appendChild(editor);
+  return editor;
+}
+
+/** Focus a field and cache a checked fixable issue for it. */
+function focusAndCache(field: HTMLElement): void {
+  start();
+  field.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+  const check = sendMessage.mock.calls[0]?.[0] as SentMessage;
+  deliver({ type: 'CHECK_RESULT', requestId: check.requestId, issues: [fixableIssue()] });
 }
 
 describe('content controller', () => {
@@ -288,5 +308,93 @@ describe('content controller', () => {
 
     expect(document.querySelector('.quill-suggestion-card')).toBeNull();
     expect(getOverlay(textarea)).toBeDefined();
+  });
+
+  it('applies APPLY_REPLACEMENT to the active textarea and fires an input event', () => {
+    const textarea = makeTextarea('teh cat');
+    const inputEvents: Event[] = [];
+    textarea.addEventListener('input', (event) => inputEvents.push(event));
+    focusAndCache(textarea);
+
+    deliver({
+      type: 'APPLY_REPLACEMENT',
+      ruleId: 'spelling',
+      start: 0,
+      end: 3,
+      value: 'the',
+    });
+
+    expect(textarea.value).toBe('the cat');
+    expect(inputEvents).toHaveLength(1);
+  });
+
+  it('applies APPLY_REPLACEMENT to the active contenteditable', () => {
+    const editor = makeContentEditable();
+    const inputEvents: Event[] = [];
+    editor.addEventListener('input', (event) => inputEvents.push(event));
+    focusAndCache(editor);
+
+    deliver({
+      type: 'APPLY_REPLACEMENT',
+      ruleId: 'spelling',
+      start: 0,
+      end: 3,
+      value: 'the',
+    });
+
+    expect(editor.textContent).toBe('the cat');
+    expect(inputEvents).toHaveLength(1);
+  });
+
+  it('does nothing when the field text has drifted from the checked issue', () => {
+    const textarea = makeTextarea('teh cat');
+    focusAndCache(textarea);
+
+    // The editor changed after the check; the covered text no longer matches.
+    textarea.value = 'xyz cat';
+    deliver({
+      type: 'APPLY_REPLACEMENT',
+      ruleId: 'spelling',
+      start: 0,
+      end: 3,
+      value: 'the',
+    });
+
+    expect(textarea.value).toBe('xyz cat');
+  });
+
+  it('does nothing when no cached checked issue matches the coordinates', () => {
+    const textarea = makeTextarea('teh cat');
+    focusAndCache(textarea);
+
+    deliver({
+      type: 'APPLY_REPLACEMENT',
+      ruleId: 'spelling',
+      start: 99,
+      end: 101,
+      value: 'the',
+    });
+
+    expect(textarea.value).toBe('teh cat');
+  });
+
+  it('removes the APPLY_REPLACEMENT listener on stop()', () => {
+    const textarea = makeTextarea('teh cat');
+    focusAndCache(textarea);
+    const captured = [...listeners];
+
+    stop();
+    expect(listeners).toHaveLength(0);
+
+    captured.forEach((listener) =>
+      listener({
+        type: 'APPLY_REPLACEMENT',
+        ruleId: 'spelling',
+        start: 0,
+        end: 3,
+        value: 'the',
+      }),
+    );
+    expect(textarea.value).toBe('teh cat');
   });
 });
