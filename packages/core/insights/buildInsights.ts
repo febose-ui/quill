@@ -3,6 +3,7 @@ import type {
   InsightsPayload,
   Issue,
   ScoreSet,
+  Severity,
   TextStats,
   ToneResult,
   WritingGoals,
@@ -23,8 +24,9 @@ export interface InsightsInput {
   goals: WritingGoals;
   /**
    * Canonical adherence from `@quill/core/goals`. When supplied, it is used
-   * verbatim (clamped); otherwise the standalone fallback below is computed so
-   * this module remains usable without sibling imports.
+   * verbatim (clamped); otherwise the local re-implementation of that same
+   * formula below is used so this module remains usable without sibling
+   * imports.
    */
   goalAdherence?: number;
 }
@@ -37,39 +39,100 @@ function clampPercent(value: number): number {
   return Math.min(100, Math.max(0, value));
 }
 
+/** Severity ladder, weakest first (mirrors `@quill/core/goals`). */
+const ADHERENCE_SEVERITY_LADDER: readonly Severity[] = ['info', 'suggestion', 'warning', 'error'];
+
+/** Adherence penalty per severity (mirrors `@quill/core/goals`). */
+const ADHERENCE_SEVERITY_WEIGHT: Readonly<Record<Severity, number>> = Object.assign(
+  Object.create(null),
+  { info: 1, suggestion: 3, warning: 6, error: 10 },
+);
+
+function adherenceSeverityWeight(severity: Severity): number {
+  return Object.hasOwn(ADHERENCE_SEVERITY_WEIGHT, severity)
+    ? (ADHERENCE_SEVERITY_WEIGHT[severity] ?? 0)
+    : 0;
+}
+
+function adherenceDowngrade(severity: Severity, steps: number): Severity {
+  const index = ADHERENCE_SEVERITY_LADDER.indexOf(severity);
+  const safeIndex = index === -1 ? 0 : index;
+  return ADHERENCE_SEVERITY_LADDER[Math.max(0, safeIndex - steps)] ?? 'info';
+}
+
+type AdherenceRelaxation = Record<Category, number>;
+
+/** Per-category relaxation points (mirrors `relaxationByCategory` in goals). */
+function adherenceRelaxation(goals: WritingGoals | undefined): AdherenceRelaxation {
+  const relaxation: AdherenceRelaxation = Object.assign(Object.create(null), {
+    spelling: 0,
+    grammar: 0,
+    style: 0,
+    punctuation: 0,
+    capitalization: 0,
+    readability: 0,
+  });
+
+  if (goals?.formality === 'casual') {
+    relaxation.style += 2;
+    relaxation.readability += 1;
+  }
+  if (
+    goals?.audience === 'academic' ||
+    goals?.audience === 'business' ||
+    goals?.audience === 'technical'
+  ) {
+    relaxation.readability += 1;
+  }
+  if (goals?.domain === 'creative') {
+    relaxation.style += 2;
+    relaxation.punctuation += 1;
+    relaxation.capitalization += 1;
+    relaxation.readability += 1;
+  } else if (
+    goals?.domain === 'academic' ||
+    goals?.domain === 'business' ||
+    goals?.domain === 'technical'
+  ) {
+    relaxation.readability += 1;
+  }
+  if (goals?.intent === 'tellStory') {
+    relaxation.style += 1;
+    relaxation.readability += 1;
+  } else if (goals?.intent === 'describe') {
+    relaxation.style += 1;
+  }
+  if (goals?.tone === 'friendly') {
+    relaxation.style += 1;
+  }
+
+  return relaxation;
+}
+
 /**
- * Derive a 0-100 adherence score from the issues found and the active goals.
- *
- * This is a deterministic heuristic that depends only on shared contract
- * types: more issues per word lower adherence, and stricter formality /
- * audience / intent goals make each issue weigh a little more. It stays local
- * so the insights module remains standalone (no sibling imports, no model, no
- * network).
+ * Local re-implementation of the canonical `goalAdherence(issues, goals)`
+ * formula from `@quill/core/goals`. It lives here (rather than being imported)
+ * so this module stays standalone, but it is numerically identical: start at
+ * 100 and subtract the severity weight of every issue that survives goal
+ * relaxation, then round and clamp to [0, 100].
  */
-function computeGoalAdherence(issues: Issue[], stats: TextStats, goals: WritingGoals): number {
-  const count = issues.length;
-  if (count === 0) {
-    return 100;
+function computeGoalAdherence(issues: Issue[], goals: WritingGoals): number {
+  const relaxation = adherenceRelaxation(goals);
+  let penalty = 0;
+  for (const issue of issues) {
+    const points = relaxation[issue.category] ?? 0;
+    if (points >= 2) {
+      continue;
+    }
+    const severity = points <= 0 ? issue.severity : adherenceDowngrade(issue.severity, 1);
+    penalty += adherenceSeverityWeight(severity);
   }
 
-  const wordCount =
-    stats !== undefined && Number.isFinite(stats.words) && stats.words > 0 ? stats.words : 0;
-  // With no usable word count, assume a short ten-word document so a single
-  // issue still produces a meaningful (but finite) penalty.
-  const issuesPerHundredWords = wordCount > 0 ? (count / wordCount) * 100 : count * 10;
-
-  let weight = 1;
-  if (goals?.formality === 'formal') {
-    weight += 0.25;
+  const score = 100 - penalty;
+  if (!Number.isFinite(score)) {
+    return 0;
   }
-  if (goals?.audience === 'business' || goals?.audience === 'academic') {
-    weight += 0.15;
-  }
-  if (goals?.intent === 'persuade' || goals?.intent === 'convince') {
-    weight += 0.1;
-  }
-
-  return clampPercent(100 - issuesPerHundredWords * 2 * weight);
+  return Math.max(0, Math.min(100, Math.round(score)));
 }
 
 /**
@@ -100,7 +163,7 @@ export function buildInsights(input: InsightsInput): InsightsPayload {
     goalAdherence:
       input.goalAdherence !== undefined
         ? clampPercent(input.goalAdherence)
-        : computeGoalAdherence(issues, input.stats, input.goals),
+        : computeGoalAdherence(issues, input.goals),
     issueCount: issues.length,
   };
 }

@@ -208,6 +208,16 @@ describe('goalAdherence', () => {
     expect(permissive).toBeGreaterThan(strictScore);
   });
 
+  it('treats Object.prototype keys as unknown severities with zero weight', () => {
+    for (const severity of ['toString', 'constructor', '__proto__', 'hasOwnProperty']) {
+      const score = goalAdherence([makeIssue('weird', 'grammar', severity as Severity)], strict);
+      expect(Number.isFinite(score)).toBe(true);
+      expect(score).toBeGreaterThanOrEqual(0);
+      expect(score).toBeLessThanOrEqual(100);
+      expect(score).toBe(100);
+    }
+  });
+
   it('clamps to zero for a large number of severe issues', () => {
     const issues = Array.from({ length: 20 }, (_, index) =>
       makeIssue(`error-${index}`, 'grammar', 'error'),

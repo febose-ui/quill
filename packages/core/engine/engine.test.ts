@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { Issue, PersonalDictionary } from '@quill/core';
+import type { CheckContext, Issue, PersonalDictionary, Rule } from '@quill/core';
 import { describe, expect, it } from 'vitest';
 import { analyzeReadability } from '@quill/core/readability';
 import { checkText, createEngineChecker, disposeEngine, runEngineCheck } from './index';
@@ -113,6 +113,30 @@ describe('real offline engine', () => {
     expect(typeof checker.request).toBe('function');
     expect(() => checker.clear()).not.toThrow();
     expect(() => disposeEngine()).not.toThrow();
+  });
+
+  it('forwards CheckContext.options to injected rules', () => {
+    let seen: CheckContext | undefined;
+    const rule: Rule = {
+      id: 'option-spy',
+      category: 'grammar',
+      severity: 'info',
+      title: 'Option spy',
+      description: 'Records the context it was given.',
+      check: (ctx) => {
+        seen = ctx;
+        return [];
+      },
+    };
+    const options = { checkGrammar: false, checkStyle: true };
+
+    runEngineCheck(
+      { text: 'hello world', locale: 'en-GB', personalDictionary: EMPTY(), options },
+      { rules: [rule] },
+    );
+
+    expect(seen?.options).toBe(options);
+    expect(seen?.options).toEqual({ checkGrammar: false, checkStyle: true });
   });
 
   it('ships no network or model code in the real engine or checker seam', () => {

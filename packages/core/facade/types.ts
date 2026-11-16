@@ -32,6 +32,8 @@ export interface QuillCheckOptions {
   readability?: InjectedChecker;
   /** Debounce delay forwarded to the caching {@link Checker}. */
   debounceMs?: number;
+  /** Feature flags / per-rule tuning placed in every {@link CheckContext}. */
+  options?: CheckContext['options'];
 }
 
 /** The result produced by the facade's debounced checker. */

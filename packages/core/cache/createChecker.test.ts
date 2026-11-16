@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Issue } from '@quill/core';
+import type { CheckResult, Issue, Replacement } from '@quill/core';
+import { analyzeReadability } from '@quill/core/readability';
 import { createChecker } from './index';
 
 function issue(ruleId: string, start: number, end: number, original: string): Issue {
@@ -161,5 +162,135 @@ describe('createChecker', () => {
     check.mockClear();
 
     expect(checker.flush('hello hello').issues).toEqual([repeated]);
+  });
+
+  it('drops a stale cached prefix issue when a fresh issue covers it', () => {
+    // Simulates a whole-sentence rule: extending the text changes the issue's
+    // end offset, so the cached [0,5) issue must not survive beside [0,14).
+    const check = vi.fn((text: string, _fromIndex: number): Issue[] => [
+      issue('difficult-sentence', 0, text.length, text),
+    ]);
+    const checker = createChecker(check);
+
+    expect(checker.flush('hello').issues.map((i) => [i.start, i.end])).toEqual([[0, 5]]);
+
+    const extended = 'hello and some more text';
+    const result = checker.flush(extended);
+    expect(result.issues).toHaveLength(1);
+    expect(result.issues[0]?.start).toBe(0);
+    expect(result.issues[0]?.end).toBe(extended.length);
+    expect(result.issues[0]?.original).toBe(extended);
+  });
+
+  it('prefers the fresh version of an overlapping issue', () => {
+    const check = vi.fn((text: string, fromIndex: number): Issue[] => {
+      const first: Issue = {
+        ...issue('spelling', 0, 3, 'cat'),
+        replacements: [{ value: fromIndex === 0 ? 'old' : 'new' }],
+      };
+      return fromIndex === 0
+        ? [first]
+        : [first, issue('spelling', text.length - 3, text.length, 'hat')];
+    });
+    const checker = createChecker(check);
+
+    checker.flush('cat');
+    const result = checker.flush('cat on the hat');
+    expect(result.issues).toHaveLength(2);
+    expect(result.issues[0]?.replacements).toEqual([{ value: 'new' }]);
+    expect(result.issues.map((i) => i.original)).toEqual(['cat', 'hat']);
+  });
+
+  it('reproduces the shipped readability stale-prefix case', () => {
+    const hard =
+      'The promulgation of extraordinarily complicated administrative regulations invariably necessitates considerable deliberation';
+    const extended =
+      hard +
+      ' and the cat sat on the mat and the dog ran and the birds sang and we walked home and it was fun and the sun was bright';
+
+    expect(analyzeReadability(extended).issues).toHaveLength(1);
+    const checker = createChecker((text) => analyzeReadability(text).issues);
+
+    checker.flush(hard);
+    const result = checker.flush(extended);
+    expect(result.issues).toHaveLength(1);
+    expect(result.issues[0]?.start).toBe(0);
+    expect(result.issues[0]?.end).toBe(extended.length);
+  });
+
+  it('invalidates cached entries when cacheKey() changes', () => {
+    let version = 'dictionary-v1';
+    const check = vi.fn((text: string): Issue[] =>
+      version === 'dictionary-v1' && text === 'hello' ? [issue('spelling', 0, 5, 'hello')] : [],
+    );
+    const checker = createChecker(check, { cacheKey: () => version });
+
+    expect(checker.flush('hello').issues).toHaveLength(1);
+    expect(check).toHaveBeenCalledTimes(1);
+
+    // Host adds a word to its dictionary: the epoch changes and the stale
+    // spelling issue must not be served from the cache.
+    version = 'dictionary-v2';
+    expect(checker.flush('hello').issues).toEqual([]);
+    expect(check).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not confuse entries from different cacheKey() scopes', () => {
+    const check = vi.fn((text: string): Issue[] => [issue('r', 0, text.length, text)]);
+    let scope = 'a';
+    const checker = createChecker(check, { cacheKey: () => scope });
+
+    checker.flush('text');
+    scope = 'b';
+    // "text" is also a prefix of "textual" but belongs to a different scope,
+    // so it must not be reused as an incremental prefix.
+    const result = checker.flush('textual');
+    expect(check).toHaveBeenCalledWith('textual', 0);
+    expect(result.issues.map((i) => i.original)).toEqual(['textual']);
+  });
+
+  it('returns a detached, immutable result from flush() so callers cannot poison the cache', () => {
+    const replacements: Replacement[] = [{ value: 'better' }];
+    const raw = { ...issue('r', 0, 3, 'bad'), replacements };
+    const checker = createChecker(() => [raw]);
+
+    const first = checker.flush('bad');
+    expect(Object.isFrozen(first)).toBe(true);
+    expect(Object.isFrozen(first.issues)).toBe(true);
+    expect(Object.isFrozen(first.issues[0])).toBe(true);
+    expect(Object.isFrozen(first.issues[0]?.replacements)).toBe(true);
+    // The raw checker keeps ownership of the objects it produced.
+    expect(Object.isFrozen(raw)).toBe(false);
+
+    expect(() => {
+      (first.issues as Issue[]).length = 0;
+    }).toThrow();
+    expect(() => {
+      first.issues[0]?.replacements.push({ value: 'mutated' });
+    }).toThrow();
+
+    const again = checker.flush('bad');
+    expect(again).toBe(first);
+    expect(again.issues).toHaveLength(1);
+    expect(again.issues[0]?.ruleId).toBe('r');
+    expect(again.issues[0]?.replacements).toEqual([{ value: 'better' }]);
+    expect(replacements).toEqual([{ value: 'better' }]);
+  });
+
+  it('returns an immutable result through the request() callback', () => {
+    const checker = createChecker(() => [
+      { ...issue('r', 0, 3, 'bad'), replacements: [{ value: 'better' }] },
+    ]);
+    const cb = vi.fn();
+
+    checker.request('bad', cb);
+    vi.advanceTimersByTime(120);
+
+    const delivered = cb.mock.calls[0]?.[0] as CheckResult;
+    expect(Object.isFrozen(delivered.issues)).toBe(true);
+    expect(() => {
+      (delivered.issues as Issue[]).length = 0;
+    }).toThrow();
+    expect(checker.flush('bad').issues).toHaveLength(1);
   });
 });

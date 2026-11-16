@@ -41,21 +41,30 @@ export interface ScoreSignals {
   wordChoice: number;
 }
 
+/**
+ * Build a lookup table with no `Object.prototype`. Without this, malformed
+ * severities such as `'toString'` or `'constructor'` resolve to an inherited
+ * function instead of `undefined`, which silently corrupts numeric sums.
+ */
+function severityWeights(values: Record<Severity, number>): Readonly<Record<Severity, number>> {
+  return Object.assign(Object.create(null), values);
+}
+
 /** Severity weights for clarity: errors that block understanding dominate. */
-const CLARITY_WEIGHT: Readonly<Record<Severity, number>> = {
+const CLARITY_WEIGHT: Readonly<Record<Severity, number>> = severityWeights({
   error: 1,
   warning: 0.8,
   suggestion: 0.3,
   info: 0.1,
-};
+});
 
 /** Severity weights for delivery: style/polish issues count more than clarity. */
-const DELIVERY_WEIGHT: Readonly<Record<Severity, number>> = {
+const DELIVERY_WEIGHT: Readonly<Record<Severity, number>> = severityWeights({
   error: 1,
   warning: 0.7,
   suggestion: 0.5,
   info: 0.3,
-};
+});
 
 /** Alphabetical word tokens, allowing a single internal apostrophe. */
 const WORD_PATTERN = /[A-Za-z]+(?:['’][A-Za-z]+)*/g;
@@ -136,7 +145,9 @@ function weightedIssueCount(issues: Issue[], weights: Readonly<Record<Severity, 
       total += FALLBACK_SEVERITY_WEIGHT;
       continue;
     }
-    total += weights[issue.severity] ?? FALLBACK_SEVERITY_WEIGHT;
+    total += Object.hasOwn(weights, issue.severity)
+      ? (weights[issue.severity] ?? FALLBACK_SEVERITY_WEIGHT)
+      : FALLBACK_SEVERITY_WEIGHT;
   }
   return total;
 }

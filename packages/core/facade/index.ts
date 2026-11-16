@@ -59,10 +59,11 @@ export function createQuillCheck(options: QuillCheckOptions = {}): Checker {
     grammar = NOOP,
     readability = NOOP,
     debounceMs,
+    options: checkOptions,
   } = options;
 
   const check: CheckFunction = (text) => {
-    const ctx: CheckContext = { text, locale, personalDictionary };
+    const ctx: CheckContext = { text, locale, personalDictionary, options: checkOptions };
     return combineIssues(
       runChecker(spell, ctx),
       runChecker(grammar, ctx),
@@ -70,5 +71,19 @@ export function createQuillCheck(options: QuillCheckOptions = {}): Checker {
     );
   };
 
-  return createChecker(check, { debounceMs });
+  return createChecker(check, {
+    debounceMs,
+    // A dictionary or locale change alters the cached checker state. Folding
+    // both into the cache key invalidates old results without needing callers
+    // to remember to invoke clear().
+    cacheKey: () => {
+      let words = '';
+      try {
+        words = personalDictionary.words().join('\u0000');
+      } catch {
+        // A broken injected dictionary must not break checking.
+      }
+      return `${locale}\u0000${words}`;
+    },
+  });
 }

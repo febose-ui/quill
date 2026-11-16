@@ -77,6 +77,7 @@ export function runEngineCheck(context: CheckContext, options: EngineOptions = {
     grammar: (ctx) => runRules(ctx, rules),
     readability: (ctx) => analyzeReadability(ctx.text).issues,
     debounceMs: options.debounceMs,
+    options: context.options,
   });
 
   // `flush` is synchronous and always computes from a fresh facade cache, so
