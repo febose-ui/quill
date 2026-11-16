@@ -79,6 +79,12 @@ describe('syllable counting', () => {
     }
   });
 
+  it('keeps the e pronounced after a sibilant', () => {
+    for (const word of ['boxes', 'watches', 'wishes', 'quizzes']) {
+      expect(countSyllables(word), word).toBe(2);
+    }
+  });
+
   it('counts suffixed silent-e words correctly inside sentenceStats', () => {
     const stats = sentenceStats('She makes tea and hopes he takes it.');
     expect(stats.words).toBe(8);

@@ -303,9 +303,17 @@ export function countSyllables(word: string): number {
 
   if (eIndex > 0 && groups > 1) {
     const beforeE = letters.charAt(eIndex - 1);
+    // After a sibilant the "e" is pronounced ("boxes", "buses", "watches",
+    // "wishes"), so it must not be removed even with an -s suffix.
+    const charBeforeThat = letters.charAt(eIndex - 2);
+    const pronouncedEs =
+      (last === 's' || last === 'd') &&
+      (beforeE === 'x' ||
+        beforeE === 'z' ||
+        (beforeE === 'h' && (charBeforeThat === 'c' || charBeforeThat === 's')));
     // Keep the final "e" in "-le" words ("table", "little") and in "-ee"
     // words ("coffee", "degree").
-    if (beforeE !== 'e' && beforeE !== 'l') {
+    if (beforeE !== 'e' && beforeE !== 'l' && !pronouncedEs) {
       groups--;
     }
   }
