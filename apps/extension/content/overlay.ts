@@ -1,0 +1,248 @@
+/**
+ * Overlay rendering. Underlines are absolutely positioned <div>s drawn in a
+ * separate layer that sits on top of the editor. The user's text nodes and
+ * `<textarea>.value` are NEVER modified.
+ */
+
+import type { Category } from '@quill/core';
+import type { Decoration, DecorationPlan, DecorationRange } from './logic';
+
+interface Rect {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+interface TextPoint {
+  node: Text;
+  offset: number;
+}
+
+const overlayByField = new Map<HTMLElement, HTMLElement>();
+const planByField = new Map<HTMLElement, DecorationPlan>();
+
+const UNDERLINE_HEIGHT = 2;
+
+const CATEGORY_COLORS: Record<Category, string> = {
+  spelling: '#d93025',
+  grammar: '#a50e0e',
+  style: '#8e24aa',
+  punctuation: '#e37400',
+  capitalization: '#1a73e8',
+  readability: '#0f9d58',
+};
+
+function colorFor(category: Category): string {
+  return CATEGORY_COLORS[category] ?? '#d93025';
+}
+
+/** Create (or reuse) the overlay element for a field and attach it to the DOM. */
+function getOrCreateOverlay(field: HTMLElement): HTMLElement {
+  const existing = overlayByField.get(field);
+  if (existing && existing.isConnected) {
+    positionOverlay(existing, field);
+    return existing;
+  }
+
+  const overlay = document.createElement('div');
+  overlay.setAttribute('data-quill-overlay', '');
+  overlay.style.position = 'absolute';
+  overlay.style.pointerEvents = 'none';
+  overlay.style.top = '0';
+  overlay.style.left = '0';
+  overlay.style.zIndex = '2147483647';
+  overlay.style.background = 'transparent';
+  overlay.style.overflow = 'visible';
+
+  positionOverlay(overlay, field);
+  document.body.appendChild(overlay);
+  overlayByField.set(field, overlay);
+  return overlay;
+}
+
+/** Align an overlay to the field's viewport rect, converted to page coords. */
+export function positionOverlay(overlay: HTMLElement, field: HTMLElement): void {
+  const rect = field.getBoundingClientRect();
+  overlay.style.left = `${rect.left + window.scrollX}px`;
+  overlay.style.top = `${rect.top + window.scrollY}px`;
+  overlay.style.width = `${rect.width}px`;
+  overlay.style.height = `${rect.height}px`;
+}
+
+/** Reposition every live overlay (e.g. after scroll or resize). */
+export function repositionAll(): void {
+  overlayByField.forEach((overlay, field) => positionOverlay(overlay, field));
+}
+
+/** Exposed for tests / diagnostics: get a field's overlay, if any. */
+export function getOverlay(field: HTMLElement): HTMLElement | undefined {
+  return overlayByField.get(field);
+}
+
+function createUnderline(decoration: Decoration, rect: Rect): HTMLElement {
+  const el = document.createElement('div');
+  el.setAttribute('data-quill-underline', decoration.issue.ruleId);
+  el.style.position = 'absolute';
+  el.style.pointerEvents = 'none';
+  el.style.left = `${rect.left}px`;
+  el.style.top = `${rect.top + rect.height - UNDERLINE_HEIGHT}px`;
+  el.style.width = `${rect.width}px`;
+  el.style.height = `${UNDERLINE_HEIGHT}px`;
+  el.style.background = colorFor(decoration.issue.category);
+  el.style.borderRadius = '1px';
+  return el;
+}
+
+function toLocalRect(client: DOMRectReadOnly, fieldRect: DOMRect): Rect {
+  return {
+    left: client.left - fieldRect.left,
+    top: client.top - fieldRect.top,
+    width: client.width,
+    height: client.height,
+  };
+}
+
+/** Map an absolute character offset to a text node + offset within `root`. */
+function textPointAt(root: Node, target: number): TextPoint | null {
+  const TEXT_NODE = 3;
+  let consumed = 0;
+  let result: TextPoint | null = null;
+
+  const visit = (node: Node): boolean => {
+    if (node.nodeType === TEXT_NODE) {
+      const text = node.textContent ?? '';
+      if (consumed + text.length >= target) {
+        result = {
+          node: node as Text,
+          offset: Math.max(0, Math.min(text.length, target - consumed)),
+        };
+        return true;
+      }
+      consumed += text.length;
+      return false;
+    }
+    for (const child of Array.from(node.childNodes)) {
+      if (visit(child)) return true;
+    }
+    return false;
+  };
+
+  visit(root);
+  return result;
+}
+
+/** Measure an issue inside a contenteditable using a DOM Range. */
+function measureContentEditable(field: HTMLElement, range: DecorationRange): Rect[] {
+  const start = textPointAt(field, range.start);
+  const end = textPointAt(field, range.end);
+  if (!start || !end) return [];
+
+  const domRange = document.createRange();
+  try {
+    domRange.setStart(start.node, start.offset);
+    domRange.setEnd(end.node, end.offset);
+  } catch {
+    return [];
+  }
+
+  const clientRects = domRange.getClientRects();
+  const fieldRect = field.getBoundingClientRect();
+  const out: Rect[] = [];
+  for (let i = 0; i < clientRects.length; i += 1) {
+    const client = clientRects[i];
+    if (!client || (client.width === 0 && client.height === 0)) continue;
+    out.push(toLocalRect(client, fieldRect));
+  }
+  return out;
+}
+
+/** Measure an issue inside a <textarea> using a hidden mirror element. */
+function measureTextarea(field: HTMLTextAreaElement, range: DecorationRange): Rect[] {
+  const value = field.value;
+  const computed = window.getComputedStyle(field);
+  const mirror = document.createElement('div');
+  mirror.setAttribute('aria-hidden', 'true');
+  mirror.style.position = 'absolute';
+  mirror.style.left = '-9999px';
+  mirror.style.top = '0';
+  mirror.style.visibility = 'hidden';
+  mirror.style.boxSizing = 'border-box';
+  mirror.style.width = `${field.clientWidth || field.offsetWidth || 300}px`;
+  mirror.style.fontFamily = computed.fontFamily;
+  mirror.style.fontSize = computed.fontSize;
+  mirror.style.fontWeight = computed.fontWeight;
+  mirror.style.lineHeight = computed.lineHeight;
+  mirror.style.letterSpacing = computed.letterSpacing;
+  mirror.style.paddingTop = computed.paddingTop;
+  mirror.style.paddingRight = computed.paddingRight;
+  mirror.style.paddingBottom = computed.paddingBottom;
+  mirror.style.paddingLeft = computed.paddingLeft;
+  mirror.style.borderTopWidth = computed.borderTopWidth;
+  mirror.style.borderLeftWidth = computed.borderLeftWidth;
+  mirror.style.whiteSpace = 'pre-wrap';
+  mirror.style.overflowWrap = 'break-word';
+  mirror.style.tabSize = computed.tabSize;
+
+  const mark = document.createElement('span');
+  mark.textContent = value.slice(range.start, range.end) || '\u200b';
+  mirror.appendChild(document.createTextNode(value.slice(0, range.start)));
+  mirror.appendChild(mark);
+  mirror.appendChild(document.createTextNode(value.slice(range.end)));
+
+  document.body.appendChild(mirror);
+  const clientRects = mark.getClientRects();
+  const fieldRect = field.getBoundingClientRect();
+  const out: Rect[] = [];
+  for (let i = 0; i < clientRects.length; i += 1) {
+    const client = clientRects[i];
+    if (!client || (client.width === 0 && client.height === 0)) continue;
+    out.push(toLocalRect(client, fieldRect));
+  }
+  mirror.remove();
+  return out;
+}
+
+function measureDecorationRects(field: HTMLElement, range: DecorationRange): Rect[] {
+  if (field instanceof HTMLTextAreaElement) return measureTextarea(field, range);
+  return measureContentEditable(field, range);
+}
+
+/**
+ * Draw (or redraw) the underline overlay for `field` from a plan.
+ * This only touches the separate overlay layer, never the user's text.
+ */
+export function renderPlan(field: HTMLElement, plan: DecorationPlan): void {
+  planByField.set(field, plan);
+  const overlay = getOrCreateOverlay(field);
+  overlay.replaceChildren();
+
+  for (const decoration of plan.decorations) {
+    for (const rect of measureDecorationRects(field, decoration.range)) {
+      overlay.appendChild(createUnderline(decoration, rect));
+    }
+  }
+}
+
+/** Remove one field's overlay and forget its stored plan. */
+export function removeOverlay(field: HTMLElement): void {
+  const overlay = overlayByField.get(field);
+  if (overlay && overlay.isConnected) overlay.remove();
+  overlayByField.delete(field);
+  planByField.delete(field);
+}
+
+/** Remove every overlay (used by stop()). */
+export function removeAllOverlays(): void {
+  overlayByField.forEach((overlay) => {
+    if (overlay.isConnected) overlay.remove();
+  });
+  overlayByField.clear();
+  planByField.clear();
+}
+
+/** Re-render the last plan for a field (e.g. after layout changes). */
+export function redraw(field: HTMLElement): void {
+  const plan = planByField.get(field);
+  if (plan) renderPlan(field, plan);
+}
