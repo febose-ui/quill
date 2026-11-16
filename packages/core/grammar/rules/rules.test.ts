@@ -299,7 +299,7 @@ describe('individual rules', () => {
 });
 
 describe('bug regressions', () => {
-  it('its-apostrophe ignores the quoted word \'its\' but still flags the possessive', () => {
+  it("its-apostrophe ignores the quoted word 'its' but still flags the possessive", () => {
     const rule = ruleFor('its-apostrophe');
     expect(rule.check(makeContext("The word 'its' is possessive."))).toEqual([]);
     expect(rule.check(makeContext('The "its" here.'))).toEqual([]);

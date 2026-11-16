@@ -94,12 +94,7 @@ function createUnderline(decoration: Decoration, rect: Rect): HTMLElement {
   return el;
 }
 
-function toLocalRect(
-  client: DOMRectReadOnly,
-  fieldRect: DOMRect,
-  scrollX = 0,
-  scrollY = 0,
-): Rect {
+function toLocalRect(client: DOMRectReadOnly, fieldRect: DOMRect, scrollX = 0, scrollY = 0): Rect {
   return {
     left: client.left - fieldRect.left - scrollX,
     top: client.top - fieldRect.top - scrollY,

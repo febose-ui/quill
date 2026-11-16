@@ -9,11 +9,7 @@ describe('sentenceRanges', () => {
   });
 
   it('does not split after dotted initialisms', () => {
-    for (const text of [
-      'The U.S.A. team won.',
-      'He has a Ph.D. degree.',
-      'The U.K. team won.',
-    ]) {
+    for (const text of ['The U.S.A. team won.', 'He has a Ph.D. degree.', 'The U.K. team won.']) {
       expect(sentenceRanges(text), text).toHaveLength(1);
     }
   });
@@ -38,7 +34,7 @@ describe('wordCount', () => {
     expect(wordCount("don't")).toBe(1);
     expect(wordCount('state-of-the-art')).toBe(1);
     expect(wordCount('3.14')).toBe(1);
-    expect(wordCount('A sentence of sixteen don\'t words here now ok.')).toBe(9);
+    expect(wordCount("A sentence of sixteen don't words here now ok.")).toBe(9);
   });
 
   it('does not inflate the long-sentence count for contractions', () => {

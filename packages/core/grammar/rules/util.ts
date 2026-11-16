@@ -208,9 +208,7 @@ export function isAbbreviationDot(text: string, dotIndex: number): boolean {
   const token = (match?.[1] ?? '').toLowerCase();
   if (token === '') return false;
   if (isDottedInitialism(token)) return true;
-  return (
-    SENTENCE_ABBREVIATIONS.has(token) || SENTENCE_ABBREVIATIONS.has(token.replace(/\./g, ''))
-  );
+  return SENTENCE_ABBREVIATIONS.has(token) || SENTENCE_ABBREVIATIONS.has(token.replace(/\./g, ''));
 }
 
 /**
