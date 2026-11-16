@@ -52,6 +52,7 @@ export function startInline(ctx: ContentContext): InlineController {
       accept: (s, r) => { const o = ownerOfCard(); if (o) void accept(o, s, r); },
       dismiss: (s) => { const o = ownerOfCard(); if (o) dismiss(o, s); },
       neverShow: (s) => { const o = ownerOfCard(); if (o) neverShow(o, s); },
+      acceptAll: (category) => { const o = ownerOfCard(); if (o) void fixAll(o, category); },
       addToDictionary: (s) => { void addWord(s.original); },
       explain: async (s) => {
         const o = ownerOfCard();
@@ -224,7 +225,7 @@ export function startInline(ctx: ContentContext): InlineController {
     if (!card || !ui) return;
     const hr = ui.host.getBoundingClientRect();
     origin = { x: hr.left, y: hr.top };
-    card.show(t.s.id, t.sug, t.box, origin, t.s.fixed, pinned);
+    card.show(t.s.id, t.sug, t.box, origin, t.s.fixed, pinned, t.s.full?.score ?? null);
     schedule();
   }
 
@@ -432,7 +433,12 @@ export function startInline(ctx: ContentContext): InlineController {
   on(document, "keydown", (e) => {
     const k = e as KeyboardEvent;
     if (k.key === "Escape" && card?.visible) {
-      hideCard();
+      // Task 7: Esc dismisses the suggestion (and closes the card), rather than
+      // merely hiding it so it pops straight back on the next hover.
+      const s = card.suggestion;
+      const o = ownerOfCard();
+      if (s && o) dismiss(o, s);
+      else hideCard();
       k.preventDefault();
       k.stopPropagation();
     }
