@@ -106,3 +106,67 @@ annotated/legacy DOM extraction, the selection mirror, context-snippet mapping,
 fix planning (unique window, duplicate fallback, refusal on empty spans),
 re-anchoring, truncation, debounced re-checks, stale-result discarding, and an
 automated source scan proving there is no network API usage.
+
+## Google Docs integration — Wave 3 (task Y3)
+
+The task-11 prototype is now mounted and usable from the extension. This section
+records what changed and the boundary of what works.
+
+### What now ships
+
+- `apps/extension/content/gdocsPanel.ts` exports one self-contained entry,
+  `mountGdocsIntegration()`, so the content entry needs a single wiring line
+  (the entry file is owned by another agent and was **not** edited here). The
+  exact line to add to `apps/extension/content/entry.ts` is:
+
+  ```ts
+  import { mountGdocsIntegration } from './gdocsPanel';
+  mountGdocsIntegration();
+  ```
+
+  It is a no-op off `docs.google.com/document/d/<id>`, and `start()`/`stop()`
+  control observation. It never imports the content controller and draws no
+  inline squiggles on the canvas.
+- The existing `createGdocsAdapter` reads the canvas accessibility copy (or the
+  selection mirror), runs an injected local checker, and maps issues to
+  `GdocsIssueView` rows. When no checker is injected the mount uses the existing
+  local `CHECK_REQUEST` message over `chrome.runtime` (never a network call).
+- A fixed-position side panel lists each issue as `before` / `original` /
+  `after` text with its title, message and a Fix button, plus the literal
+  `AI not connected` (`AI_STATUS_LABEL`). Identical snapshots are not
+  re-rendered so the panel cannot feed the adapter's own mutation observer.
+- Fix application (`apps/extension/gdocs/apply.ts`, exported from the gdocs
+  index) now has a real two-step path: (1) build the existing `FixPlan` and try a
+  best-effort synthetic insert through Docs' hidden input sink; (2) when that is
+  blocked, call the local `navigator.clipboard.writeText` (no network) and show
+  a `copy and paste yourself` hint. A missing clipboard API is guarded and
+  still shows the manual hint instead of throwing. The input driver and
+  clipboard are injectable for deterministic tests.
+- Tests use a Docs-like happy-dom canvas fixture and cover read → issue plan →
+  panel render, the copy fallback, the no-clipboard guard, the synthetic-success
+  case, non-Docs gating, panel teardown, and an automated source scan for
+  network / AI-model code. The pre-existing gdocs no-network test also scans
+  the new `apply.ts`.
+
+### What still cannot work (by design)
+
+- **Inline squiggles / hover cards on the canvas** remain infeasible (option 2
+  in the table above). The side panel is the only surface; no DOM range in the
+  document body is decorated.
+- **Reliable synthetic apply.** Current Docs ignores injected keystrokes into
+  its input sink, so the default driver reports "blocked" and the clipboard
+  fallback is the normal outcome. The in-Docs insert is best-effort and is not
+  guaranteed to be undo-safe on every Docs build; the manual paste is the
+  safety net.
+- **Whole-document capture when the accessibility DOM is absent.** Only what
+  Docs exposes in the annotated/legacy DOM (often just visible pages) or the
+  user's current selection can be checked. There is no export endpoint (that
+  would be a forbidden network call), so unfetched or unseen text is not checked.
+- **Long documents** are still capped (`DOCS_LIMITS.maxCheckChars`) and the
+  panel surfaces `truncated` when that happens.
+- **Selector volatility.** Docs is a closed app; when a selector changes,
+  `apps/extension/gdocs/selectors.ts` is the single place to update. These
+  fixtures are happy-dom simulations, not a signed-in live Docs session.
+- **AI features** are unchanged: the only AI-facing output is the literal
+  `AI not connected` label. No model, LLM SDK, or API call exists anywhere in
+  this integration.
