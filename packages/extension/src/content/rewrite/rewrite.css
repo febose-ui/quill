@@ -153,6 +153,11 @@
 .q-rw-status { display: flex; align-items: center; gap: 6px; min-height: 18px; margin: 8px 0 0; font-size: 12px; color: var(--q-text-faint); }
 .q-rw-status .q-rw-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--q-accent); animation: q-rw-pulse 1.1s ease-in-out infinite; }
 @keyframes q-rw-pulse { 50% { opacity: .3; transform: scale(.7); } }
+/* Live token stream: each delta repaints the preview and this badge (Task 1). */
+.q-rw-live { color: var(--q-accent-strong); font-variant-numeric: tabular-nums; }
+.q-rw-live::after { content: ""; display: inline-block; width: 1px; height: 1em; margin-left: 5px; vertical-align: -.15em; background: var(--q-accent); animation: q-rw-blink 1s steps(1) infinite; }
+.q-rw-live-done { color: var(--q-text-faint); }
+.q-rw-live-done::after { content: none; }
 
 .q-rw-error {
   margin-top: 8px; padding: 9px 11px; border-radius: 9px; font-size: 13px;

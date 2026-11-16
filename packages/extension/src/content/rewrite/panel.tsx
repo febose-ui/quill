@@ -16,7 +16,16 @@ function Icon({ def }: { def: IconDef }) {
 // ------------------------------------------------------------------ streaming state
 
 export type RunStatus = "waiting" | "streaming" | "done" | "stopped" | "error";
-export type Run = { status: RunStatus; text: string; error?: string; offline?: boolean };
+export type Run = {
+  status: RunStatus;
+  text: string;
+  error?: string;
+  offline?: boolean;
+  /** Milliseconds from starting the stream to the first visible token (set once). */
+  firstTokenMs?: number;
+  /** Number of delta frames received so far — proof the answer arrives token by token. */
+  chunks: number;
+};
 
 const OFFLINE_RE = /engine is not running|engine isn't running|failed to fetch|ECONNREFUSED/i;
 
@@ -24,18 +33,25 @@ function useStream(streamFn: StreamFn) {
   const [run, setRun] = useState<Run | null>(null);
   const handle = useRef<StreamHandle | null>(null);
   const gen = useRef(0);
+  const startedAt = useRef(0);
   const cancel = () => { gen.current++; handle.current?.cancel(); handle.current = null; };
   const start = useCallback((req: StreamStart) => {
     cancel();
     const g = gen.current;
-    setRun({ status: "waiting", text: "" });
+    startedAt.current = performance.now();
+    setRun({ status: "waiting", text: "", chunks: 0 });
     handle.current = streamFn(req, (m) => {
       if (g !== gen.current) return;
-      if (m.type === "delta") setRun((r) => ({ status: "streaming", text: (r?.text ?? "") + m.delta }));
-      else if (m.type === "done") { handle.current = null; setRun((r) => ({ status: "done", text: r?.text ?? "" })); }
+      if (m.type === "delta") setRun((r) => ({
+        status: "streaming",
+        text: (r?.text ?? "") + m.delta,
+        chunks: (r?.chunks ?? 0) + 1,
+        firstTokenMs: r?.firstTokenMs ?? Math.round(performance.now() - startedAt.current),
+      }));
+      else if (m.type === "done") { handle.current = null; setRun((r) => ({ status: "done", text: r?.text ?? "", chunks: r?.chunks ?? 0, firstTokenMs: r?.firstTokenMs })); }
       else {
         handle.current = null;
-        setRun((r) => ({ status: "error", text: r?.text ?? "", error: m.error, offline: !!m.offline || OFFLINE_RE.test(m.error) }));
+        setRun((r) => ({ status: "error", text: r?.text ?? "", chunks: r?.chunks ?? 0, firstTokenMs: r?.firstTokenMs, error: m.error, offline: !!m.offline || OFFLINE_RE.test(m.error) }));
       }
     });
   }, [streamFn]);
@@ -142,7 +158,7 @@ function ResultView(props: {
   };
 
   return (
-    <div class="q-rw-result" data-status={run.status}>
+    <div class="q-rw-result" data-status={run.status} data-chunks={run.chunks}>
       <div class="q-rw-source">{props.source}</div>
       <div class="q-rw-preview" ref={previewRef} aria-live="polite" aria-busy={live ? "true" : "false"}>
         {run.status === "waiting" && !run.text ? (
@@ -172,8 +188,17 @@ function ResultView(props: {
         <div class="q-rw-error" role="alert"><strong>Couldn't apply it</strong><p>{notice.text}</p></div>
       ) : (
         <div class="q-rw-status">
-          {live && <><span class="q-rw-dot" /> {run.status === "waiting" ? "Thinking…" : "Writing…"}</>}
+          {live && <><span class="q-rw-dot" /> {run.status === "waiting" ? "Thinking…" : (
+            <span class="q-rw-live" data-first-token-ms={run.firstTokenMs ?? ""} data-chunks={run.chunks}>
+              Streaming live{run.firstTokenMs !== undefined && ` · first token ${(run.firstTokenMs / 1000).toFixed(1)}s`} · {run.chunks} {run.chunks === 1 ? "token" : "tokens"}
+            </span>
+          )}</>}
           {run.status === "stopped" && "Stopped."}
+          {run.status === "done" && run.firstTokenMs !== undefined && (
+            <span class="q-rw-live q-rw-live-done" data-first-token-ms={run.firstTokenMs} data-chunks={run.chunks}>
+              Streamed in {run.chunks} {run.chunks === 1 ? "token" : "tokens"} · first at {(run.firstTokenMs / 1000).toFixed(1)}s
+            </span>
+          )}
         </div>
       )}
       <div class="q-rw-actions">
