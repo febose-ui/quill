@@ -624,4 +624,94 @@ describe('content controller', () => {
     deliver({ type: 'CHECK_RESULT', requestId: request.requestId, issues: [sampleIssue()] });
     expect(getOverlay(textarea)).toBeUndefined();
   });
+
+  it('unregisters an editor removed from the DOM and clears its overlay, card and active state', async () => {
+    const editor = makeGmailCompose('teh cat');
+    start();
+    const stopObserving = observeGmailCompose((el) => registerEditor(el));
+    const check = messagesOfType('CHECK_REQUEST')[0] as SentMessage;
+    deliver({ type: 'CHECK_RESULT', requestId: check.requestId, issues: [fixableIssue()] });
+
+    expect(getOverlay(editor)).toBeDefined();
+    expect(document.querySelector('.quill-suggestion-card')).not.toBeNull();
+
+    // Gmail closes the compose by detaching its whole subtree. The controller's
+    // own MutationObserver must notice and unregister the editor on its own -
+    // no explicit unregisterEditor() call here.
+    editor.parentElement?.remove();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(getOverlay(editor)).toBeUndefined();
+    expect(document.querySelector('.quill-suggestion-card')).toBeNull();
+    expect(document.querySelector('[data-quill-overlay]')).toBeNull();
+
+    // A late CHECK_RESULT for the removed editor cannot resurrect its state.
+    deliver({ type: 'CHECK_RESULT', requestId: check.requestId, issues: [fixableIssue()] });
+    expect(getOverlay(editor)).toBeUndefined();
+    expect(document.querySelector('.quill-suggestion-card')).toBeNull();
+
+    // A freshly opened compose still works after the previous one was removed.
+    const editor2 = makeGmailCompose('new body');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    editor2.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    expect(messagesOfType('CHECK_REQUEST').some((m) => m.text === 'new body')).toBe(true);
+
+    stopObserving();
+    stop();
+  });
+
+  it('does not steal the active field from the focused compose when a second editor registers', () => {
+    document.body.innerHTML =
+      '<div class="ark-apa-container">' +
+      '<div id="a" aria-label="Message Body" contenteditable="true">A body</div>' +
+      '</div>' +
+      '<div class="ark-apa-container">' +
+      '<div id="b" aria-label="Message Body" contenteditable="true">B body</div>' +
+      '</div>';
+    const a = document.getElementById('a') as HTMLElement;
+    const b = document.getElementById('b') as HTMLElement;
+
+    // The user is typing in compose A when the page (and observers) load.
+    a.focus();
+    expect(document.activeElement).toBe(a);
+
+    start();
+    expect(messagesOfType('CHECK_REQUEST')).toHaveLength(1);
+    expect(messagesOfType('CHECK_REQUEST')[0]).toMatchObject({ text: 'A body' });
+
+    // The Gmail observer reports both editors. Registering the unfocused
+    // editor B must not move checks/overlays/cards away from A.
+    const stopObserving = observeGmailCompose((el) => registerEditor(el));
+
+    expect(document.activeElement).toBe(a);
+    expect(messagesOfType('CHECK_REQUEST')).toHaveLength(1);
+    expect(messagesOfType('CHECK_REQUEST')[0]).toMatchObject({ text: 'A body' });
+    expect(messagesOfType('EDITOR_TEXT')).toHaveLength(1);
+    expect(messagesOfType('EDITOR_TEXT')[0]).toMatchObject({ text: 'A body' });
+
+    const check = messagesOfType('CHECK_REQUEST')[0] as SentMessage;
+    deliver({ type: 'CHECK_RESULT', requestId: check.requestId, issues: [fixableIssue()] });
+    expect(getOverlay(a)).toBeDefined();
+    expect(getOverlay(b)).toBeUndefined();
+
+    stopObserving();
+    stop();
+  });
+
+  it('promotes a newly registered editor that already owns focus', () => {
+    const first = makeTextarea('first');
+    const second = makeTextarea('second');
+    start();
+    first.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    expect(messagesOfType('CHECK_REQUEST')).toHaveLength(1);
+    expect(messagesOfType('CHECK_REQUEST')[0]).toMatchObject({ text: 'first' });
+
+    // The browser focuses the second field before the observer registers it.
+    second.focus();
+    expect(document.activeElement).toBe(second);
+    registerEditor(second);
+
+    expect(messagesOfType('CHECK_REQUEST')).toHaveLength(2);
+    expect(messagesOfType('CHECK_REQUEST')[1]).toMatchObject({ text: 'second' });
+  });
 });

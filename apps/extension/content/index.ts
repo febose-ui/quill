@@ -146,16 +146,38 @@ function setActiveField(field: HTMLElement): void {
   broadcastEditorText(field);
 }
 
+/** True when `field` itself or a descendant currently owns DOM focus. */
+function fieldHasFocus(field: HTMLElement): boolean {
+  const active = document.activeElement;
+  return active !== null && (field === active || field.contains(active));
+}
+
 /**
  * Register an editor discovered by an external observer (e.g. the Gmail
  * compose observer) with this controller. Native detection and observers may
- * both find the same element; registering it is idempotent and the element is
- * made active so checks/overlays/cards work immediately.
+ * both find the same element; registering it is idempotent.
+ *
+ * Gmail can keep several compose windows open at once. A newly observed editor
+ * must not steal the active field from an editor the user is actually typing
+ * in: only promote it when it already owns focus, or when there is no live
+ * active field. Otherwise it is remembered (for later focus/removal handling)
+ * without moving checks, underlines or cards onto it.
  */
 export function registerEditor(el: HTMLElement): void {
   knownFields.add(el);
   if (activeField === el) return;
-  setActiveField(el);
+
+  const incomingFocused = fieldHasFocus(el);
+  const active = activeField;
+  const activeIsLive = active !== null && active.isConnected;
+
+  if (activeIsLive && active !== null && fieldHasFocus(active) && !incomingFocused) {
+    // A different, focused editor owns the active field. Register this one
+    // without hijacking the user's current compose.
+    return;
+  }
+
+  if (!activeIsLive || incomingFocused) setActiveField(el);
 }
 
 /**
@@ -259,6 +281,22 @@ function registerField(field: HTMLElement): void {
   knownFields.add(field);
 }
 
+/**
+ * Drop state for any registered editor that has been detached from the DOM
+ * (e.g. Gmail closing/discarding a compose or an SPA navigation). This clears
+ * its overlay, suggestion card, cached issues and pending checks; if it was the
+ * active field, `unregisterEditor` also resets the active field so a later
+ * result cannot resurrect an orphaned editor.
+ */
+function unregisterDetachedFields(): void {
+  for (const field of Array.from(knownFields)) {
+    if (!field.isConnected) unregisterEditor(field);
+  }
+  // An editor focused before native detection may be active without ever
+  // having been added to knownFields; cover that case too.
+  if (activeField && !activeField.isConnected) unregisterEditor(activeField);
+}
+
 function onMutation(records: MutationRecord[]): void {
   for (const record of records) {
     record.addedNodes.forEach((node) => {
@@ -267,6 +305,9 @@ function onMutation(records: MutationRecord[]): void {
       findEditableFields(node).forEach(registerField);
     });
   }
+  // A removal anywhere in the observed subtree can detach a compose editor.
+  // Re-check connectivity of everything we track after each mutation batch.
+  unregisterDetachedFields();
 }
 
 function onViewportChange(): void {
