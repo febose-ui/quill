@@ -471,3 +471,15 @@ File ownership below is DISJOINT. Do not edit any file owned by another task.
 - **Allowed:** `packages/core/readability/**`.
 - **Acceptance:** regression tests for makes/takes/gives/moves/uses/hopes and the
   existing Flesch reference still within tolerance; `pnpm check`.
+
+### Y8 single TypeScript engine for Mac
+- **Goal:** SPEC §2.2 requires all checking to be deterministic TypeScript.
+  Y5 added a duplicate Rust rule engine in the Tauri shell. Remove it: the Rust
+  side may only read the system selection through the local Swift helper. The
+  webview must compute issues and insights with the real `@quill/core` modules
+  (engine, analytics, scoring, tone, goals, insights) in TypeScript.
+- **Allowed:** `apps/mac/webview/**`, `apps/mac/shell/src-tauri/src/commands.rs`,
+  `apps/mac/shell/src-tauri/src/main.rs`.
+- **Acceptance:** no rule/checking logic remains in Rust; webview tests prove
+  local TS checks produce issues/insights; `cargo check` and `cargo test` pass;
+  `pnpm check` passes.
