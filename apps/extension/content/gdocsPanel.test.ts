@@ -113,6 +113,96 @@ describe('Google Docs integration panel', () => {
     expect(hint.textContent).toContain('copy and paste yourself');
   });
 
+  it('copies only the bare replacement when the plan widened to a unique window', async () => {
+    const text = 'the quick brown fox the lazy dog';
+    const doc = new Window({ url: DOCS_URL }).document as unknown as Document;
+    doc.body.innerHTML =
+      '<div class="kix-canvas-tile-content"><svg><g role="paragraph">' +
+      `<rect aria-label="${text}"></rect>` +
+      '</g></svg></div>';
+    const issue: Issue = {
+      ruleId: 'capitalization',
+      category: 'capitalization',
+      severity: 'warning',
+      title: 'Lowercase sentence start',
+      message: 'Capitalise the first word.',
+      start: 20,
+      end: 23,
+      original: 'the',
+      replacements: [{ value: 'The' }],
+    };
+    const clipboard = makeClipboard();
+    const handle = mountGdocsIntegration({
+      doc,
+      url: DOCS_URL,
+      check: () => [issue],
+      clipboard,
+      inputDriver: () => false,
+      start: false,
+    });
+    activeHandles.push(handle);
+
+    expect(handle.start()).toBe(true);
+    await vi.waitFor(() => expect(handle.snapshot).not.toBeNull());
+    const view = handle.snapshot!.issues[0]!;
+    expect(view.original).toBe('the');
+
+    // The plan widened the ambiguous "the" into the unique window "the lazy".
+    const plan = buildFixPlan(handle.snapshot!.text, view.start, view.end, view.replacement!);
+    expect(plan).toMatchObject({ query: 'the lazy', replacementText: 'The lazy' });
+
+    (doc.querySelector('[data-quill-gdocs-fix]') as HTMLButtonElement).click();
+    await vi.waitFor(() => expect(clipboard.writeText).toHaveBeenCalled());
+    // Copy only the word so following the "select the original" hint cannot
+    // duplicate the context word ("The lazy lazy dog").
+    expect(clipboard.writeText).toHaveBeenCalledWith('The');
+    const hint = doc.querySelector('[data-quill-gdocs-hint]') as HTMLElement;
+    expect(hint.textContent).toContain('Copied "The"');
+    expect(hint.textContent).not.toContain('The lazy');
+  });
+
+  it('names the bare original and replacement in the manual hint for a widened plan', async () => {
+    const text = 'the quick brown fox the lazy dog';
+    const doc = new Window({ url: DOCS_URL }).document as unknown as Document;
+    doc.body.innerHTML =
+      '<div class="kix-canvas-tile-content"><svg><g role="paragraph">' +
+      `<rect aria-label="${text}"></rect>` +
+      '</g></svg></div>';
+    const issue: Issue = {
+      ruleId: 'capitalization',
+      category: 'capitalization',
+      severity: 'warning',
+      title: 'Lowercase sentence start',
+      message: 'Capitalise the first word.',
+      start: 20,
+      end: 23,
+      original: 'the',
+      replacements: [{ value: 'The' }],
+    };
+    const handle = mountGdocsIntegration({
+      doc,
+      url: DOCS_URL,
+      check: () => [issue],
+      clipboard: null,
+      inputDriver: () => false,
+      start: false,
+    });
+    activeHandles.push(handle);
+
+    expect(handle.start()).toBe(true);
+    await vi.waitFor(() => expect(handle.snapshot).not.toBeNull());
+    (doc.querySelector('[data-quill-gdocs-fix]') as HTMLButtonElement).click();
+
+    await vi.waitFor(() => {
+      const hint = doc.querySelector('[data-quill-gdocs-hint]') as HTMLElement;
+      expect(hint.hidden).toBe(false);
+    });
+    const hint = doc.querySelector('[data-quill-gdocs-hint]') as HTMLElement;
+    expect(hint.textContent).toContain('Select "the"');
+    expect(hint.textContent).toContain('"The"');
+    expect(hint.textContent).not.toContain('The lazy');
+  });
+
   it('shows the manual hint without throwing when there is no clipboard API', async () => {
     const { doc, handle } = fixture(DOCS_URL, {
       inputDriver: () => false,

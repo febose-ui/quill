@@ -7,9 +7,9 @@
  * or any messaging code; the lead supplies `check` when wiring the extension.
  */
 import type { Issue } from '@quill/core';
-import { AI_STATUS_LABEL, DOCS_LIMITS, DOCS_TIMING } from './selectors';
+import { AI_STATUS_LABEL, DOCS_LIMITS, DOCS_SELECTORS, DOCS_TIMING } from './selectors';
 import { detectGdocsMode } from './detect';
-import { readDomText, readSelectionText } from './text';
+import { readDomText, readSelectionText, textEventTarget } from './text';
 import { buildIssueViews, truncateForCheck } from './logic';
 import type { GdocsIssueView } from './logic';
 
@@ -54,6 +54,8 @@ export function createGdocsAdapter(options: GdocsAdapterOptions): GdocsAdapter {
   let observer: MutationObserver | null = null;
   let generation = 0;
   let running = false;
+  let iframeDoc: Document | null = null;
+  let frameEl: HTMLIFrameElement | null = null;
 
   const refresh = async (): Promise<GdocsSnapshot | null> => {
     const currentGeneration = generation;
@@ -89,7 +91,14 @@ export function createGdocsAdapter(options: GdocsAdapterOptions): GdocsAdapter {
       issues: buildIssueViews(chunk.text, Array.isArray(raw) ? raw : []),
       aiStatus: AI_STATUS_LABEL,
     };
-    options.onSnapshot(snapshot);
+    // A throwing consumer callback must not turn the fire-and-forget
+    // `void refresh()` calls in start()/scheduleRefresh() into unhandled
+    // promise rejections. Callers that await refresh() still get the snapshot.
+    try {
+      options.onSnapshot(snapshot);
+    } catch {
+      // Swallow consumer errors: they are outside the adapter's responsibility.
+    }
     return snapshot;
   };
 
@@ -102,6 +111,36 @@ export function createGdocsAdapter(options: GdocsAdapterOptions): GdocsAdapter {
     }, DOCS_TIMING.activityReadMs);
   };
 
+  /**
+   * Docs mirrors the selection into a hidden same-origin iframe and dispatches
+   * `selectionchange` on that document, which does not bubble to the top one.
+   * Listen on the iframe document too when it is accessible. The iframe may be
+   * added or replaced later, so this is re-run on DOM mutations and on load.
+   * Any failure (cross-origin, not yet loaded) degrades to the top-document
+   * listener only - it never throws.
+   */
+  const attachFrameSelectionListener = (): void => {
+    try {
+      const currentFrame = doc.querySelector<HTMLIFrameElement>(DOCS_SELECTORS.textEventIframe);
+      if (currentFrame && currentFrame !== frameEl) {
+        frameEl?.removeEventListener('load', onFrameLoad);
+        frameEl = currentFrame;
+        frameEl.addEventListener('load', onFrameLoad);
+      }
+      const target = textEventTarget(doc);
+      if (!target || target.doc === iframeDoc) return;
+      if (iframeDoc) iframeDoc.removeEventListener('selectionchange', scheduleRefresh);
+      iframeDoc = target.doc;
+      iframeDoc.addEventListener('selectionchange', scheduleRefresh);
+    } catch {
+      // Keep the top-document listener; iframe listening is best-effort.
+    }
+  };
+
+  const onFrameLoad = (): void => {
+    attachFrameSelectionListener();
+  };
+
   const start = (): boolean => {
     if (running) return true;
     if (detectGdocsMode(url) !== 'document') return false;
@@ -109,10 +148,14 @@ export function createGdocsAdapter(options: GdocsAdapterOptions): GdocsAdapter {
     generation += 1;
     const target: Node | null = doc.body ?? doc.documentElement;
     if (target) {
-      observer = new MutationObserver(scheduleRefresh);
+      observer = new MutationObserver(() => {
+        scheduleRefresh();
+        if (running) attachFrameSelectionListener();
+      });
       observer.observe(target, { childList: true, characterData: true, subtree: true });
     }
     doc.addEventListener('selectionchange', scheduleRefresh);
+    attachFrameSelectionListener();
     void refresh();
     return true;
   };
@@ -128,6 +171,12 @@ export function createGdocsAdapter(options: GdocsAdapterOptions): GdocsAdapter {
     observer?.disconnect();
     observer = null;
     doc.removeEventListener('selectionchange', scheduleRefresh);
+    if (iframeDoc) {
+      iframeDoc.removeEventListener('selectionchange', scheduleRefresh);
+      iframeDoc = null;
+    }
+    frameEl?.removeEventListener('load', onFrameLoad);
+    frameEl = null;
   };
 
   return {

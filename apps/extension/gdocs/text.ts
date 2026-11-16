@@ -50,7 +50,11 @@ export function readDomText(doc: Document): DomRead | null {
         (run) => run.getAttribute('aria-label') ?? '',
       ).join(''),
     );
-    return { source: 'dom-annotated', text: normalizeDocText(paragraphs.join('\n')) };
+    const text = normalizeDocText(paragraphs.join('\n'));
+    if (text) return { source: 'dom-annotated', text };
+    // Selector drift: the group matched but the runs no longer carry readable
+    // text. Do not return an empty annotated result - that would block the
+    // legacy renderer (and the adapter's selection fallback). Fall through.
   }
 
   const looseRuns = doc.querySelectorAll(DOCS_SELECTORS.annotatedRunLoose);
@@ -64,7 +68,8 @@ export function readDomText(doc: Document): DomRead | null {
       }
       paragraphs[paragraphs.length - 1]! += run.getAttribute('aria-label') ?? '';
     }
-    return { source: 'dom-annotated', text: normalizeDocText(paragraphs.join('\n')) };
+    const text = normalizeDocText(paragraphs.join('\n'));
+    if (text) return { source: 'dom-annotated', text };
   }
 
   const legacyParagraphs = doc.querySelectorAll(DOCS_SELECTORS.legacyParagraph);
@@ -75,17 +80,21 @@ export function readDomText(doc: Document): DomRead | null {
         ? Array.from(words, (word) => word.textContent ?? '').join('')
         : (paragraph.textContent ?? '');
     });
-    return { source: 'dom-legacy', text: normalizeDocText(paragraphs.join('\n')) };
+    const text = normalizeDocText(paragraphs.join('\n'));
+    if (text) return { source: 'dom-legacy', text };
   }
 
   const legacyLines = doc.querySelectorAll(DOCS_SELECTORS.legacyLine);
   if (legacyLines.length > 0) {
-    return {
-      source: 'dom-legacy',
-      text: normalizeDocText(Array.from(legacyLines, (line) => line.textContent ?? '').join('\n')),
-    };
+    const text = normalizeDocText(
+      Array.from(legacyLines, (line) => line.textContent ?? '').join('\n'),
+    );
+    if (text) return { source: 'dom-legacy', text };
   }
 
+  // No strategy yielded readable text. Returning null (rather than an empty
+  // annotated result) is the drift signal that lets the adapter fall back to
+  // the selection mirror.
   return null;
 }
 

@@ -124,6 +124,67 @@ describe('createGdocsAdapter', () => {
     expect(snapshots).toHaveLength(count);
   });
 
+  it('falls back to the legacy DOM when annotated runs are unreadable', async () => {
+    const { adapter, snapshots } = setup(`
+      <div class="kix-canvas-tile-content"><svg><g role="paragraph"><rect></rect></g></svg></div>
+      <div class="kix-paragraphrenderer">
+        <span class="kix-wordhtmlgenerator-word-node">Hello</span>
+      </div>`);
+    expect(adapter.start()).toBe(true);
+    await vi.waitFor(() => expect(snapshots).toHaveLength(1));
+    expect(snapshots[0]!.source).toBe('dom-legacy');
+    expect(snapshots[0]!.text).toBe('Hello');
+    adapter.stop();
+  });
+
+  it('does not emit an unhandled rejection when onSnapshot throws', async () => {
+    const doc = new Window({ url: DOCS_URL }).document as unknown as Document;
+    doc.body.innerHTML = ANNOTATED;
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+    try {
+      const adapter = createGdocsAdapter({
+        doc,
+        url: DOCS_URL,
+        check: () => [],
+        onSnapshot: () => {
+          throw new Error('boom');
+        },
+      });
+      expect(adapter.start()).toBe(true);
+      await new Promise((resolve) => setTimeout(resolve, DOCS_TIMING.activityReadMs + 100));
+      expect(unhandled).not.toHaveBeenCalled();
+      adapter.stop();
+      // A caller that awaits refresh() still gets the snapshot.
+      await expect(adapter.refresh()).resolves.toMatchObject({ source: 'dom-annotated' });
+    } finally {
+      process.off('unhandledRejection', unhandled);
+    }
+  });
+
+  it('refreshes on selectionchange inside the Docs hidden iframe', async () => {
+    const { doc, adapter, check, snapshots } = setup(
+      '<iframe class="docs-texteventtarget-iframe"></iframe>',
+    );
+    const frameDoc = doc.querySelector('iframe')!.contentDocument!;
+    frameDoc.body.innerHTML = '<div contenteditable="true">teh</div>';
+
+    expect(adapter.start()).toBe(true);
+    await vi.waitFor(() => expect(snapshots).toHaveLength(1));
+    expect(snapshots[0]!.source).toBe('selection');
+
+    const before = check.mock.calls.length;
+    frameDoc.dispatchEvent(new frameDoc.defaultView!.Event('selectionchange'));
+    await vi.waitFor(() => expect(check.mock.calls.length).toBeGreaterThan(before));
+
+    // The iframe listener is detached on stop().
+    adapter.stop();
+    const afterStop = check.mock.calls.length;
+    frameDoc.dispatchEvent(new frameDoc.defaultView!.Event('selectionchange'));
+    await new Promise((resolve) => setTimeout(resolve, DOCS_TIMING.activityReadMs + 100));
+    expect(check.mock.calls.length).toBe(afterStop);
+  });
+
   it('discards a stale check result after stop()', async () => {
     const { adapter, check, snapshots } = setup(ANNOTATED);
     let resolveFirst: ((issues: Issue[]) => void) | null = null;
