@@ -8,6 +8,7 @@ export interface CardActions {
   accept(s: Suggestion, replacement: string): void;
   dismiss(s: Suggestion): void;
   neverShow(s: Suggestion): void;
+  acceptAll(category: Suggestion["category"]): void;
   addToDictionary(s: Suggestion): void;
   explain(s: Suggestion): Promise<string | null>;
   openPanel(): void;
@@ -24,6 +25,7 @@ export class HoverCard {
   private token = 0;
   private hideTimer: ReturnType<typeof setTimeout> | null = null;
   private removeTimer: ReturnType<typeof setTimeout> | null = null;
+  private score: number | null = null;
 
   constructor(private layer: HTMLElement, private actions: CardActions) {
     this.el = h("div", { class: "q-card", role: "dialog", "aria-live": "polite" });
@@ -33,6 +35,21 @@ export class HoverCard {
     for (const t of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"]) this.el.addEventListener(t, (e) => e.stopPropagation());
     this.el.addEventListener("mouseenter", () => { this.hovered = true; this.cancelHide(); actions.hoverChange(true); });
     this.el.addEventListener("mouseleave", () => { this.hovered = false; actions.hoverChange(false); });
+    // Keyboard: Tab accepts the top fix, Esc dismisses (Task 7).
+    this.el.addEventListener("keydown", (e) => {
+      const s = this.suggestion;
+      if (!s) return;
+      if (e.key === "Tab") {
+        if (!s.replacements.length) return;
+        e.preventDefault();
+        e.stopPropagation();
+        actions.accept(s, s.replacements[0]);
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        actions.dismiss(s);
+      }
+    });
   }
 
   get visible(): boolean {
@@ -44,9 +61,10 @@ export class HoverCard {
   }
 
   /** Show for `s`, anchored under the viewport box `anchor`. `fixed` = owner field is in a fixed container. */
-  show(ownerId: string, s: Suggestion, anchor: Box, origin: { x: number; y: number }, fixed: boolean, pinned = false) {
+  show(ownerId: string, s: Suggestion, anchor: Box, origin: { x: number; y: number }, fixed: boolean, pinned = false, score: number | null = null) {
     this.cancelHide();
     if (this.removeTimer) { clearTimeout(this.removeTimer); this.removeTimer = null; }
+    this.score = score;
     const same = this.isFor(ownerId, s);
     this.pinned = pinned || (same && this.pinned);
     if (!same) {
@@ -103,6 +121,9 @@ export class HoverCard {
       h("span", { class: "q-dot", "aria-hidden": "true" }),
       h("span", { class: "q-card-title" }, s.title),
       h("span", { class: "q-card-cat" }, meta.label),
+      this.score !== null
+        ? h("span", { class: "q-card-score", title: "Your document score", "data-testid": "card-score" }, `Score ${this.score}`)
+        : null,
     ));
 
     if (s.replacements.length) {
@@ -140,6 +161,14 @@ export class HoverCard {
     }, "Never show this again");
     never.addEventListener("click", () => a.neverShow(s));
     actions.appendChild(never);
+    if (s.category === "correctness") {
+      const all = h("button", {
+        class: "q-btn q-btn-ghost q-accept-all", type: "button", "data-act": "accept-all",
+        title: "Accept all correctness fixes in this field (safe category)",
+      }, "Accept all correctness");
+      all.addEventListener("click", () => a.acceptAll(s.category));
+      actions.appendChild(all);
+    }
     if (s.category === "correctness" && isSingleWord(s.original)) {
       const dict = h("button", { class: "q-btn", type: "button", "data-act": "dictionary" }, "Add to dictionary");
       dict.addEventListener("click", () => a.addToDictionary(s));
