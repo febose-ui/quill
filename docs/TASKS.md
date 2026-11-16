@@ -491,3 +491,30 @@ File ownership below is DISJOINT. Do not edit any file owned by another task.
 - **Acceptance:** no rule/checking logic remains in Rust; webview tests prove
   local TS checks produce issues/insights; `cargo check` and `cargo test` pass;
   `pnpm check` passes.
+
+---
+
+## Bug sweep — read-only reviews, then fixes
+
+Each R-task is READ-ONLY and owns exactly one report file. It must find concrete,
+reproducible bugs with file:line evidence and a proposed fix. No speculative
+style nits.
+
+- **R1 core algorithms** — `packages/core/{spell,grammar,readability}/**`.
+  Report `docs/BUGS-core-algorithms.md`.
+- **R2 core infrastructure** — `packages/core/{cache,facade,engine,analytics,scoring,tone,goals,insights,ai}/**` and `src/types.ts`.
+  Report `docs/BUGS-core-infra.md`.
+- **R3 extension background** — `apps/extension/{background,engine,shared}/**`.
+  Report `docs/BUGS-background.md`.
+- **R4 extension UI** — `apps/extension/{content,cards,popup,sidepanel}/**`.
+  Report `docs/BUGS-extension-ui.md`.
+- **R5 extension adapters** — `apps/extension/{gmail,gdocs,rewrite}/**`.
+  Report `docs/BUGS-adapters.md`.
+- **R6 Mac app** — `apps/mac/**` (TS, Rust, Swift, webview).
+  Report `docs/BUGS-mac.md`.
+- **R7 integration/build** — manifest, `scripts/build.mjs`, owned-file
+  boundaries, message-contract consistency, cross-package wiring.
+  Report `docs/BUGS-integration.md`.
+- **R8 privacy/folder rules** — verify no network/AI/telemetry, no secrets, no
+  out-of-repo access, no folder-rule violations in any shipped source.
+  Report `docs/BUGS-privacy.md`.
