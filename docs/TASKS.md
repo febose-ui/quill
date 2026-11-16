@@ -1,0 +1,208 @@
+# Quill v2 — Task board
+
+Read `docs/SPEC.md` first. It is the contract. The rules in its §2 apply to every
+task, including the folder rules and the no-AI rule.
+
+Legend: **Deps** are tasks whose public API must exist before this task can
+compile against it. In the first wave every agent works from the same scaffold
+commit and codes against the contracts in `docs/SPEC.md` §4–5, so deps are
+interfaces, not running code.
+
+---
+
+## Wave 1 — the 15 launch tasks
+
+### 1. core-spell
+
+- **Goal:** Offline spell checker using `nspell` with `en-GB` and `en-US`
+  Hunspell dictionaries bundled from the `dictionary-en-*` packages. Exposes
+  `createSpellChecker(locale?)` per SPEC §5. Skips words in the personal
+  dictionary; emits `spelling` issues with suggestions via `nspell.suggest`.
+- **Allowed files:** `packages/core/spell/**` only.
+- **Acceptance tests:** real misspellings found in both locales; correctly
+  spelt words and personal-dictionary words skipped; suggestions non-empty for
+  a known misspelling; issue offsets slice the original text; no network call
+  (no `fetch` anywhere in the folder). `pnpm check` passes.
+- **Deps:** none (uses `@quill/core` types from scaffold).
+
+### 2. core-grammar
+
+- **Goal:** Declarative rule engine: `runRules`, `createEngine`, `sortIssues`,
+  `dedupeIssues` per SPEC §5. Must handle overlapping issues deterministically
+  and never mutate the input context.
+- **Allowed files:** `packages/core/grammar/engine/**` only.
+- **Acceptance tests:** runs a fixture rule set; overlaps resolved by priority
+  (error > warning > suggestion > info, then longer match); duplicate issues
+  removed; output sorted by `start`; empty rule list returns `[]`; `pnpm check`.
+- **Deps:** none.
+
+### 3. core-rules
+
+- **Goal:** 25+ grammar and style rules using the `Rule` type: repeated words,
+  passive voice, long sentences, weak words, punctuation and capitalisation,
+  plus common grammar/confused-word rules. Export `allRules` and groups.
+- **Allowed files:** `packages/core/grammar/rules/**` only.
+- **Acceptance tests:** at least 25 distinct exported rules (assert count);
+  each rule has a test proving a positive and a negative case with exact
+  offsets; no `any`; `pnpm check`.
+- **Deps:** `@quill/core` types (engine rules are data, no runtime import needed).
+
+### 4. core-readability
+
+- **Goal:** Sentence/word/syllable statistics and Flesch Reading Ease +
+  Flesch–Kincaid grade, plus `analyzeReadability(text)` emitting `readability`
+  issues for very hard-to-read passages.
+- **Allowed files:** `packages/core/readability/**` only.
+- **Acceptance tests:** known reference text yields expected Flesch score
+  (tolerance +/-1); handles empty text, one word, abbreviations, and newlines
+  without NaN/Infinity; issue offsets valid; `pnpm check`.
+- **Deps:** none.
+
+### 5. core-ai-slot
+
+- **Goal:** Create exactly `packages/core/ai/Provider.ts` with the `Provider`
+  interface (`rewrite(text, style)`, `tone(text)`) and `NullProvider` returning
+  `"AI not connected"`. Plus a test. Nothing else — no SDKs, no models, no
+  network code, no other files.
+- **Allowed files:** `packages/core/ai/**` only.
+- **Acceptance tests:** `NullProvider.rewrite/tone` resolve to the exact string
+  "AI not connected"; grep-style review shows no HTTP/SDK/AI imports; `pnpm
+check`.
+- **Deps:** none.
+
+### 6. core-perf
+
+- **Goal:** `createChecker(check, options?): Checker` with debouncing (~120 ms,
+  newest wins), results cache keyed by text, and incremental re-check of an
+  unchanged prefix. No timers left running after `clear()`.
+- **Allowed files:** `packages/core/cache/**` only.
+- **Acceptance tests:** fake-timer debounce test; identical text served from
+  cache; unchanged prefix not re-checked; `clear()` prevents stale callbacks;
+  `pnpm check`.
+- **Deps:** none.
+
+### 7. ext-underline
+
+- **Goal:** Content script that finds `<textarea>`, `[contenteditable]`, and
+  Gmail's editor, tracks focus/selection, requests checks from the background,
+  and underlines issues with an overlay that never changes the user's text.
+  Export pure `buildDecorationPlan` / `issueToRange` from `logic.ts`.
+- **Allowed files:** `apps/extension/content/**` only.
+- **Acceptance tests:** happy-dom tests for identifying editable fields and
+  computing decoration ranges from issues; overlay is `pointer-events:none`;
+  sends `CHECK_REQUEST` with the contract shape; no direct model/engine import;
+  `pnpm check`.
+- **Deps:** `@quill/core` types and `@quill/extension/shared/messages`.
+
+### 8. ext-cards
+
+- **Goal:** Suggestion cards anchored near an underlined issue with Accept,
+  Ignore, and "Add to dictionary" actions that send the contract messages.
+  Show "AI not connected" in the rewrite area.
+- **Allowed files:** `apps/extension/cards/**` only.
+- **Acceptance tests:** happy-dom tests render a card for a sample issue;
+  accept/ignore/add fire the right message types; keyboard Escape closes;
+  `pnpm check`.
+- **Deps:** `@quill/core` types and shared messages.
+
+### 9. ext-popup
+
+- **Goal:** Extension popup + options page: enable/disable, locale (en-GB /
+  en-US), check toggles, personal dictionary add/remove, all persisted through
+  `chrome.storage` via the background messages. Clear "AI not connected" note.
+- **Allowed files:** `apps/extension/popup/**` only.
+- **Acceptance tests:** happy-dom tests for settings load/save and dictionary
+  add/remove using the contract messages; `pnpm check`.
+- **Deps:** shared messages contract.
+
+### 10. ext-gmail
+
+- **Goal:** Gmail compose integration: detect the compose editor (`div[aria-label="Message Body"]`
+  / `.ark-apa-container` / contenteditable inside Gmail), observe it for
+  navigation, and feed it to the generic underline layer. Must not rely on
+  outside selectors or private Gmail APIs.
+- **Allowed files:** `apps/extension/gmail/**` only.
+- **Acceptance tests:** happy-dom tests against a Gmail-like fixture for
+  `isGmailCompose` and `observeGmailCompose`; README documents the approach;
+  `pnpm check`.
+- **Deps:** shared messages contract; may import helpers from
+  `apps/extension/content` **only if** they exist (optional; prefer standalone).
+
+### 11. ext-gdocs
+
+- **Goal:** Research Google Docs support (it paints text on a canvas, so normal
+  DOM underlining fails) and prototype the best offline option. Write the
+  reasoning, options considered, and chosen approach in `docs/DECISIONS.md`.
+- **Allowed files:** `apps/extension/gdocs/**` and `docs/DECISIONS.md` only.
+- **Acceptance tests:** working prototype with tests; `docs/DECISIONS.md`
+  explains why the approach was chosen and its limits; no network calls;
+  `pnpm check`.
+- **Deps:** `@quill/core` types.
+
+### 12. mac-shell
+
+- **Goal:** Tauri menu-bar app scaffold: `tauri.conf.json` with a system-tray /
+  menu-bar icon and a global shortcut Cmd+Shift+., a Rust command that runs the
+  selection helper, and a TS bridge module mapping the shortcut event to a
+  "check selection" action. Offline only.
+- **Allowed files:** `apps/mac/shell/**` only.
+- **Acceptance tests:** TS test verifies the shortcut-to-action mapping and
+  config declares tray + shortcut; Rust code reviewed for correctness (no
+  HTTP/network crates); `pnpm check` passes for the TS part.
+- **Deps:** none.
+
+### 13. mac-selection
+
+- **Goal:** Swift accessibility helper using the macOS Accessibility API to
+  read the system-wide selected text and replace it. Speaks newline-delimited
+  JSON on stdin/stdout: `{"cmd":"get_selection"}` ->
+  `{"text":...,"start":...,"end":...}`; `{"cmd":"replace_selection","text":...}`
+  -> `{"ok":true}`. Include a build script and protocol docs.
+- **Allowed files:** `apps/mac/selection/**` only.
+- **Acceptance tests:** Swift source reviewed; a TS protocol-contract test
+  validates example request/response JSON shapes; README documents permissions
+  (Accessibility) and protocol; `pnpm check`.
+- **Deps:** none.
+
+### 14. mac-ui
+
+- **Goal:** Results panel for the Mac app showing spelling/grammar/style issues,
+  readability, and an explicit "AI not connected" state. Preact component +
+  happy-dom tests.
+- **Allowed files:** `apps/mac/ui/**` only.
+- **Acceptance tests:** renders issues grouped by category; apply/ignore
+  callbacks; empty state; "AI not connected" visible; `pnpm check`.
+- **Deps:** `@quill/core` types.
+
+### 15. site-docs
+
+- **Goal:** Static landing page, install guide, privacy page, README, install
+  and privacy docs, and an MIT `LICENSE`. Content must state: free, private,
+  open-source, local-only, no telemetry, no network, rule-based, AI slot coming
+  later.
+- **Allowed files:** `apps/site/**`, `docs/README.md`, `docs/INSTALL.md`,
+  `docs/PRIVACY.md`, `LICENSE` only.
+- **Acceptance tests:** HTML files are valid and contain the required claims;
+  MIT license text present; a small TS test reads the files and asserts the
+  required phrases; `pnpm check`.
+- **Deps:** none.
+
+---
+
+## Queued tasks (assigned when a slot frees up)
+
+- **Q1 integration-lead** — Wire core modules into the MV3 background service
+  worker; add an offline build script (bundle TS -> JS) so the extension loads;
+  build the `@quill/core` facade. Owns `apps/extension/background/**`,
+  `apps/extension/scripts/**`, `packages/core/src/engine.ts`, and manifest edits
+  (coordinated by lead).
+- **Q2 core-facade** — `createQuillCheck(options)` facade combining spell +
+  rules engine + readability + cache, with integration tests. Owns
+  `packages/core/facade/**`.
+- **Q3 e2e** — Playwright/happy-dom end-to-end tests: load extension, type in a
+  normal textarea and a Gmail fixture, verify underlines + cards; Mac shortcut
+  simulation. Owns `apps/extension/e2e/**`, `apps/mac/e2e/**`.
+- **Q4 mac-integration** — Connect Tauri shell, Swift helper, and UI panel into
+  a working flow with tests. Owns `apps/mac/integration/**`.
+- **Q5 polish** — Accessibility, performance budgets, docs polish, final
+  README. Owns `docs/POLISH.md` and small fixes approved by lead.

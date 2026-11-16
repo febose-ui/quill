@@ -1,0 +1,10 @@
+{
+  "name": "@quill/mac",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Quill macOS menu-bar app (Tauri shell + Swift accessibility helper)",
+  "scripts": {
+    "test": "vitest run --config ../../vitest.config.ts"
+  }
+}

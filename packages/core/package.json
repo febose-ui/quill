@@ -1,0 +1,25 @@
+{
+  "name": "@quill/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Offline, rule-based checking engine for Quill",
+  "main": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./spell": "./spell/index.ts",
+    "./grammar/engine": "./grammar/engine/index.ts",
+    "./grammar/rules": "./grammar/rules/index.ts",
+    "./readability": "./readability/index.ts",
+    "./ai": "./ai/Provider.ts",
+    "./cache": "./cache/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run --config ../../vitest.config.ts"
+  },
+  "dependencies": {
+    "dictionary-en-gb": "^2.1.2",
+    "dictionary-en-us": "^2.1.2",
+    "nspell": "^2.1.5"
+  }
+}

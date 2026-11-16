@@ -1,0 +1,13 @@
+{
+  "name": "@quill/extension",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Quill Chrome extension (Manifest V3) - offline, rule-based writing assistant",
+  "scripts": {
+    "test": "vitest run --config ../../vitest.config.ts"
+  },
+  "dependencies": {
+    "preact": "^10.24.0"
+  }
+}
