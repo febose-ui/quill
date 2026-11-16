@@ -10,6 +10,7 @@
     "./spell": "./spell/index.ts",
     "./grammar/engine": "./grammar/engine/index.ts",
     "./grammar/rules": "./grammar/rules/index.ts",
+    "./engine": "./engine/index.ts",
     "./readability": "./readability/index.ts",
     "./facade": "./facade/index.ts",
     "./ai": "./ai/Provider.ts",
