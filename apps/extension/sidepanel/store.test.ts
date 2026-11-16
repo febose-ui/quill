@@ -133,16 +133,50 @@ describe('createSidepanelStore', () => {
     expect(store.getState().issues).toHaveLength(sampleIssues.length - 1);
   });
 
-  it('accepts a chosen replacement locally without sending a message', () => {
+  it('emits APPLY_REPLACEMENT with the chosen value and removes the issue locally', () => {
     const { store, sent, accepted } = setup();
     store.handleMessage({ type: 'CHECK_RESULT', requestId: 'r1', issues: sampleIssues });
     const first = must(sampleIssues[0]);
 
     store.acceptIssue(first, 'the');
 
+    expect(sent).toContainEqual({
+      type: 'APPLY_REPLACEMENT',
+      ruleId: first.ruleId,
+      start: first.start,
+      end: first.end,
+      value: 'the',
+    });
     expect(store.getState().issues).toHaveLength(sampleIssues.length - 1);
     expect(accepted).toEqual([{ issue: first, value: 'the' }]);
     expect(sent.filter((message) => message.type === 'IGNORE_ISSUE')).toHaveLength(0);
+  });
+
+  it('falls back to the first replacement when Accept has no explicit value', () => {
+    const { store, sent } = setup();
+    store.handleMessage({ type: 'CHECK_RESULT', requestId: 'r1', issues: sampleIssues });
+    const first = must(sampleIssues[0]);
+
+    store.acceptIssue(first);
+
+    expect(sent).toContainEqual({
+      type: 'APPLY_REPLACEMENT',
+      ruleId: first.ruleId,
+      start: first.start,
+      end: first.end,
+      value: 'the',
+    });
+  });
+
+  it('dismisses an informational issue locally without emitting APPLY_REPLACEMENT', () => {
+    const { store, sent } = setup();
+    const noFix = must(sampleIssues[2]);
+    store.handleMessage({ type: 'CHECK_RESULT', requestId: 'r3', issues: [noFix] });
+
+    store.acceptIssue(noFix);
+
+    expect(sent.filter((message) => message.type === 'APPLY_REPLACEMENT')).toHaveLength(0);
+    expect(store.getState().issues).toHaveLength(0);
   });
 
   it('notifies subscribers and supports unsubscribe', () => {

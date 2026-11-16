@@ -9,11 +9,12 @@
  * The lead's bundle entry should call start() once when the script loads.
  */
 
+import type { Issue } from '@quill/core';
 import { isMessage, type Message } from '@quill/extension/shared/messages';
 import { findEditableField, findEditableFields, isEditableField, readFieldText } from './fields';
 import { buildDecorationPlan } from './logic';
 import { redraw, removeAllOverlays, removeOverlay, repositionAll, renderPlan } from './overlay';
-import { showSuggestionFor } from './suggestions';
+import { applyReplacement, showSuggestionFor } from './suggestions';
 
 export { buildDecorationPlan, issueToRange } from './logic';
 export type { Decoration, DecorationPlan, DecorationRange } from './logic';
@@ -27,6 +28,8 @@ let inputTimer: ReturnType<typeof setTimeout> | null = null;
 
 const pendingByRequest = new Map<string, HTMLElement>();
 const textByRequest = new Map<string, string>();
+/** Most recent checked issues per field, used to verify APPLY_REPLACEMENT edits. */
+const issuesByField = new Map<HTMLElement, Issue[]>();
 const knownFields = new Set<HTMLElement>();
 let observer: MutationObserver | null = null;
 let dismissSuggestion: (() => void) | null = null;
@@ -90,9 +93,37 @@ function setActiveField(field: HTMLElement): void {
   requestCheck(field);
 }
 
+/**
+ * Apply a side-panel APPLY_REPLACEMENT to the active field through the same
+ * safe edit path suggestion cards use. The covered text is only touched when a
+ * matching checked issue confirms what [start, end) should contain.
+ */
+function applyReplacementFromMessage(
+  message: Extract<Message, { type: 'APPLY_REPLACEMENT' }>,
+): void {
+  const field = activeField;
+  if (!field) return;
+
+  const issues = issuesByField.get(field) ?? [];
+  const issue = issues.find(
+    (candidate) =>
+      candidate.ruleId === message.ruleId &&
+      candidate.start === message.start &&
+      candidate.end === message.end,
+  );
+  // Without a matching checked issue we cannot verify the covered text.
+  if (!issue) return;
+
+  applyReplacement(field, message.value, issue);
+}
+
 function handleMessage(raw: unknown): void {
   if (!isMessage(raw)) return;
   const message = raw as Message;
+  if (message.type === 'APPLY_REPLACEMENT') {
+    applyReplacementFromMessage(message);
+    return;
+  }
   if (message.type !== 'CHECK_RESULT') return;
 
   const field = pendingByRequest.get(message.requestId);
@@ -110,6 +141,10 @@ function handleMessage(raw: unknown): void {
     requestCheck(field);
     return;
   }
+
+  // Cache the checked issues so a later APPLY_REPLACEMENT can verify the
+  // exact text it is allowed to replace before mutating the field.
+  issuesByField.set(field, [...message.issues]);
 
   renderPlan(field, buildDecorationPlan(text, message.issues));
   if (field === activeField && message.issues.length > 0) {
@@ -210,6 +245,7 @@ export function stop(): void {
   removeAllOverlays();
   pendingByRequest.clear();
   textByRequest.clear();
+  issuesByField.clear();
   knownFields.clear();
   activeField = null;
 }
