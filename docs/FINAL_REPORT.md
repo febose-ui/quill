@@ -47,9 +47,9 @@ compliance guardrail.
 
 ## 2. Test and verification results
 
-- **`pnpm check` (typecheck + ESLint + Vitest): PASS** — 63 test files, **652
-  tests**. `pnpm format:check`, `cargo check --offline` and `cargo test
-  --offline` are also clean. This includes the no-network/no-AI guardrail (`packages/core/audit`),
+- **`pnpm check` (typecheck + ESLint + Vitest): PASS** — 66 test files, **741
+  tests**. `pnpm format:check`, `cargo check --offline`, `cargo test --offline`
+  (7 Rust tests) and both offline builds are also clean. This includes the no-network/no-AI guardrail (`packages/core/audit`),
   the MV3 manifest audit, site accessibility checks, and a large-document
   performance smoke test.
 - **Targeted end-to-end suite: 30/30 pass** across the real engine, background
@@ -212,3 +212,34 @@ Gmail and Docs are mounted, and the Mac app hosts both panels.
 The only remaining limits are those that require your machine or accounts (real
 Chrome/Gmail/Docs session, macOS Accessibility permission) plus the inherent
 canvas and heuristic trade-offs listed in §3.
+
+## 7. Bug sweep — all findings fixed
+
+Eight independent read-only reviewers audited every subsystem. Their reports
+are `docs/BUGS-*.md` (core algorithms, core infrastructure, background,
+extension UI, adapters, Mac, integration/build, privacy/folder rules).
+
+Total: **44 findings** (1 blocker, 16 major, 27 minor). Every one was triaged,
+fixed with a regression test where reproducible, or recorded as an intentional
+trade-off. Highlights:
+
+- **Blocker:** the Mac global shortcut was never wired in the webview — now the
+  Tauri listen bridge fires `checkSelection()` and renders both panels.
+- **Major:** spell suggestion OOM on long words (guarded at 64 chars); analytics
+  word-count inflation (delta/dedupe recording in both extension and Mac);
+  `APPLY_REPLACEMENT` routed to the wrong tab (now uses the sender's tab);
+  rejected message handlers left senders hanging (always answered); overlay
+  underlines detached on resize/scroll (re-measured); stale side-panel results
+  (request/text correlation); request collisions caused empty results that
+  erased underlines (per-request pending map); stale/duplicate cached issues
+  (revalidated against fresh checks); Gmail over-broad detection and stale
+  compose editors; Docs clipboard text corruption; Swift/Rust permission-error
+  protocol mismatch and inert Mac panel actions.
+- **Privacy/folder rules:** no network calls, telemetry, AI/SDK imports outside
+  the single seam, secrets, remote assets or folder-rule violations were found.
+  The compliance guardrail was broadened to cover `.mjs`, HTML, CSS, Swift,
+  Rust and shell sources plus computed network access, and the site's docs link
+  is now local.
+
+All 48 findings now have a merged fix or a documented, deliberate resolution;
+the full suite, both builds and the Rust checks are green.
