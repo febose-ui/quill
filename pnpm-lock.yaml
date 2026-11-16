@@ -51,7 +51,11 @@ importers:
         specifier: ^10.24.0
         version: 10.29.8
 
-  apps/mac: {}
+  apps/mac:
+    dependencies:
+      preact:
+        specifier: ^10.24.0
+        version: 10.29.8
 
   apps/site: {}
 

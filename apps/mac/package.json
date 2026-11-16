@@ -4,6 +4,9 @@
   "private": true,
   "type": "module",
   "description": "Quill macOS menu-bar app (Tauri shell + Swift accessibility helper)",
+  "dependencies": {
+    "preact": "^10.24.0"
+  },
   "scripts": {
     "test": "vitest run --config ../../vitest.config.ts"
   }
