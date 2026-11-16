@@ -1,0 +1,83 @@
+:root {
+  color-scheme: light dark;
+  font-family:
+    system-ui,
+    -apple-system,
+    sans-serif;
+}
+
+body.quill-popup {
+  width: 300px;
+  margin: 0;
+  padding: 12px;
+}
+
+body.quill-options {
+  max-width: 520px;
+  margin: 24px auto;
+  padding: 0 16px;
+}
+
+#quill-root h1 {
+  font-size: 1.15rem;
+  margin: 0 0 8px;
+}
+
+#quill-root h2 {
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin: 16px 0 6px;
+  opacity: 0.7;
+}
+
+.quill-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 0;
+}
+
+#quill-locale,
+#quill-dict-input {
+  font: inherit;
+  padding: 4px 6px;
+}
+
+#quill-dict-list {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+}
+
+.quill-dict-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0;
+}
+
+.quill-dict-controls {
+  display: flex;
+  gap: 6px;
+}
+
+.quill-dict-controls #quill-dict-input {
+  flex: 1;
+  min-width: 0;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+  padding: 4px 8px;
+}
+
+.quill-ai-note {
+  margin: 16px 0 0;
+  padding: 8px;
+  border-radius: 6px;
+  background: rgba(127, 127, 127, 0.15);
+  font-size: 0.85rem;
+}
