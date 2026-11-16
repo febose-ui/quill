@@ -1,6 +1,7 @@
 import type { Category, Goals, Suggestion } from "../types.js";
 import { suggestionId } from "../utils/hash.js";
 import { isInDictionary } from "../utils/text.js";
+import { runDocumentContextRules } from "./document-context.js";
 
 type RuleContext = {
   text: string;
@@ -815,6 +816,17 @@ export function runStyleRules(params: {
     if (!seenSpans.has(spanKey)) {
       seenSpans.add(spanKey);
       suggestions.push(starter);
+    }
+  }
+
+  // Whole-document consistency (variant, names, tense, cross-paragraph
+  // repetition). These only fire with in-document evidence, so short clean
+  // texts are untouched.
+  for (const docSug of runDocumentContextRules({ text, dictionary: params.dictionary })) {
+    const spanKey = `${docSug.start}:${docSug.end}`;
+    if (!seenSpans.has(spanKey)) {
+      seenSpans.add(spanKey);
+      suggestions.push(docSug);
     }
   }
 
