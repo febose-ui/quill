@@ -141,48 +141,154 @@ export function flagPattern(
 }
 
 /**
- * Split text into sentence-sized ranges. A sentence ends at `.`, `!` or `?`
- * when followed by whitespace or the end of the text. Ranges exclude leading
- * and trailing whitespace.
+ * Words ending in one of these tokens do not end a sentence when followed by
+ * a dot (e.g. "Mr. Smith"). Kept in sync with the readability splitter so both
+ * sentence detectors agree on where a sentence ends (BUGS-core-algorithms 8).
+ */
+const SENTENCE_ABBREVIATIONS: ReadonlySet<string> = new Set([
+  'mr',
+  'mrs',
+  'ms',
+  'dr',
+  'prof',
+  'sr',
+  'jr',
+  'st',
+  'vs',
+  'etc',
+  'cf',
+  'fig',
+  'no',
+  'inc',
+  'ltd',
+  'co',
+  'dept',
+  'approx',
+  'est',
+  'min',
+  'max',
+  'hr',
+  'hrs',
+  'sec',
+  'secs',
+  'ft',
+  'in',
+  'eg',
+  'ie',
+  'am',
+  'pm',
+  'jan',
+  'feb',
+  'mar',
+  'apr',
+  'jun',
+  'jul',
+  'aug',
+  'sep',
+  'sept',
+  'oct',
+  'nov',
+  'dec',
+  // Compact forms of common dotted abbreviations/initialisms.
+  'usa',
+  'uk',
+  'phd',
+]);
+
+/** True for a dotted initialism such as "U.S.A" or "U.K" (no trailing dot). */
+export function isDottedInitialism(token: string): boolean {
+  const parts = token.split('.');
+  return parts.length > 1 && parts.every((part) => /^[A-Za-z]$/.test(part));
+}
+
+/** True when the `.` at `dotIndex` belongs to an abbreviation, not a sentence. */
+export function isAbbreviationDot(text: string, dotIndex: number): boolean {
+  if (text.charAt(dotIndex) !== '.') return false;
+  const match = /([A-Za-z]+(?:\.[A-Za-z]+)*)$/.exec(text.slice(0, dotIndex));
+  const token = (match?.[1] ?? '').toLowerCase();
+  if (token === '') return false;
+  if (isDottedInitialism(token)) return true;
+  return (
+    SENTENCE_ABBREVIATIONS.has(token) || SENTENCE_ABBREVIATIONS.has(token.replace(/\./g, ''))
+  );
+}
+
+/**
+ * Split text into sentence-sized ranges. A dot is a terminator only when it is
+ * not part of an abbreviation, a dotted initialism, an initial, a decimal, or
+ * a word followed by a lowercase letter. This mirrors the readability
+ * splitter's canonical behaviour without importing across folders. Ranges
+ * exclude leading and trailing whitespace.
  */
 export function sentenceRanges(text: string): TextRange[] {
   const ranges: TextRange[] = [];
-  let start = -1;
+  const length = text.length;
+  let start = 0;
+  let index = 0;
 
-  for (let i = 0; i < text.length; i += 1) {
-    const ch = text[i] ?? '';
-    if (start < 0 && !/\s/.test(ch)) {
-      start = i;
-    }
-    if (ch === '.' || ch === '!' || ch === '?') {
-      const next = text[i + 1];
-      if (next === undefined || /\s/.test(next)) {
-        if (start >= 0) {
-          let end = i + 1;
-          while (end < text.length && /[.!?]/.test(text[end] ?? '')) {
-            end += 1;
-          }
-          ranges.push({ start, end });
-          start = -1;
-        }
+  const append = (rawStart: number, rawEnd: number): void => {
+    let from = rawStart;
+    let to = rawEnd;
+    while (from < to && /\s/.test(text.charAt(from))) from++;
+    while (to > from && /\s/.test(text.charAt(to - 1))) to--;
+    if (from < to) ranges.push({ start: from, end: to });
+  };
+
+  while (index < length) {
+    const character = text.charAt(index);
+    if (character === '.' || character === '!' || character === '?') {
+      let after = index + 1;
+      while (after < length && /[.!?]/.test(text.charAt(after))) {
+        after++;
       }
+
+      let isBoundary = character !== '.';
+      if (character === '.') {
+        const before = text.slice(0, index);
+        const match = /([A-Za-z]+(?:\.[A-Za-z]+)*)$/.exec(before);
+        const token = (match?.[1] ?? '').toLowerCase();
+        const compact = token.replace(/\./g, '');
+        const previous = index > 0 ? text.charAt(index - 1) : '';
+        const next = after < length ? text.charAt(after) : '';
+
+        const isInitial = token.length === 1;
+        const isAbbreviation =
+          isDottedInitialism(token) ||
+          SENTENCE_ABBREVIATIONS.has(token) ||
+          SENTENCE_ABBREVIATIONS.has(compact);
+        const isDecimal = /\d/.test(previous) && /\d/.test(next);
+        const followedByLower = /[a-z]/.test(next);
+        isBoundary = !isInitial && !isAbbreviation && !isDecimal && !followedByLower;
+      }
+
+      const nextCharacter = after < length ? text.charAt(after) : '';
+      if (nextCharacter !== '' && !/\s/.test(nextCharacter)) {
+        isBoundary = false;
+      }
+
+      if (isBoundary) {
+        append(start, after);
+        start = after;
+      }
+      index = after;
+      continue;
     }
+    index++;
   }
 
-  if (start >= 0) {
-    let end = text.length;
-    while (end > start && /\s/.test(text[end - 1] ?? '')) {
-      end -= 1;
-    }
-    if (end > start) {
-      ranges.push({ start, end });
-    }
-  }
-
+  append(start, length);
   return ranges;
 }
 
+/**
+ * Word tokens that keep internal apostrophes, hyphens and decimal points
+ * together, so "don't", "state-of-the-art" and "3.14" each count as one word
+ * (BUGS-core-algorithms 7). Unicode-aware so accented/non-Latin text is not
+ * fragmented or dropped.
+ */
+const WORD_TOKEN_PATTERN = /[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*(?:\.[\p{N}]+)*/gu;
+
 /** Count word-like tokens in a piece of text. */
 export function wordCount(text: string): number {
-  return (text.match(/\b\w+\b/g) ?? []).length;
+  return (text.match(WORD_TOKEN_PATTERN) ?? []).length;
 }

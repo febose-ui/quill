@@ -73,10 +73,20 @@ const ABBREVIATIONS: ReadonlySet<string> = new Set([
   'oct',
   'nov',
   'dec',
+  // Compact forms of dotted abbreviations/initialisms ("U.S.A." -> "usa").
+  'usa',
+  'uk',
+  'phd',
 ]);
 
-/** Alphabetical word tokens, allowing a single internal apostrophe. */
-const WORD_PATTERN = /[A-Za-z]+(?:['’][A-Za-z]+)*/g;
+/** True for a dotted initialism such as "U.S.A" or "U.K" (no trailing dot). */
+function isDottedInitialism(token: string): boolean {
+  const parts = token.split('.');
+  return parts.length > 1 && parts.every((part) => /^[A-Za-z]$/.test(part));
+}
+
+/** Unicode-aware word tokens, allowing internal apostrophes (BUGS... 6). */
+const WORD_PATTERN = /[\p{L}]+(?:['’][\p{L}]+)*/gu;
 
 /** Vowels used by the syllable heuristic (including a non-initial `y`). */
 const VOWELS: ReadonlySet<string> = new Set(['a', 'e', 'i', 'o', 'u', 'y']);
@@ -225,7 +235,8 @@ export function splitSentences(text: string): SentenceSpan[] {
         const next = after < length ? text.charAt(after) : '';
 
         const isInitial = token.length === 1;
-        const isAbbreviation = ABBREVIATIONS.has(token) || ABBREVIATIONS.has(compact);
+        const isAbbreviation =
+          isDottedInitialism(token) || ABBREVIATIONS.has(token) || ABBREVIATIONS.has(compact);
         const isDecimal = /\d/.test(previous) && /\d/.test(next);
         const followedByLower = /[a-z]/.test(next);
         isBoundary = !isInitial && !isAbbreviation && !isDecimal && !followedByLower;
@@ -277,7 +288,9 @@ export function countSyllables(word: string): number {
   if (exception !== undefined) return exception;
 
   const letters = lower.replace(/[^a-z]/g, '');
-  if (letters === '') return 0;
+  // A non-Latin word has no a-z letters to run the vowel heuristic on, but it
+  // is still a word: give it one syllable so it is counted, not dropped.
+  if (letters === '') return /\p{L}/u.test(word) ? 1 : 0;
 
   let groups = 0;
   let previousWasVowel = false;

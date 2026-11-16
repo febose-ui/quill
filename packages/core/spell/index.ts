@@ -23,6 +23,15 @@ const DEFAULT_LOCALE: Locale = 'en-GB';
 const MAX_SUGGESTIONS = 8;
 
 /**
+ * nspell's suggestion engine is super-linear in the length of the word and can
+ * exhaust the JS heap on a long, unknown token (e.g. a pasted hash or base64
+ * blob). `check()` is on the per-keystroke path, so never call `suggest()` for
+ * tokens above this bound. The misspelling is still reported, just without an
+ * (unusable) replacement list.
+ */
+const MAX_SUGGEST_WORD_LENGTH = 64;
+
+/**
  * Dictionaries are static, bundled text: no runtime loader and no I/O of any
  * kind. Vite and Vitest turn each `?raw` import into a plain string.
  */
@@ -107,6 +116,7 @@ export function createSpellChecker(locale?: Locale): SpellingChecker {
 
     suggest(word) {
       if (typeof word !== 'string' || word.length === 0) return [];
+      if (word.length > MAX_SUGGEST_WORD_LENGTH) return [];
       try {
         return suggestionValues(getSpeller(boundLocale).suggest(word));
       } catch {
@@ -134,7 +144,11 @@ export function createSpellChecker(locale?: Locale): SpellingChecker {
         let rawSuggestions: unknown = [];
         try {
           correct = speller.correct(word) === true;
-          if (!correct) rawSuggestions = speller.suggest(word);
+          // Guard the expensive path: a long unknown token is still reported as
+          // a misspelling, but we skip suggestion generation to avoid an OOM.
+          if (!correct && word.length <= MAX_SUGGEST_WORD_LENGTH) {
+            rawSuggestions = speller.suggest(word);
+          }
         } catch {
           correct = true;
         }

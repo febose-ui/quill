@@ -3,9 +3,14 @@
  */
 
 import type { Rule } from '@quill/core';
-import { defineRule, fixWords, makeIssue, scanAsIssues } from './util';
+import { defineRule, fixWords, isAbbreviationDot, makeIssue, scanAsIssues } from './util';
 
 const CATEGORY = 'capitalization' as const;
+
+/** "i.e." / "e.g." are conventionally lowercase, including at a sentence start. */
+function startsWithDottedAbbreviation(text: string, start: number): boolean {
+  return /^(?:i\.e|e\.g)\b/i.test(text.slice(start));
+}
 
 export const sentenceStartLowercaseRule: Rule = defineRule(
   'sentence-start-lowercase',
@@ -19,7 +24,17 @@ export const sentenceStartLowercaseRule: Rule = defineRule(
       if (firstLetter === undefined) {
         return null;
       }
-      const start = (match.index ?? 0) + match[0].length - firstLetter.length;
+      const matchStart = match.index ?? 0;
+      const start = matchStart + match[0].length - firstLetter.length;
+
+      // The dot after "e.g." / "i.e." / "Mr." etc. is not a sentence boundary,
+      // and those abbreviations (plus a leading "i.e."/"e.g.") are lowercase
+      // by convention. Suppress all of those (BUGS-core-algorithms 3).
+      if (startsWithDottedAbbreviation(text, start)) return null;
+      const prefix = match[0].slice(0, match[0].length - firstLetter.length);
+      const dotOffset = prefix.lastIndexOf('.');
+      if (dotOffset >= 0 && isAbbreviationDot(text, matchStart + dotOffset)) return null;
+
       const end = start + firstLetter.length;
       return makeIssue(
         'sentence-start-lowercase',
@@ -43,7 +58,13 @@ export const iPronounRule: Rule = defineRule(
   'The first-person pronoun "I" is always capitalised.',
   (context) =>
     fixWords(context, 'i-pronoun', CATEGORY, 'error', 'Capitalise "I"', [
-      { pattern: /\bi\b/g, fix: 'I', note: 'The pronoun "I" is always capitalised.' },
+      {
+        // Skip the "i" in "i.e." — the following dot + letter is not the
+        // first-person pronoun (BUGS-core-algorithms 3).
+        pattern: /\bi\b(?!\.[A-Za-z])/g,
+        fix: 'I',
+        note: 'The pronoun "I" is always capitalised.',
+      },
     ]),
 );
 

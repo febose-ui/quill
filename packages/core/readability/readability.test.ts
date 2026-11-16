@@ -31,6 +31,24 @@ describe('sentenceStats', () => {
     expect(sentenceStats(text).sentences).toBe(3);
   });
 
+  it('does not split on dotted initialisms', () => {
+    // Regression for BUGS-core-algorithms 5.
+    expect(splitSentences('The U.S.A. team won.')).toHaveLength(1);
+    expect(splitSentences('He has a Ph.D. degree.')).toHaveLength(1);
+    expect(splitSentences('The U.K. team won.')).toHaveLength(1);
+    expect(sentenceStats('The U.S.A. team won.').sentences).toBe(1);
+  });
+
+  it('tokenizes accented and non-Latin text without fragmenting or dropping it', () => {
+    // Regression for BUGS-core-algorithms 6.
+    expect(sentenceStats('Café naïve résumé.')).toMatchObject({ words: 3, syllables: 3 });
+    expect(sentenceStats('The café is nice.').words).toBe(4);
+    const greek = sentenceStats('Ελληνικά κείμενο.');
+    expect(greek.words).toBe(2);
+    expect(greek.syllables).toBeGreaterThan(0);
+    expect(sentenceStats('你好 世界').words).toBe(2);
+  });
+
   it('returns zeroed stats for empty or whitespace-only input', () => {
     expect(sentenceStats('')).toEqual({ sentences: 0, words: 0, syllables: 0 });
     expect(sentenceStats('   \n\t  ')).toEqual({ sentences: 0, words: 0, syllables: 0 });

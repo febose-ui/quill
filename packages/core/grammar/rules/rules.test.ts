@@ -297,3 +297,39 @@ describe('individual rules', () => {
     });
   }
 });
+
+describe('bug regressions', () => {
+  it('its-apostrophe ignores the quoted word \'its\' but still flags the possessive', () => {
+    const rule = ruleFor('its-apostrophe');
+    expect(rule.check(makeContext("The word 'its' is possessive."))).toEqual([]);
+    expect(rule.check(makeContext('The "its" here.'))).toEqual([]);
+    expect(rule.check(makeContext("The its' handle is broken."))).toHaveLength(1);
+  });
+
+  it('i-pronoun does not flag the i in i.e.', () => {
+    const rule = ruleFor('i-pronoun');
+    expect(rule.check(makeContext('i.e. this is fine'))).toEqual([]);
+    expect(rule.check(makeContext('See i.e. this example'))).toEqual([]);
+    expect(rule.check(makeContext('i went home.'))).toHaveLength(1);
+  });
+
+  it('sentence-start-lowercase ignores i.e. / e.g. abbreviations', () => {
+    const rule = ruleFor('sentence-start-lowercase');
+    expect(rule.check(makeContext('i.e. this is fine'))).toEqual([]);
+    expect(rule.check(makeContext('See i.e. this example'))).toEqual([]);
+    expect(rule.check(makeContext('Use e.g. this one'))).toEqual([]);
+    expect(rule.check(makeContext('hello world.'))).toHaveLength(1);
+  });
+
+  it('repeated-word covers the whole run and ignores line wraps', () => {
+    const rule = ruleFor('repeated-word');
+
+    const run = rule.check(makeContext('the the the'));
+    expect(run).toHaveLength(1);
+    expect(run[0]?.original).toBe('the the the');
+    expect(run[0]?.replacements).toEqual([{ value: 'the', label: 'the' }]);
+
+    expect(rule.check(makeContext('hello\nhello'))).toEqual([]);
+    expect(rule.check(makeContext('We went to the the store.'))).toHaveLength(1);
+  });
+});
