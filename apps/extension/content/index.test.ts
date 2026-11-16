@@ -2,7 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
 import type { Issue } from '@quill/core';
-import { getOverlay, requestCheck, start, stop } from './index';
+import { observeGmailCompose } from '@quill/extension/gmail';
+import { getOverlay, registerEditor, requestCheck, start, stop, unregisterEditor } from './index';
 
 type Listener = (message: unknown) => void;
 
@@ -105,6 +106,13 @@ function deliver(message: unknown): void {
   listeners.forEach((listener) => listener(message));
 }
 
+/** Sent messages of a given type (focus/input emit both CHECK_REQUEST and EDITOR_TEXT). */
+function messagesOfType(type: string): SentMessage[] {
+  return sendMessage.mock.calls
+    .map((call) => call[0])
+    .filter((message): message is SentMessage => message?.type === type);
+}
+
 function makeTextarea(value = 'hello'): HTMLTextAreaElement {
   const textarea = document.createElement('textarea');
   textarea.value = value;
@@ -131,11 +139,22 @@ function makeContentEditable(text = 'teh cat'): HTMLElement {
   return editor;
 }
 
+/** Gmail-like compose fixture: an .ark-apa-container wrapping a Message Body editor. */
+function makeGmailCompose(text = 'teh cat'): HTMLElement {
+  document.body.innerHTML =
+    '<div class="ark-apa-container">' +
+    `<div aria-label="Message Body" contenteditable="true">${text}</div>` +
+    '</div>';
+  const editor = document.querySelector<HTMLElement>('[contenteditable]');
+  if (!editor) throw new Error('Gmail compose fixture missing editor');
+  return editor;
+}
+
 /** Focus a field and cache a checked fixable issue for it. */
 function focusAndCache(field: HTMLElement): void {
   start();
   field.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
-  const check = sendMessage.mock.calls[0]?.[0] as SentMessage;
+  const check = messagesOfType('CHECK_REQUEST')[0] as SentMessage;
   deliver({ type: 'CHECK_RESULT', requestId: check.requestId, issues: [fixableIssue()] });
 }
 
@@ -157,8 +176,8 @@ describe('content controller', () => {
 
     textarea.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
 
-    expect(sendMessage).toHaveBeenCalledTimes(1);
-    const message = sendMessage.mock.calls[0]?.[0] as SentMessage;
+    expect(messagesOfType('CHECK_REQUEST')).toHaveLength(1);
+    const message = messagesOfType('CHECK_REQUEST')[0] as SentMessage;
     expect(message).toMatchObject({ type: 'CHECK_REQUEST', text: 'hello' });
     expect(typeof message.requestId).toBe('string');
     expect(Object.keys(message).sort()).toEqual(['requestId', 'text', 'type']);
@@ -168,7 +187,7 @@ describe('content controller', () => {
     const textarea = makeTextarea();
     start();
     textarea.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
-    const request = sendMessage.mock.calls[0]?.[0] as SentMessage;
+    const request = messagesOfType('CHECK_REQUEST')[0] as SentMessage;
 
     listeners.forEach((listener) =>
       listener({
@@ -220,16 +239,18 @@ describe('content controller', () => {
     expect(listeners).toHaveLength(1);
 
     textarea.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
-    expect(sendMessage).toHaveBeenCalledTimes(1);
+    expect(messagesOfType('CHECK_REQUEST')).toHaveLength(1);
+    expect(messagesOfType('EDITOR_TEXT')).toHaveLength(1);
 
     stop();
     expect(listeners).toHaveLength(0);
     expect(getOverlay(textarea)).toBeUndefined();
     expect(document.querySelector('[data-quill-overlay]')).toBeNull();
 
-    // After stop, events no longer trigger checks.
+    // After stop, events no longer trigger checks or text mirrors.
     textarea.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
-    expect(sendMessage).toHaveBeenCalledTimes(1);
+    expect(messagesOfType('CHECK_REQUEST')).toHaveLength(1);
+    expect(messagesOfType('EDITOR_TEXT')).toHaveLength(1);
     expect(() => stop()).not.toThrow();
   });
 
@@ -239,14 +260,17 @@ describe('content controller', () => {
       const textarea = makeTextarea();
       start();
       textarea.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
-      expect(sendMessage).toHaveBeenCalledTimes(1);
+      expect(messagesOfType('CHECK_REQUEST')).toHaveLength(1);
 
       textarea.value = 'new text';
       textarea.dispatchEvent(new Event('input', { bubbles: true }));
-      expect(sendMessage).toHaveBeenCalledTimes(1);
+      expect(messagesOfType('CHECK_REQUEST')).toHaveLength(1);
+      expect(messagesOfType('EDITOR_TEXT')).toHaveLength(1); // still the focus text, debounced
       vi.advanceTimersByTime(120);
-      expect(sendMessage).toHaveBeenCalledTimes(2);
-      expect((sendMessage.mock.calls[1]?.[0] as SentMessage).text).toBe('new text');
+      expect(messagesOfType('CHECK_REQUEST')).toHaveLength(2);
+      expect(messagesOfType('CHECK_REQUEST')[1]?.text).toBe('new text');
+      expect(messagesOfType('EDITOR_TEXT')).toHaveLength(2);
+      expect(messagesOfType('EDITOR_TEXT')[1]?.text).toBe('new text');
     } finally {
       vi.useRealTimers();
     }
@@ -256,7 +280,7 @@ describe('content controller', () => {
     const textarea = makeTextarea('teh cat');
     start();
     textarea.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
-    const request = sendMessage.mock.calls[0]?.[0] as SentMessage;
+    const request = messagesOfType('CHECK_REQUEST')[0] as SentMessage;
 
     listeners.forEach((listener) =>
       listener({
@@ -279,7 +303,7 @@ describe('content controller', () => {
     const textarea = makeTextarea('teh cat');
     start();
     textarea.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
-    const first = sendMessage.mock.calls[0]?.[0] as SentMessage;
+    const first = messagesOfType('CHECK_REQUEST')[0] as SentMessage;
 
     const deliverResult = (requestId: string | undefined): void => {
       listeners.forEach((listener) =>
@@ -291,7 +315,7 @@ describe('content controller', () => {
     expect(document.querySelectorAll('.quill-suggestion-card')).toHaveLength(1);
 
     requestCheck(textarea);
-    const second = sendMessage.mock.calls[1]?.[0] as SentMessage;
+    const second = messagesOfType('CHECK_REQUEST')[1] as SentMessage;
     deliverResult(second.requestId);
     expect(document.querySelectorAll('.quill-suggestion-card')).toHaveLength(1);
   });
@@ -300,7 +324,7 @@ describe('content controller', () => {
     const textarea = makeTextarea();
     start();
     textarea.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
-    const request = sendMessage.mock.calls[0]?.[0] as SentMessage;
+    const request = messagesOfType('CHECK_REQUEST')[0] as SentMessage;
 
     listeners.forEach((listener) =>
       listener({ type: 'CHECK_RESULT', requestId: request.requestId, issues: [] }),
@@ -396,5 +420,130 @@ describe('content controller', () => {
       }),
     );
     expect(textarea.value).toBe('teh cat');
+  });
+
+  it('mirrors the active field text as a debounced EDITOR_TEXT message', () => {
+    vi.useFakeTimers();
+    try {
+      const textarea = makeTextarea('hello world');
+      start();
+      textarea.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+
+      // Focus mirrors immediately so the panel sees the newly active editor.
+      expect(messagesOfType('EDITOR_TEXT')).toHaveLength(1);
+      expect(messagesOfType('EDITOR_TEXT')[0]).toMatchObject({
+        type: 'EDITOR_TEXT',
+        text: 'hello world',
+      });
+
+      // Rapid typing is debounced into one mirror carrying only the latest text.
+      textarea.value = 'hello there';
+      textarea.dispatchEvent(new Event('input', { bubbles: true }));
+      textarea.value = 'hello again';
+      textarea.dispatchEvent(new Event('input', { bubbles: true }));
+      expect(messagesOfType('EDITOR_TEXT')).toHaveLength(1);
+      vi.advanceTimersByTime(120);
+
+      const mirrors = messagesOfType('EDITOR_TEXT');
+      expect(mirrors).toHaveLength(2);
+      expect(mirrors[1]).toMatchObject({ type: 'EDITOR_TEXT', text: 'hello again' });
+      expect(Object.keys(mirrors[1] as SentMessage).sort()).toEqual(['text', 'type']);
+
+      // Mirroring is read-only: the field's text is never mutated.
+      expect(textarea.value).toBe('hello again');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('activates an observed Gmail compose editor and renders the underline/card flow', () => {
+    const editor = makeGmailCompose('teh cat');
+    start();
+
+    // Exactly what the entry's observer callback does. Native detection already
+    // saw this contenteditable, so this must not double-register it.
+    const stopObserving = observeGmailCompose((el) => registerEditor(el));
+
+    expect(messagesOfType('CHECK_REQUEST')).toHaveLength(1);
+    expect(messagesOfType('CHECK_REQUEST')[0]).toMatchObject({
+      type: 'CHECK_REQUEST',
+      text: 'teh cat',
+    });
+    expect(messagesOfType('EDITOR_TEXT')[0]).toMatchObject({
+      type: 'EDITOR_TEXT',
+      text: 'teh cat',
+    });
+
+    const check = messagesOfType('CHECK_REQUEST')[0] as SentMessage;
+    deliver({ type: 'CHECK_RESULT', requestId: check.requestId, issues: [fixableIssue()] });
+
+    const overlay = getOverlay(editor);
+    expect(overlay).toBeDefined();
+    expect(overlay?.style.pointerEvents).toBe('none');
+    expect(overlay?.querySelectorAll('[data-quill-underline]')).toHaveLength(1);
+
+    const card = document.querySelector('.quill-suggestion-card');
+    expect(card).not.toBeNull();
+    expect(card?.textContent).toContain('AI not connected');
+    expect(editor.textContent).toBe('teh cat');
+
+    stopObserving();
+  });
+
+  it('entry.ts auto-mounts the Gmail observer and wires it to the controller', async () => {
+    makeGmailCompose('teh cat');
+    vi.resetModules();
+    const entry = await import('./entry');
+
+    // The entry's bootstrap() started the controller and mounted the observer,
+    // which registered the fixture editor as active.
+    const check = messagesOfType('CHECK_REQUEST')[0] as SentMessage;
+    expect(check).toMatchObject({ type: 'CHECK_REQUEST', text: 'teh cat' });
+    expect(messagesOfType('EDITOR_TEXT')[0]).toMatchObject({
+      type: 'EDITOR_TEXT',
+      text: 'teh cat',
+    });
+
+    deliver({ type: 'CHECK_RESULT', requestId: check.requestId, issues: [fixableIssue()] });
+    // The entry uses a freshly imported controller/overlay module, so assert on
+    // the DOM rather than this file's original overlay store.
+    expect(document.querySelector('[data-quill-overlay]')).not.toBeNull();
+    expect(document.querySelector('.quill-suggestion-card')).not.toBeNull();
+
+    entry.teardown();
+    expect(listeners).toHaveLength(0);
+  });
+
+  it('unregisterEditor and observer teardown clean up overlays, cards and listeners', async () => {
+    const editor = makeGmailCompose('teh cat');
+    start();
+    const stopObserving = observeGmailCompose((el) => registerEditor(el));
+    const check = messagesOfType('CHECK_REQUEST')[0] as SentMessage;
+    deliver({ type: 'CHECK_RESULT', requestId: check.requestId, issues: [fixableIssue()] });
+
+    expect(getOverlay(editor)).toBeDefined();
+    expect(document.querySelector('.quill-suggestion-card')).not.toBeNull();
+
+    stopObserving();
+    unregisterEditor(editor);
+    expect(getOverlay(editor)).toBeUndefined();
+    expect(document.querySelector('.quill-suggestion-card')).toBeNull();
+
+    // A late CHECK_RESULT cannot resurrect an unregistered editor's state.
+    deliver({ type: 'CHECK_RESULT', requestId: check.requestId, issues: [fixableIssue()] });
+    expect(getOverlay(editor)).toBeUndefined();
+    expect(document.querySelector('.quill-suggestion-card')).toBeNull();
+
+    // The stopped observer no longer reports compose editors added later.
+    const late = document.createElement('div');
+    document.body.appendChild(late);
+    late.innerHTML =
+      '<div class="ark-apa-container">' +
+      '<div aria-label="Message Body" contenteditable="true">Late</div></div>';
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(messagesOfType('CHECK_REQUEST')).toHaveLength(1);
+
+    stop();
+    expect(listeners).toHaveLength(0);
   });
 });
