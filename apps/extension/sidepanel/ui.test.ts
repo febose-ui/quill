@@ -147,6 +147,55 @@ describe('renderSidepanel', () => {
     }
   });
 
+  it('does not clobber the focused daily word goal input during repaints', () => {
+    const { root, store, cleanup } = setup();
+    try {
+      const dailyGoal = must<HTMLInputElement>(root, '#quill-goal-daily-word-goal');
+      expect(dailyGoal.value).toBe('100');
+
+      dailyGoal.focus();
+      expect(document.activeElement).toBe(dailyGoal);
+      // Mid-typing: the value has changed but `change` (and therefore setGoal)
+      // has not fired yet.
+      dailyGoal.value = '2500';
+
+      // Unrelated background replies repaint the panel while the field is
+      // focused. The in-progress value must survive.
+      store.handleMessage({ type: 'INSIGHTS_RESULT', requestId: 'r1', insights: sampleInsights });
+      store.handleMessage({ type: 'ANALYTICS_RESULT', analytics: sampleAnalytics });
+      expect(dailyGoal.value).toBe('2500');
+
+      // Once focus leaves the field, repaints reflect the stored goal again.
+      dailyGoal.blur();
+      expect(document.activeElement).not.toBe(dailyGoal);
+      store.handleMessage({ type: 'CHECK_RESULT', requestId: 'r2', issues: sampleIssues });
+      expect(dailyGoal.value).toBe('100');
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('does not clobber a focused goal select during repaints', () => {
+    const { root, store, cleanup } = setup();
+    try {
+      const formality = must<HTMLSelectElement>(root, '#quill-goal-formality');
+      expect(formality.value).toBe('neutral');
+
+      formality.focus();
+      expect(document.activeElement).toBe(formality);
+      formality.value = 'formal';
+
+      store.handleMessage({ type: 'INSIGHTS_RESULT', requestId: 'r1', insights: sampleInsights });
+      expect(formality.value).toBe('formal');
+
+      formality.blur();
+      store.handleMessage({ type: 'ANALYTICS_RESULT', analytics: sampleAnalytics });
+      expect(formality.value).toBe('neutral');
+    } finally {
+      cleanup();
+    }
+  });
+
   it('renders category filters and issue cards with title, message, original and actions', () => {
     const { root, store, cleanup } = setup();
     try {

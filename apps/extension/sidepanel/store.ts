@@ -127,6 +127,12 @@ export function createSidepanelStore(options: SidepanelStoreOptions): SidepanelS
       : 120;
   const listeners = new Set<(state: SidepanelState) => void>();
   let requestSeq = 0;
+  /**
+   * requestId -> text for every CHECK_REQUEST still awaiting its result. This
+   * lets us correlate an incoming CHECK_RESULT with the text it was issued
+   * for, so a late reply for older text cannot overwrite the current issues.
+   */
+  const pendingChecks = new Map<string, string>();
   /** True once the user typed in the panel, which overrides the live editor. */
   let manualOverride = false;
   let editorTimer: ReturnType<typeof setTimeout> | undefined;
@@ -153,6 +159,19 @@ export function createSidepanelStore(options: SidepanelStoreOptions): SidepanelS
     let changed = false;
     switch (message.type) {
       case 'CHECK_RESULT': {
+        const expectedText = pendingChecks.get(message.requestId);
+        if (expectedText !== undefined) {
+          // Correlation available: consume the entry and trust the reply only
+          // when it belongs to the text currently shown in the panel.
+          pendingChecks.delete(message.requestId);
+          if (expectedText !== state.text) break;
+        } else if (manualOverride) {
+          // An uncorrelated result (e.g. a broadcast from an older editor
+          // check) must not overwrite the panel's own text while overriding.
+          break;
+        }
+        // No correlation available and not overriding: the result is
+        // consistent with the editor text the panel is following.
         const next = Array.isArray(message.issues) ? [...message.issues] : [];
         changed = true;
         state = { ...state, issues: next };
@@ -210,10 +229,26 @@ export function createSidepanelStore(options: SidepanelStoreOptions): SidepanelS
     if (reply) handleMessage(reply);
   }
 
+  /**
+   * Send a CHECK_REQUEST, remembering which text it was issued for. The entry
+   * is consumed by the correlated CHECK_RESULT; if no result arrives (e.g. the
+   * send failed) it is dropped so it can never be applied late and the map
+   * cannot grow for the life of the panel.
+   */
+  async function dispatchCheck(text: string): Promise<void> {
+    const requestId = nextRequestId();
+    pendingChecks.set(requestId, text);
+    try {
+      await dispatch({ type: 'CHECK_REQUEST', requestId, text });
+    } finally {
+      pendingChecks.delete(requestId);
+    }
+  }
+
   /** Ask the background for a fresh issue list and insights for one text. */
   async function runCheckForText(text: string): Promise<void> {
     await Promise.all([
-      dispatch({ type: 'CHECK_REQUEST', requestId: nextRequestId(), text }),
+      dispatchCheck(text),
       dispatch({ type: 'INSIGHTS_REQUEST', requestId: nextRequestId(), text }),
     ]);
   }
@@ -278,8 +313,9 @@ export function createSidepanelStore(options: SidepanelStoreOptions): SidepanelS
     const patch = { [key]: value } as Partial<WritingGoals>;
     void dispatch({ type: 'SET_GOALS', patch });
     // Goals influence both which rules fire and the computed insights, so
-    // refresh both with the text the panel currently holds.
-    void dispatch({ type: 'CHECK_REQUEST', requestId: nextRequestId(), text: state.text });
+    // refresh both with the text the panel currently holds. Correlate this
+    // check too, so its reply cannot race with another in-flight check.
+    void dispatchCheck(state.text);
     void refreshInsights();
   }
 
@@ -332,6 +368,9 @@ export function createSidepanelStore(options: SidepanelStoreOptions): SidepanelS
     setGoal,
     acceptIssue,
     ignoreIssue,
-    dispose: cancelEditorCheck,
+    dispose() {
+      cancelEditorCheck();
+      pendingChecks.clear();
+    },
   };
 }
