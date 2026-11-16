@@ -127,6 +127,20 @@ describe('renderSidepanel', () => {
     }
   });
 
+  it('clamps a non-finite goal adherence instead of rendering NaN%', () => {
+    const { root, store, cleanup } = setup();
+    try {
+      store.handleMessage({
+        type: 'INSIGHTS_RESULT',
+        requestId: 'r-nan',
+        insights: { ...sampleInsights, goalAdherence: Number.NaN },
+      });
+      expect(must(root, '#quill-goal-adherence').textContent).toBe('0%');
+    } finally {
+      cleanup();
+    }
+  });
+
   it('renders goal selectors with their options and current values', () => {
     const { root, cleanup } = setup();
     try {

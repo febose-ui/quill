@@ -10,6 +10,7 @@ import type { Issue, ScoreSet, WritingGoals } from '@quill/core';
 import {
   AI_NOT_CONNECTED,
   CATEGORIES,
+  clampPercent,
   dailyWordProgress,
   formatReadingTime,
   visibleIssues,
@@ -373,7 +374,7 @@ export function renderSidepanel(root: HTMLElement, store: SidepanelStore): () =>
     statSentences.textContent = String(stats?.sentences ?? 0);
     statReading.textContent = formatReadingTime(stats?.readingMinutes ?? 0);
     goalProgress.textContent = `${Math.round(dailyWordProgress(stats, goals))}%`;
-    goalAdherence.textContent = `${Math.round(insights?.goalAdherence ?? 0)}%`;
+    goalAdherence.textContent = `${Math.round(clampPercent(insights?.goalAdherence ?? 0))}%`;
 
     const activity = state.analytics;
     weeklyWords.textContent = String(weeklyWordTotal(activity));
