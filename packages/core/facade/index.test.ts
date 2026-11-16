@@ -113,6 +113,48 @@ describe('createQuillCheck', () => {
     expect(typeof seen?.personalDictionary.has).toBe('function');
   });
 
+  it('forwards options in the CheckContext to injected checkers', () => {
+    const flags = { checkGrammar: false, checkSpelling: true };
+    let seen: CheckContext | undefined;
+
+    const checker = createQuillCheck({
+      options: flags,
+      grammar: (ctx) => {
+        seen = ctx;
+        return [];
+      },
+    });
+    checker.flush('hello');
+
+    expect(seen?.options).toBe(flags);
+    expect(seen?.options).toEqual({ checkGrammar: false, checkSpelling: true });
+  });
+
+  it('rechecks after the personal dictionary changes (cache invalidation)', () => {
+    const words = new Set<string>();
+    const pd: PersonalDictionary = {
+      has: (word) => words.has(word),
+      add: (word) => {
+        words.add(word);
+      },
+      remove: (word) => {
+        words.delete(word);
+      },
+      words: () => [...words],
+    };
+    const spell = vi.fn((ctx: CheckContext) =>
+      ctx.personalDictionary.has('hello') ? [] : [issue('spell', 0, 5, 'hello')],
+    );
+    const checker = createQuillCheck({ personalDictionary: pd, spell });
+
+    expect(checker.flush('hello').issues).toHaveLength(1);
+    expect(spell).toHaveBeenCalledTimes(1);
+
+    pd.add('hello');
+    expect(checker.flush('hello').issues).toEqual([]);
+    expect(spell).toHaveBeenCalledTimes(2);
+  });
+
   it('returns no issues when every checker uses the no-op default', () => {
     expect(createQuillCheck().flush('any text, nothing found').issues).toEqual([]);
   });

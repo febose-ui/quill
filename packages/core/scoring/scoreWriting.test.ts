@@ -137,6 +137,31 @@ describe('scoreWriting', () => {
     expectInRange({ ...base, stats: { words: Number.NaN, sentences: -1 } });
   });
 
+  it('treats Object.prototype keys as malformed severities, not inherited weights', () => {
+    const malformed = ['toString', 'constructor', '__proto__', 'hasOwnProperty'];
+    const unknown = scoreSignals({
+      text: cleanText,
+      issues: [issue({ severity: 'wat' as Issue['severity'] })],
+    });
+
+    for (const severity of malformed) {
+      const input: ScoringInput = {
+        text: cleanText,
+        issues: [issue({ severity: severity as Issue['severity'] })],
+      };
+      const signals = scoreSignals(input);
+      expect(Number.isFinite(signals.issueDensity)).toBe(true);
+      expect(signals.issueDensity).toBe(unknown.issueDensity);
+
+      const scores = scoreWriting(input);
+      for (const value of [scores.clarity, scores.engagement, scores.delivery, scores.overall]) {
+        expect(Number.isFinite(value)).toBe(true);
+        expect(value).toBeGreaterThanOrEqual(0);
+        expect(value).toBeLessThanOrEqual(100);
+      }
+    }
+  });
+
   it('is deterministic: identical input yields identical output', () => {
     const input: ScoringInput = {
       text: cleanText,

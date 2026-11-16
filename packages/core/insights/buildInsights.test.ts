@@ -1,6 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type { Category, Issue, ScoreSet, TextStats, ToneResult, WritingGoals } from '@quill/core';
+import type {
+  Category,
+  Issue,
+  ScoreSet,
+  Severity,
+  TextStats,
+  ToneResult,
+  WritingGoals,
+} from '@quill/core';
+import { goalAdherence } from '@quill/core/goals';
 import { buildInsights, type InsightsInput } from './index';
 
 function makeIssue(category: Category, ruleId = `rule-${category}`): Issue {
@@ -131,15 +140,68 @@ describe('buildInsights', () => {
   });
 
   it('lowers adherence as goals get stricter', () => {
-    const lenient = buildInsights(makeInput({ issues: [makeIssue('grammar')] })).goalAdherence;
+    // Correctness issues are never relaxed by goals; use a style issue, which
+    // the canonical policy drops under casual formality and keeps otherwise.
+    const lenient = buildInsights(
+      makeInput({
+        issues: [makeIssue('style')],
+        goals: { ...goals, formality: 'casual' },
+      }),
+    ).goalAdherence;
     const strict = buildInsights(
       makeInput({
-        issues: [makeIssue('grammar')],
-        goals: { ...goals, formality: 'formal', audience: 'academic', intent: 'persuade' },
+        issues: [makeIssue('style')],
+        goals: { ...goals, formality: 'formal' },
       }),
     ).goalAdherence;
 
     expect(strict).toBeLessThan(lenient);
+  });
+
+  it('standalone fallback matches the canonical goals formula exactly', () => {
+    const withSeverity = (category: Category, severity: Severity): Issue => ({
+      ...makeIssue(category),
+      severity,
+    });
+
+    const scenarios: Array<{ issues: Issue[]; goals: WritingGoals; stats: TextStats }> = [
+      { issues: [], goals, stats },
+      { issues: [withSeverity('grammar', 'info')], goals, stats },
+      { issues: [withSeverity('grammar', 'error')], goals, stats },
+      {
+        issues: [withSeverity('grammar', 'error'), withSeverity('spelling', 'error')],
+        goals,
+        stats,
+      },
+      {
+        issues: [withSeverity('style', 'warning')],
+        goals: { ...goals, formality: 'casual' },
+        stats,
+      },
+      {
+        issues: [withSeverity('readability', 'suggestion'), withSeverity('style', 'warning')],
+        goals: {
+          ...goals,
+          formality: 'casual',
+          audience: 'academic',
+          domain: 'creative',
+          intent: 'tellStory',
+          tone: 'friendly',
+        },
+        stats: { ...stats, words: 1 },
+      },
+      {
+        issues: Array.from({ length: 25 }, () => withSeverity('spelling', 'error')),
+        goals,
+        stats: { ...stats, words: 1 },
+      },
+    ];
+
+    for (const scenario of scenarios) {
+      const expected = goalAdherence(scenario.issues, scenario.goals);
+      const actual = buildInsights(makeInput(scenario)).goalAdherence;
+      expect(actual).toBe(expected);
+    }
   });
 
   it('prefers a supplied canonical goalAdherence and clamps it', () => {

@@ -6,13 +6,16 @@ import type { Category, Issue, Severity, WritingGoals } from '@quill/core';
  */
 const SEVERITY_LADDER: readonly Severity[] = ['info', 'suggestion', 'warning', 'error'];
 
-/** Relative cost of an issue when computing goal adherence. */
-const SEVERITY_WEIGHT: Readonly<Record<Severity, number>> = {
+/**
+ * Relative cost of an issue when computing goal adherence. The null prototype
+ * keeps inherited keys such as `toString` from being treated as severities.
+ */
+const SEVERITY_WEIGHT: Readonly<Record<Severity, number>> = Object.assign(Object.create(null), {
   info: 1,
   suggestion: 3,
   warning: 6,
   error: 10,
-};
+});
 
 /**
  * Relaxation points accumulated for each issue category.
@@ -26,14 +29,14 @@ export type RelaxationByCategory = Record<Category, number>;
 
 /** Compute the per-category relaxation points implied by a set of goals. */
 export function relaxationByCategory(goals: WritingGoals): RelaxationByCategory {
-  const relaxation: RelaxationByCategory = {
+  const relaxation: RelaxationByCategory = Object.assign(Object.create(null), {
     spelling: 0,
     grammar: 0,
     style: 0,
     punctuation: 0,
     capitalization: 0,
     readability: 0,
-  };
+  });
 
   // Formality: casual prose tolerates loose style; neutral/formal do not.
   if (goals.formality === 'casual') {
@@ -111,5 +114,5 @@ export function dispositionFor(issue: Issue, relaxation: RelaxationByCategory): 
 }
 
 export function severityWeight(severity: Severity): number {
-  return SEVERITY_WEIGHT[severity] ?? 0;
+  return Object.hasOwn(SEVERITY_WEIGHT, severity) ? (SEVERITY_WEIGHT[severity] ?? 0) : 0;
 }
