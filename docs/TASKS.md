@@ -255,6 +255,17 @@ check`.
   `apps/extension/content/index.ts`, `apps/extension/content/index.test.ts`,
   `apps/extension/scripts/build.mjs`, `apps/extension/scripts/build.test.ts`.
   Do NOT edit the manifest (lead-owned) — report the exact change.
+- **Q19 wire suggestion cards** — The built content script paints underlines but
+  never mounts `renderSuggestionCard`, so the shipped extension has no
+  Accept/Ignore/Add-to-dictionary flow. Wire it into the content layer:
+  allowed files `apps/extension/content/suggestions.ts` (new),
+  `apps/extension/content/index.ts`, `apps/extension/content/index.test.ts`,
+  `apps/extension/content/suggestions.test.ts`. On a CHECK_RESULT with issues,
+  show a card anchored near the active field; Accept applies the chosen
+  replacement to the textarea/contenteditable locally, Ignore and Add-to-
+  dictionary use `createContractHandlers` contract messages; Escape/close
+  removes it. Never mutate user text except on explicit Accept. No model/network
+  code. Run `pnpm check`; commit.
 - **Q15 real-engine-wiring** (start only after Q7 merges) — Replace the
   placeholder background checker with the real offline engine: import
   `createSpellChecker` (`@quill/core/spell`), `createEngine` + `allRules`
