@@ -14,6 +14,7 @@
 import { observeGmailCompose } from '@quill/extension/gmail';
 import { start } from './index';
 import { registerEditor, stop } from './index';
+import { mountGdocsIntegration } from './gdocsPanel';
 
 // Auto-start the controller exactly once when the built content script loads.
 start();
@@ -22,8 +23,13 @@ start();
 // every observed editor into the generic controller.
 const stopGmailObserver = observeGmailCompose((editor) => registerEditor(editor));
 
+// On Google Docs the text lives on a canvas, so a side-panel adapter supplies
+// the issue plan instead of inline underlines. It self-gates on the host page.
+const gdocsIntegration = mountGdocsIntegration();
+
 /** Stop the observer and controller together, for tests / a future unload hook. */
 export function teardown(): void {
   stopGmailObserver();
+  gdocsIntegration.stop();
   stop();
 }
