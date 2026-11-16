@@ -13,6 +13,7 @@ import { isMessage, type Message } from '@quill/extension/shared/messages';
 import { findEditableField, findEditableFields, isEditableField, readFieldText } from './fields';
 import { buildDecorationPlan } from './logic';
 import { redraw, removeAllOverlays, removeOverlay, repositionAll, renderPlan } from './overlay';
+import { showSuggestionFor } from './suggestions';
 
 export { buildDecorationPlan, issueToRange } from './logic';
 export type { Decoration, DecorationPlan, DecorationRange } from './logic';
@@ -28,6 +29,14 @@ const pendingByRequest = new Map<string, HTMLElement>();
 const textByRequest = new Map<string, string>();
 const knownFields = new Set<HTMLElement>();
 let observer: MutationObserver | null = null;
+let dismissSuggestion: (() => void) | null = null;
+
+/** Dismiss any suggestion card from a previous result / field. */
+function clearSuggestion(): void {
+  if (!dismissSuggestion) return;
+  dismissSuggestion();
+  dismissSuggestion = null;
+}
 
 function chromeRuntime(): typeof chrome.runtime | null {
   if (typeof chrome === 'undefined' || !chrome.runtime) return null;
@@ -74,6 +83,7 @@ function scheduleCheck(field: HTMLElement): void {
 
 function setActiveField(field: HTMLElement): void {
   if (activeField === field) return;
+  clearSuggestion();
   if (activeField) removeOverlay(activeField);
   activeField = field;
   redraw(field);
@@ -91,6 +101,9 @@ function handleMessage(raw: unknown): void {
   const requestedText = textByRequest.get(message.requestId);
   textByRequest.delete(message.requestId);
 
+  // A new result supersedes whatever card was showing for the previous one.
+  clearSuggestion();
+
   const text = readFieldText(field);
   if (requestedText !== text) {
     // Text changed while the check was in flight: ask again for fresh results.
@@ -99,6 +112,9 @@ function handleMessage(raw: unknown): void {
   }
 
   renderPlan(field, buildDecorationPlan(text, message.issues));
+  if (field === activeField && message.issues.length > 0) {
+    dismissSuggestion = showSuggestionFor(field, message.issues);
+  }
 }
 
 function onFocusIn(event: FocusEvent): void {
@@ -176,6 +192,8 @@ export function stop(): void {
     clearTimeout(inputTimer);
     inputTimer = null;
   }
+
+  clearSuggestion();
 
   observer?.disconnect();
   observer = null;

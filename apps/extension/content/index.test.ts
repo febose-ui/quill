@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
 import type { Issue } from '@quill/core';
-import { getOverlay, start, stop } from './index';
+import { getOverlay, requestCheck, start, stop } from './index';
 
 type Listener = (message: unknown) => void;
 
@@ -88,6 +88,16 @@ function sampleIssue(): Issue {
     end: 5,
     original: 'hello',
     replacements: [],
+  };
+}
+
+function fixableIssue(): Issue {
+  return {
+    ...sampleIssue(),
+    start: 0,
+    end: 3,
+    original: 'teh',
+    replacements: [{ value: 'the' }],
   };
 }
 
@@ -220,5 +230,63 @@ describe('content controller', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('mounts a suggestion card for the first issue and removes it on stop()', () => {
+    const textarea = makeTextarea('teh cat');
+    start();
+    textarea.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    const request = sendMessage.mock.calls[0]?.[0] as SentMessage;
+
+    listeners.forEach((listener) =>
+      listener({
+        type: 'CHECK_RESULT',
+        requestId: request.requestId,
+        issues: [fixableIssue()],
+      }),
+    );
+
+    const card = document.querySelector('.quill-suggestion-card');
+    expect(card).not.toBeNull();
+    expect(card?.textContent).toContain('AI not connected');
+    expect(textarea.value).toBe('teh cat');
+
+    stop();
+    expect(document.querySelector('.quill-suggestion-card')).toBeNull();
+  });
+
+  it('dismisses the previous card when a new CHECK_RESULT arrives', () => {
+    const textarea = makeTextarea('teh cat');
+    start();
+    textarea.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    const first = sendMessage.mock.calls[0]?.[0] as SentMessage;
+
+    const deliverResult = (requestId: string | undefined): void => {
+      listeners.forEach((listener) =>
+        listener({ type: 'CHECK_RESULT', requestId, issues: [fixableIssue()] }),
+      );
+    };
+
+    deliverResult(first.requestId);
+    expect(document.querySelectorAll('.quill-suggestion-card')).toHaveLength(1);
+
+    requestCheck(textarea);
+    const second = sendMessage.mock.calls[1]?.[0] as SentMessage;
+    deliverResult(second.requestId);
+    expect(document.querySelectorAll('.quill-suggestion-card')).toHaveLength(1);
+  });
+
+  it('does not show a card for a CHECK_RESULT with no issues', () => {
+    const textarea = makeTextarea();
+    start();
+    textarea.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    const request = sendMessage.mock.calls[0]?.[0] as SentMessage;
+
+    listeners.forEach((listener) =>
+      listener({ type: 'CHECK_RESULT', requestId: request.requestId, issues: [] }),
+    );
+
+    expect(document.querySelector('.quill-suggestion-card')).toBeNull();
+    expect(getOverlay(textarea)).toBeDefined();
   });
 });
