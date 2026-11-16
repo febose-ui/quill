@@ -18,13 +18,27 @@ import type { Issue } from '@quill/core';
 import { isMessage, type Message } from '@quill/extension/shared/messages';
 import { findEditableField, findEditableFields, isEditableField, readFieldText } from './fields';
 import { buildDecorationPlan } from './logic';
-import { redraw, removeAllOverlays, removeOverlay, repositionAll, renderPlan } from './overlay';
+import {
+  redraw,
+  redrawAll,
+  removeAllOverlays,
+  removeOverlay,
+  repositionAll,
+  renderPlan,
+} from './overlay';
 import { applyReplacement, showSuggestionFor } from './suggestions';
 
 export { buildDecorationPlan, issueToRange } from './logic';
 export type { Decoration, DecorationPlan, DecorationRange } from './logic';
 export { findEditableField, findEditableFields, isEditableField, isGmailEditor } from './fields';
-export { getOverlay, positionOverlay, redraw, removeAllOverlays, removeOverlay } from './overlay';
+export {
+  getOverlay,
+  positionOverlay,
+  redraw,
+  redrawAll,
+  removeAllOverlays,
+  removeOverlay,
+} from './overlay';
 
 let started = false;
 let activeField: HTMLElement | null = null;
@@ -37,6 +51,7 @@ const textByRequest = new Map<string, string>();
 const issuesByField = new Map<HTMLElement, Issue[]>();
 const knownFields = new Set<HTMLElement>();
 let observer: MutationObserver | null = null;
+let fieldResizeObserver: ResizeObserver | null = null;
 let dismissSuggestion: (() => void) | null = null;
 
 /** Dismiss any suggestion card from a previous result / field. */
@@ -66,6 +81,11 @@ export function requestCheck(field: HTMLElement): void {
   pendingByRequest.set(requestId, field);
   textByRequest.set(requestId, text);
 
+  const discard = (): void => {
+    pendingByRequest.delete(requestId);
+    textByRequest.delete(requestId);
+  };
+
   const message: Message = { type: 'CHECK_REQUEST', requestId, text };
   try {
     void Promise.resolve(runtime.sendMessage(message))
@@ -75,9 +95,12 @@ export function requestCheck(field: HTMLElement): void {
         // value through the same path used for broadcast CHECK_RESULT messages.
         if (response !== undefined) handleMessage(response);
       })
-      .catch(() => undefined);
+      // A failed check never produces a CHECK_RESULT, so drop its correlation
+      // entries instead of leaking them for the life of the page.
+      .catch(discard);
   } catch {
     /* background not available - checks are simply skipped */
+    discard();
   }
 }
 
@@ -114,6 +137,10 @@ function setActiveField(field: HTMLElement): void {
   clearSuggestion();
   if (activeField) removeOverlay(activeField);
   activeField = field;
+  // Watch for size-only reflows (e.g. a panel opening) that no window resize
+  // event would otherwise announce.
+  fieldResizeObserver?.disconnect();
+  fieldResizeObserver?.observe(field);
   redraw(field);
   requestCheck(field);
   broadcastEditorText(field);
@@ -142,6 +169,7 @@ export function unregisterEditor(el: HTMLElement): void {
   if (activeField === el) {
     clearSuggestion();
     removeOverlay(el);
+    fieldResizeObserver?.disconnect();
     activeField = null;
   }
 
@@ -242,7 +270,11 @@ function onMutation(records: MutationRecord[]): void {
 }
 
 function onViewportChange(): void {
+  // Reposition the container, then re-run the stored plans: the underline
+  // children carry absolute pixel rects computed at render time, so resizing
+  // (reflow) or an internal field scroll would otherwise leave them stale.
   repositionAll();
+  redrawAll();
 }
 
 /** Start observing editable fields and listening for check results. Idempotent. */
@@ -262,6 +294,13 @@ export function start(): void {
     } catch {
       /* no message bus */
     }
+  }
+
+  if (typeof ResizeObserver !== 'undefined') {
+    fieldResizeObserver = new ResizeObserver(() => {
+      if (activeField) redraw(activeField);
+    });
+    if (activeField) fieldResizeObserver.observe(activeField);
   }
 
   observer = new MutationObserver(onMutation);
@@ -291,6 +330,9 @@ export function stop(): void {
   }
 
   clearSuggestion();
+
+  fieldResizeObserver?.disconnect();
+  fieldResizeObserver = null;
 
   observer?.disconnect();
   observer = null;
