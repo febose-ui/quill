@@ -1,11 +1,11 @@
 /**
  * Local (offline) check seam for the MV3 background worker.
  *
- * This is intentionally a placeholder: it never loads a model, never calls the
- * network, and always reports zero issues. The lead wires the real
- * deterministic rule engine (spell + grammar + readability + cache) in later.
- * Keeping the seam here means the background can already honour the full
- * message contract while the rule subsystems are being written in parallel.
+ * This is wired to the real deterministic engine from `@quill/core/engine`:
+ * offline spelling, grammar/style rules, readability and the combining facade.
+ * It never loads a model and never touches the network. The expensive speller
+ * is memoised per locale inside the engine module, so the background can check
+ * every keystroke without re-parsing a dictionary each time.
  */
 import type {
   CheckContext,
@@ -15,10 +15,13 @@ import type {
   Locale,
   PersonalDictionary,
 } from '@quill/core';
+import { checkText, runEngineCheck } from '@quill/core/engine';
 
-/** Returns no issues yet. Replace the body when the real engine is wired in. */
-export function checkIssues(_context: CheckContext): Issue[] {
-  return [];
+export { checkText };
+
+/** Run the real engine over a fully-built context (background message path). */
+export function checkIssues(context: CheckContext): Issue[] {
+  return runEngineCheck(context);
 }
 
 /** Checker-shaped function used by the background message router. */
@@ -37,19 +40,21 @@ function emptyDictionary(): PersonalDictionary {
 }
 
 /**
- * Convenience adapter implementing the public `Checker` interface. It is
- * synchronous today (the real debounce/cache comes from the core facade).
+ * Convenience adapter implementing the public `Checker` interface, backed by
+ * the real engine. The facade/cache lives inside `checkText`; this adapter only
+ * supplies the locale and personal dictionary for each text.
  */
 export function createLocalChecker(locale: Locale = 'en-GB'): Checker {
-  const run = (text: string): CheckResult =>
-    check({ text, locale, personalDictionary: emptyDictionary() });
+  const run = (text: string): CheckResult => ({
+    text,
+    issues: checkText(text, locale, emptyDictionary()),
+  });
 
   return {
     request(text, onResult) {
       onResult(run(text));
     },
     flush: run,
-    // Nothing is cached yet, so there is nothing to drop.
     clear: () => undefined,
   };
 }
