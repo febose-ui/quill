@@ -214,3 +214,17 @@ check`.
   `XMLHttpRequest`, `WebSocket`, `axios`, Ollama/LanguageTool/LLM SDK import,
   and that `packages/core/ai/Provider.ts` is the only AI seam returning
   "AI not connected". Owns `packages/core/audit/**` only.
+- **Q7 spell-browser-fix (review fix)** — Rework `packages/core/spell/**` so no
+  `node:fs` / `node:module` / `node:path` is used. Load the `.aff`/`.dic` files
+  with static `?raw` imports from the `dictionary-en-*` packages (declared in a
+  local ambient `.d.ts`), which Vite/Vitest inline as strings. Must remain fully
+  offline and keep the SPEC §5 API and all 18 tests. Report that the esbuild
+  build script must strip `?raw` and use a text loader for `.aff`/`.dic`.
+- **Q8 integration-audit** — Read-only audit of the merged contracts; write
+  `docs/INTEGRATION.md` listing the exact wiring steps and any mismatches found
+  (content `start()` call, background CHECK_RESULT delivery vs onMessage,
+  popup HTML -> compiled JS outputs, dictionary loader config, facade wiring).
+  Owns `docs/INTEGRATION.md` only. Do not edit code.
+- **Q9 site-a11y** — Accessibility and offline-asset audit of the static site:
+  add `apps/site/a11y.test.ts` asserting each HTML page has a title, lang,
+  labelled landmarks and no remote `src`/`href` assets. Owns that one file.
