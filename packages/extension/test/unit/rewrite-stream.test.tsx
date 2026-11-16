@@ -65,4 +65,44 @@ describe("rewrite card streams token by token", () => {
     expect(out()).toBe("We received the package.");
     host.remove();
   });
+
+  it("auto-starts 'Improve it' for full text and offers Sound like me", async () => {
+    const starts: StreamStart[] = [];
+    const fakeStream = (start: StreamStart, onMessage: (m: StreamMessage) => void) => {
+      starts.push(start);
+      queueMicrotask(() => { onMessage({ type: "delta", delta: "Improved." }); onMessage({ type: "done" }); });
+      return { cancel: () => {}, done: Promise.resolve() };
+    };
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    render(
+      <RewritePanel
+        selected="The whole document text goes here and needs improving."
+        singleLine={false}
+        quality="fast"
+        goals={GOALS}
+        onQuality={() => {}}
+        replace={async () => null}
+        insert={async () => null}
+        copy={async () => true}
+        close={() => {}}
+        stream={fakeStream}
+        autoMode="improve"
+        styleInstruction="Write in my own voice."
+      />,
+      host,
+    );
+    await act(async () => { await new Promise((r) => setTimeout(r, 40)); });
+    expect(starts).toHaveLength(1);
+    expect(starts[0]).toMatchObject({ kind: "rewrite", body: { mode: "improve" } });
+
+    await act(async () => {
+      (host.querySelector('[data-action="back"]') as HTMLButtonElement).click();
+    });
+    const styleChip = host.querySelector('[data-mode="sound-like-me"]');
+    expect(styleChip).not.toBeNull();
+    await act(async () => { (styleChip as HTMLButtonElement).click(); });
+    expect(starts.at(-1)).toMatchObject({ kind: "rewrite", body: { mode: "custom", instruction: "Write in my own voice." } });
+    host.remove();
+  });
 });

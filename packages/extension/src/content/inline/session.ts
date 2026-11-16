@@ -2,7 +2,7 @@
 // (debounced /check/fast and /check), cached geometry and its underline layer.
 import type { Suggestion, Tone, CheckStats } from "../../shared/contract";
 import type { DocStatus, EngineError } from "../../shared/messages";
-import type { Settings } from "../../shared/settings";
+import { goalsForHost, type Settings } from "../../shared/settings";
 import type { FieldAdapter, Offsets } from "../adapters/types";
 import type { FieldSessionHandle } from "../context";
 import { engine } from "../../shared/client";
@@ -187,6 +187,10 @@ export class Session implements FieldSessionHandle {
     this.fullTimer = setTimeout(() => { this.fullTimer = null; void this.run("full"); }, fullDelay);
   }
 
+  private hostForGoals(): string {
+    try { return location.hostname; } catch { return ""; }
+  }
+
   /**
    * Best-effort character range of the text visible right now. Passed to
    * /check/fast so the engine can check visible paragraphs first and get
@@ -231,7 +235,7 @@ export class Session implements FieldSessionHandle {
     this.host.changed(this);
     const r = kind === "fast"
       ? await engine({ kind: "checkFast", body: { text, language: st.language, dictionary: st.dictionary, visibleRange: this.computeVisibleRange() } })
-      : await engine({ kind: "check", body: { text, language: st.language, goals: st.goals, dictionary: st.dictionary } });
+      : await engine({ kind: "check", body: { text, language: st.language, goals: goalsForHost(st, this.hostForGoals()), dictionary: st.dictionary } });
     this.inflight--;
     if (this.destroyed) return;
     // A newer request of the same kind was sent meanwhile: this answer is superseded.

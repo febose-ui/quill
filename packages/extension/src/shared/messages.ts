@@ -73,6 +73,7 @@ export type PanelCommand =
   | { kind: "fixAll"; category: Category }
   | { kind: "focus"; suggestionId: string }
   | { kind: "recheck" }
+  | { kind: "improveAll" }
   | { kind: "insertText"; text: string; replaceSelection?: boolean }
   | { kind: "getSelectionText" };
 

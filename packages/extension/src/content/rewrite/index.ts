@@ -7,7 +7,7 @@ import type { ContentContext, ContentController } from "../context";
 import type { Offsets } from "../adapters/types";
 import { editableRoot } from "../adapters/fields";
 import { engine } from "../../shared/client";
-import { updateSettings, type Settings } from "../../shared/settings";
+import { updateSettings, withStyleSample, goalsForHost, styleInstruction, type Settings } from "../../shared/settings";
 import type { Quality } from "../../shared/contract";
 import { FieldAccess, type Field } from "./fields";
 import { ReplyPanel, RewritePanel } from "./panel";
@@ -263,8 +263,12 @@ export function startRewrite(ctx: ContentContext): ContentController {
 
   const rememberQuality = (q: Quality) => { void updateSettings({ quality: q }).catch(() => {}); };
 
-  function afterApply(root: HTMLElement) {
+  function afterApply(root: HTMLElement, result?: string) {
     void engine({ kind: "statsEvent", body: { type: "rewrite" } });
+    // "Sound like me" learns from rewrites the user actually kept.
+    if (result && result.trim().length >= 20) {
+      void updateSettings({ styleSamples: withStyleSample(ctx.settings.styleSamples, result) }).catch(() => {});
+    }
     fields.recheck(root);
   }
 
@@ -300,7 +304,7 @@ export function startRewrite(ctx: ContentContext): ContentController {
       if (!ok) return FAILED;
       // The draft is in the box now: no pill over it until the box is focused again.
       pillDismissed = root;
-      afterApply(root);
+      afterApply(root, edit.text);
       closePanel(false);
       return null;
     };
@@ -309,7 +313,8 @@ export function startRewrite(ctx: ContentContext): ContentController {
       selected: original,
       singleLine,
       quality: ctx.settings.quality,
-      goals: ctx.settings.goals,
+      goals: goalsForHost(ctx.settings, location.hostname),
+      styleInstruction: styleInstruction(ctx.settings.styleSamples),
       onQuality: rememberQuality,
       replace: (result) => apply((_cur, loc) => ({
         start: loc.start, end: loc.end,
@@ -349,7 +354,7 @@ export function startRewrite(ctx: ContentContext): ContentController {
       if (!ok) return FAILED;
       // The draft is in the box now: no pill over it until the box is focused again.
       pillDismissed = root;
-      afterApply(root);
+      afterApply(root, edit.text);
       closePanel(false);
       return null;
     };
@@ -359,7 +364,7 @@ export function startRewrite(ctx: ContentContext): ContentController {
       context: info.context,
       sourceLabel: info.source === "gmail" && info.mode === "compose" ? "From this email" : SOURCE_LABEL[info.source],
       quality: ctx.settings.quality,
-      goals: ctx.settings.goals,
+      goals: goalsForHost(ctx.settings, location.hostname),
       onQuality: rememberQuality,
       insert,
       copy: copyText,
@@ -486,7 +491,71 @@ export function startRewrite(ctx: ContentContext): ContentController {
   // A field may already be focused when the module starts (autofocus, re-enable).
   scheduleRefresh(0);
 
+  // ---------------------------------------------------------------- full-text "Improve it"
+
+  function improveAll(): Promise<{ ok: true }> | undefined {
+    const f = activeField();
+    if (!f) return undefined;
+    f.adapter.read();
+    const original = f.adapter.text;
+    if (!isRewritable(original)) {
+      return Promise.reject(new Error("There is no text in this field to improve."));
+    }
+    const root = f.root;
+    const oldLen = original.length;
+    const locate = () => {
+      const cur = fields.get(root) ?? f;
+      cur.adapter.read();
+      return { cur, loc: relocate(cur.adapter.text, original, 0, oldLen) };
+    };
+    const anchor = (): Box | null => {
+      const { cur, loc } = locate();
+      const vis = visibleBox(root);
+      if (!loc || !vis) return null;
+      return unionBox(cur.adapter.rangeRects(loc.start, loc.end).map(toBox).filter((r) => near(r, vis)));
+    };
+    const restore = () => {
+      const { cur, loc } = locate();
+      if (!loc) { root.focus({ preventScroll: true }); return; }
+      suppressed = { root, key: selKey(loc, cur.adapter.text) };
+      cur.adapter.select(loc.start, loc.end);
+    };
+    const singleLine = f.adapter.kind === "input";
+    const apply = async (plan: (cur: Field, loc: Offsets) => { start: number; end: number; text: string }) => {
+      const { cur, loc } = locate();
+      if (!loc) return GONE;
+      const edit = plan(cur, loc);
+      const ok = await cur.adapter.replaceRange(edit.start, edit.end, edit.text);
+      if (!ok) return FAILED;
+      pillDismissed = root;
+      afterApply(root, edit.text);
+      closePanel(false);
+      return null;
+    };
+    mountPanel(f, anchor, restore, h(RewritePanel, {
+      selected: original,
+      singleLine,
+      quality: ctx.settings.quality,
+      goals: goalsForHost(ctx.settings, location.hostname),
+      styleInstruction: styleInstruction(ctx.settings.styleSamples),
+      autoMode: "improve",
+      onQuality: rememberQuality,
+      replace: (result) => apply((_cur, loc) => ({
+        start: loc.start, end: loc.end,
+        text: fitToSelection(original, singleLine ? flattenForInput(result) : result),
+      })),
+      insert: (result) => apply((cur, loc) => planInsertBelow(cur.adapter.kind, cur.adapter.text, loc, result)),
+      copy: copyText,
+      close: () => closePanel(true),
+    }));
+    return Promise.resolve({ ok: true });
+  }
+
   return {
+    handleCommand(cmd) {
+      if (cmd.kind === "improveAll") return improveAll();
+      return undefined;
+    },
     onSettings(s: Settings) {
       if (!s.showRewrite) hideButton();
       scheduleRefresh(0);

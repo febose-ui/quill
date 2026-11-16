@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  addToDictionary, DEFAULT_GOALS, DEFAULT_SETTINGS, getSettings, hostOf, inDictionary, isSiteEnabled, normalizeSettings,
-  onSettingsChanged, updateSettings,
+  addToDictionary, DEFAULT_GOALS, DEFAULT_SETTINGS, getSettings, goalsForHost, hostOf, inDictionary, isSiteEnabled, normalizeSettings,
+  onSettingsChanged, styleInstruction, updateSettings, withStyleSample,
 } from "../../src/shared/settings";
 import { DEFAULT_ENGINE_URL } from "../../src/shared/contract";
 
@@ -84,6 +84,29 @@ describe("sites", () => {
     expect(hostOf("http://127.0.0.1:8730/x")).toBe("127.0.0.1");
     expect(hostOf("not a url")).toBe("");
   });
+  it("goalsForHost applies per-site casual overrides without mutating defaults", () => {
+    const s = {
+      goals: { ...DEFAULT_GOALS, domain: "business" as const, formality: "formal" as const },
+      siteProfiles: { "x.com": { formality: "informal" as const, domain: "casual" as const } },
+    };
+    expect(goalsForHost(s, "x.com").formality).toBe("informal");
+    expect(goalsForHost(s, "x.com").domain).toBe("casual");
+    expect(goalsForHost(s, "mail.google.com").formality).toBe("formal");
+    expect(s.goals.formality).toBe("formal");
+  });
+
+  it("builds a Sound-like-me instruction and saves safe style samples", () => {
+    const generic = styleInstruction([]);
+    expect(generic).toContain("my own voice");
+    const specific = styleInstruction(["Short sentence. Another one here with a few more words for the sample."]);
+    expect(specific).toContain("typical sentence");
+    expect(specific).toContain("Short sentence");
+    const samples = withStyleSample([], "  This   is my accepted rewrite with enough words to learn from.  ");
+    expect(samples).toHaveLength(1);
+    expect(samples[0]).not.toContain("  ");
+    expect(withStyleSample(samples, "tiny")).toHaveLength(1);
+  });
+
   it("isSiteEnabled honours the master switch and the per-site list", () => {
     expect(isSiteEnabled(DEFAULT_SETTINGS, "x.com")).toBe(true);
     expect(isSiteEnabled({ ...DEFAULT_SETTINGS, disabledSites: ["x.com"] }, "x.com")).toBe(false);
