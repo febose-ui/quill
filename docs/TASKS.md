@@ -228,3 +228,16 @@ check`.
 - **Q9 site-a11y** — Accessibility and offline-asset audit of the static site:
   add `apps/site/a11y.test.ts` asserting each HTML page has a title, lang,
   labelled landmarks and no remote `src`/`href` assets. Owns that one file.
+- **Q10 spec-review** — Independent read-only review of all merged code against
+  `docs/SPEC.md`. Write `docs/REVIEW.md` with numbered findings and a pass/fail
+  per hard constraint. Owns `docs/REVIEW.md` only; do not edit code.
+- **Q11 manifest-audit** — Add `apps/extension/manifest.test.ts` asserting the
+  MV3 manifest has empty `host_permissions`, a restrictive CSP, no remote URLs,
+  and that every referenced local file exists in the repo. Owns that one file.
+- **Q12 perf-smoke** — Add `apps/extension/perf.test.ts` smoke-testing that the
+  cached checker and grammar engine handle a large document within a generous
+  time budget and that `clear()` releases timers. Owns that one file.
+- **Q13 third-party-notices** — Add `docs/THIRD_PARTY.md` listing bundled
+  offline dependencies and their licences (nspell, dictionary-en-gb,
+  dictionary-en-us, preact, Tauri/Swift toolchain), with MIT/BSD attribution.
+  Owns that one file.
