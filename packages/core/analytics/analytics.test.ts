@@ -1,6 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WritingGoals } from '@quill/core';
-import { currentStreak, goalProgress, recordWords, textStats, weeklyStats } from './index';
+import {
+  currentStreak,
+  exportWordLog,
+  goalProgress,
+  hydrateWordLog,
+  recordWords,
+  textStats,
+  weeklyStats,
+} from './index';
 import { resetWordLog } from './storage';
 
 function makeGoals(dailyWordGoal: number): WritingGoals {
@@ -159,6 +167,71 @@ describe('recordWords / weeklyStats', () => {
     recordWords(-5);
     recordWords(Number.NaN);
     expect(weeklyStats().every((day) => day.words === 0)).toBe(true);
+  });
+});
+
+describe('exportWordLog / hydrateWordLog', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(localDate(2024, 2, 10));
+    resetWordLog();
+  });
+
+  afterEach(() => {
+    resetWordLog();
+    vi.useRealTimers();
+  });
+
+  it('exports recorded days as a deterministic, ascending-by-date list', () => {
+    recordWords(20, localDate(2024, 2, 8));
+    recordWords(50, localDate(2024, 2, 10));
+    recordWords(10, localDate(2024, 2, 9));
+
+    expect(exportWordLog()).toEqual([
+      { date: '2024-03-08', words: 20 },
+      { date: '2024-03-09', words: 10 },
+      { date: '2024-03-10', words: 50 },
+    ]);
+  });
+
+  it('round-trips through hydrate: restore, add more, export again', () => {
+    hydrateWordLog([
+      { date: '2024-03-08', words: 20 },
+      { date: '2024-03-10', words: 50 },
+    ]);
+    expect(weeklyStats()[4]).toEqual({ date: '2024-03-08', words: 20 });
+    expect(weeklyStats()[6]).toEqual({ date: '2024-03-10', words: 50 });
+    expect(currentStreak()).toBe(1);
+
+    recordWords(5, localDate(2024, 2, 9));
+    expect(exportWordLog()).toEqual([
+      { date: '2024-03-08', words: 20 },
+      { date: '2024-03-09', words: 5 },
+      { date: '2024-03-10', words: 50 },
+    ]);
+  });
+
+  it('replaces the current log and ignores malformed entries', () => {
+    recordWords(999, localDate(2024, 2, 10)); // should be discarded by hydrate
+    hydrateWordLog([
+      { date: '2024-03-09', words: 15 },
+      { date: '', words: 5 },
+      { date: '2024-03-08', words: Number.NaN },
+      { date: '2024-03-07', words: -3 },
+      { date: '2024-03-09', words: 5 }, // duplicate date accumulates
+    ]);
+
+    expect(exportWordLog()).toEqual([{ date: '2024-03-09', words: 20 }]);
+    expect(weeklyStats()[6]).toEqual({ date: '2024-03-10', words: 0 });
+  });
+
+  it('returns fresh copies so callers cannot mutate the log', () => {
+    recordWords(42, localDate(2024, 2, 10));
+    const snapshot = exportWordLog();
+    const first = snapshot[0];
+    if (!first) throw new Error('expected one entry');
+    first.words = 1000;
+    expect(exportWordLog()).toEqual([{ date: '2024-03-10', words: 42 }]);
   });
 });
 

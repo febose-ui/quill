@@ -3,8 +3,10 @@
  *
  * Persistence across sessions is intentionally left to the UI/background via
  * chrome.storage - this module never touches storage, the network or the file
- * system.
+ * system. `exportWordLog` / `hydrateWordLog` are the serialisation seam that
+ * lets a host persist and restore the log without importing storage APIs here.
  */
+import type { DailyWords } from '@quill/core';
 
 /** Daily word totals keyed by a local-calendar `YYYY-MM-DD` string. */
 const wordLog = new Map<string, number>();
@@ -59,6 +61,36 @@ export function currentStreak(): number {
     offset--;
   }
   return streak;
+}
+
+/**
+ * Serialise the in-memory log as a deterministic, ascending-by-date list.
+ *
+ * Only days with a finite, positive total are included. The returned objects
+ * are fresh copies, so callers cannot mutate the internal log.
+ */
+export function exportWordLog(): DailyWords[] {
+  return [...wordLog.entries()]
+    .filter(([, words]) => Number.isFinite(words) && words > 0)
+    .map(([date, words]) => ({ date, words }))
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+}
+
+/**
+ * Replace the in-memory log with previously persisted entries.
+ *
+ * Malformed or non-positive entries are ignored. Duplicate dates accumulate,
+ * which keeps hydration stable even if a host persisted overlapping snapshots.
+ */
+export function hydrateWordLog(entries: DailyWords[]): void {
+  wordLog.clear();
+  if (!Array.isArray(entries)) return;
+  for (const entry of entries) {
+    if (!entry || typeof entry.date !== 'string' || entry.date === '') continue;
+    const words = entry.words;
+    if (typeof words !== 'number' || !Number.isFinite(words) || words <= 0) continue;
+    wordLog.set(entry.date, (wordLog.get(entry.date) ?? 0) + words);
+  }
 }
 
 /** Test-only helper: clear the in-memory log so cases stay isolated. */
