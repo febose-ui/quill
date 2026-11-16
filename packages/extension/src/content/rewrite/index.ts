@@ -314,7 +314,9 @@ export function startRewrite(ctx: ContentContext): ContentController {
       singleLine,
       quality: ctx.settings.quality,
       goals: goalsForHost(ctx.settings, location.hostname),
-      styleInstruction: styleInstruction(ctx.settings.styleSamples),
+      styleInstruction: ctx.settings.styleSamples?.length
+        ? styleInstruction(ctx.settings.styleSamples)
+        : undefined,
       onQuality: rememberQuality,
       replace: (result) => apply((_cur, loc) => ({
         start: loc.start, end: loc.end,
@@ -537,7 +539,9 @@ export function startRewrite(ctx: ContentContext): ContentController {
       singleLine,
       quality: ctx.settings.quality,
       goals: goalsForHost(ctx.settings, location.hostname),
-      styleInstruction: styleInstruction(ctx.settings.styleSamples),
+      styleInstruction: ctx.settings.styleSamples?.length
+        ? styleInstruction(ctx.settings.styleSamples)
+        : undefined,
       autoMode: "improve",
       onQuality: rememberQuality,
       replace: (result) => apply((_cur, loc) => ({
