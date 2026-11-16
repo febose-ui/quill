@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Suggestion } from "../../src/shared/contract";
 import {
-  badgeView, countByCategory, dismissKey, ellipsize, filterSuggestions, hitTest, intersect, isSingleWord,
-  mergeFast, mergeFull, nextRetry, OFFLINE_TIP, placeCard, rebase, rectKey, sameSuggestions,
+  badgeView, countByCategory, dismissKey, ellipsize, FAST_DELAY, filterSuggestions, hitTest, intersect, isSingleWord,
+  mergeFast, mergeFull, nextRetry, OFFLINE_TIP, placeCard, rebase, rectKey, sameSuggestions, visibleTextRange,
 } from "../../src/content/inline/logic";
 
 function sug(text: string, original: string, over: Partial<Suggestion> = {}, from = 0): Suggestion {
@@ -201,5 +201,22 @@ describe("small helpers", () => {
   it("ellipsize", () => {
     expect(ellipsize("short")).toBe("short");
     expect(ellipsize("a ".repeat(60), 10)).toHaveLength(10);
+  });
+  it("fast underline debounce leaves room for a sub-150ms pause-to-underline budget", () => {
+    // 70ms debounce + a warm /check/fast (~40-60ms) + one paint (17ms).
+    expect(FAST_DELAY).toBeLessThanOrEqual(80);
+    expect(FAST_DELAY + 60 + 17).toBeLessThan(150);
+  });
+  it("visibleTextRange narrows the hint to the scrolled viewport", () => {
+    const atTop = visibleTextRange({ textLength: 10000, scrollTop: 0, clientHeight: 400, lineHeight: 20, charsPerLine: 80 });
+    expect(atTop).toEqual({ start: 0, end: 1680 });
+    const scrolled = visibleTextRange({ textLength: 10000, scrollTop: 2000, clientHeight: 400, lineHeight: 20, charsPerLine: 80 });
+    expect(scrolled!.start).toBe(7920);
+    expect(scrolled!.end).toBe(9680);
+    // Short documents are clamped to their length.
+    expect(visibleTextRange({ textLength: 100, scrollTop: 0, clientHeight: 400, lineHeight: 20, charsPerLine: 80 }))
+      .toEqual({ start: 0, end: 100 });
+    // Missing geometry yields no hint.
+    expect(visibleTextRange({ textLength: 100, scrollTop: 0, clientHeight: 0, lineHeight: 20, charsPerLine: 80 })).toBeNull();
   });
 });

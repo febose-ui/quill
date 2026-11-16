@@ -9,7 +9,7 @@ import { engine } from "../../shared/client";
 import { diffText, shiftSuggestions } from "../adapters/diff";
 import {
   CATEGORY_ORDER, FAST_DELAY, FULL_DELAY, RETRY_BASE, filterSuggestions, intersect, mergeFast, mergeFull,
-  hitTest, nextRetry, rebase, rectKey, sameSuggestions, type Box, type Hit, type HitItem,
+  hitTest, nextRetry, rebase, rectKey, sameSuggestions, visibleTextRange, type Box, type Hit, type HitItem,
 } from "./logic";
 import { composedParent, h, px, setStyle } from "./dom";
 
@@ -187,6 +187,30 @@ export class Session implements FieldSessionHandle {
     this.fullTimer = setTimeout(() => { this.fullTimer = null; void this.run("full"); }, fullDelay);
   }
 
+  /**
+   * Best-effort character range of the text visible right now. Passed to
+   * /check/fast so the engine can check visible paragraphs first and get
+   * underlines on screen sooner. Returns undefined when geometry isn't ready.
+   */
+  private computeVisibleRange(): { start: number; end: number } | undefined {
+    const g = this.geo;
+    if (!g || !g.visible || !this.text) return undefined;
+    const cs = getComputedStyle(this.el);
+    const fontSize = parseFloat(cs.fontSize) || 14;
+    const rawLine = parseFloat(cs.lineHeight);
+    const lineHeight =
+      Number.isFinite(rawLine) && rawLine > 0 ? rawLine : fontSize * 1.45;
+    // Average glyph advance ≈ 0.58em for proportional UI fonts.
+    const charsPerLine = Math.max(8, g.cw / (fontSize * 0.58));
+    return visibleTextRange({
+      textLength: this.text.length,
+      scrollTop: g.st,
+      clientHeight: g.ch,
+      lineHeight,
+      charsPerLine,
+    }) ?? undefined;
+  }
+
   /** Fast + full check right away (first focus, settings change, explicit recheck). */
   checkNow() {
     if (this.destroyed) return;
@@ -206,7 +230,7 @@ export class Session implements FieldSessionHandle {
     this.inflight++;
     this.host.changed(this);
     const r = kind === "fast"
-      ? await engine({ kind: "checkFast", body: { text, language: st.language, dictionary: st.dictionary } })
+      ? await engine({ kind: "checkFast", body: { text, language: st.language, dictionary: st.dictionary, visibleRange: this.computeVisibleRange() } })
       : await engine({ kind: "check", body: { text, language: st.language, goals: st.goals, dictionary: st.dictionary } });
     this.inflight--;
     if (this.destroyed) return;

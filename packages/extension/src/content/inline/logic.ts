@@ -182,9 +182,35 @@ export function isSingleWord(s: string): boolean {
   return /^[\p{L}\p{M}\p{N}'’-]+$/u.test(s) && /\p{L}/u.test(s);
 }
 
-/** Debounce delays (ms) for checks after the last keystroke. */
-export const FAST_DELAY = 250;
+/**
+ * Debounce delays (ms) for checks after the last keystroke.
+ * The fast rules check is intentionally tight: 70 ms of debounce + a warm
+ * /check/fast (~30-60 ms) + one paint keeps a new underline on screen inside
+ * the 150 ms target. The full AI check stays at 1.5 s (it is model-bound).
+ */
+export const FAST_DELAY = 70;
 export const FULL_DELAY = 1500;
+
+/**
+ * Best-effort character range of the text currently visible in a field, used as
+ * an optional hint to /check/fast so the engine can check visible paragraphs
+ * first. Pure: geometry is read once by the caller and passed in.
+ */
+export function visibleTextRange(params: {
+  textLength: number;
+  scrollTop: number;
+  clientHeight: number;
+  lineHeight: number;
+  charsPerLine: number;
+}): { start: number; end: number } | null {
+  const { textLength, scrollTop, clientHeight, lineHeight, charsPerLine } = params;
+  if (textLength <= 0 || !(lineHeight > 0) || !(charsPerLine > 0) || !(clientHeight > 0)) return null;
+  const firstLine = Math.max(0, Math.floor(scrollTop / lineHeight) - 1);
+  const lastLine = Math.ceil((scrollTop + clientHeight) / lineHeight) + 1;
+  const start = Math.min(textLength, Math.max(0, Math.floor(firstLine * charsPerLine)));
+  const end = Math.min(textLength, Math.max(start, Math.ceil(lastLine * charsPerLine)));
+  return end > start ? { start, end } : null;
+}
 export const RETRY_BASE = 15000;
 export const RETRY_MAX = 120000;
 

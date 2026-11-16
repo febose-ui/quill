@@ -37,7 +37,13 @@ export const REWRITE_MODES: readonly RewriteMode[] = [
 
 export type HealthResponse = { ok: true; version: string; rules: boolean; ai: boolean };
 
-export type CheckFastRequest = { text: string; language?: Language; dictionary?: string[] };
+/**
+ * Optional engine hint: the character range currently visible in the editor.
+ * The engine checks paragraphs overlapping it first so visible underlines land
+ * sooner. Additive/optional — the frozen API works without it.
+ */
+export type VisibleRange = { start: number; end: number };
+export type CheckFastRequest = { text: string; language?: Language; dictionary?: string[]; visibleRange?: VisibleRange };
 export type CheckFastResponse = { suggestions: Suggestion[] };
 
 export type CheckRequest = { text: string; language?: Language; goals?: Goals; dictionary?: string[] };
