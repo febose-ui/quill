@@ -12,11 +12,19 @@ interface SentMessage {
   text?: string;
 }
 
-let sendMessage: Mock<(message: SentMessage) => Promise<void>>;
+interface CheckResultMessage {
+  type: 'CHECK_RESULT';
+  requestId?: string;
+  issues: Issue[];
+}
+
+let sendMessage: Mock<(message: SentMessage) => Promise<CheckResultMessage | void>>;
 let listeners: Listener[];
 
 function stubChrome(): void {
-  sendMessage = vi.fn((_message: SentMessage) => Promise.resolve());
+  sendMessage = vi.fn((_message: SentMessage): Promise<CheckResultMessage | void> =>
+    Promise.resolve(),
+  );
   listeners = [];
   Object.defineProperty(globalThis, 'chrome', {
     configurable: true,
@@ -145,6 +153,34 @@ describe('content controller', () => {
     expect(overlay?.style.pointerEvents).toBe('none');
     expect(overlay?.querySelectorAll('[data-quill-underline]')).toHaveLength(1);
     expect(textarea.value).toBe('hello');
+  });
+
+  it('underlines issues from a CHECK_RESULT returned by the sendMessage promise', async () => {
+    // The background replies to CHECK_REQUEST via sendResponse, which Chrome
+    // exposes as the value the sendMessage promise resolves to.
+    sendMessage.mockImplementation((message: SentMessage) =>
+      Promise.resolve({
+        type: 'CHECK_RESULT',
+        requestId: message.requestId,
+        issues: [sampleIssue()],
+      }),
+    );
+
+    const textarea = makeTextarea();
+    start();
+    textarea.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+
+    // The response is delivered on a microtask, not via onMessage.
+    await vi.waitFor(() => {
+      expect(getOverlay(textarea)).toBeDefined();
+    });
+
+    const overlay = getOverlay(textarea);
+    expect(overlay?.style.pointerEvents).toBe('none');
+    expect(overlay?.querySelectorAll('[data-quill-underline]')).toHaveLength(1);
+    expect(textarea.value).toBe('hello');
+    // The onMessage listener is retained for compatibility.
+    expect(listeners).toHaveLength(1);
   });
 
   it('is idempotent and stop() tears down listeners and overlays', () => {

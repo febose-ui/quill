@@ -3,7 +3,8 @@
  *
  * Plain Node script (no extra dependencies): esbuild is a root devDependency
  * and is bundled on disk, so this never touches the network. It:
- *   1. compiles content/index.ts as a classic content script (IIFE),
+ *   1. compiles content/index.ts and content/entry.ts as classic content
+ *      scripts (IIFE),
  *   2. compiles background/index.ts and every popup/*.tsx + cards/*.tsx file
  *      as ES modules,
  *   3. copies static assets (manifest.json, HTML, CSS, icons, ...), and
@@ -68,11 +69,41 @@ function rewriteHtml(html) {
   return html.replace(/(src\s*=\s*["'])([^"']+)\.tsx?\1/gi, '$1$2.js$1');
 }
 
+/**
+ * esbuild has no notion of Vite's `?raw` import suffix. The spell checker
+ * imports Hunspell `.aff`/`.dic` files as `...?raw` so Vite/Vitest inline them
+ * as strings. This plugin strips that query and lets esbuild resolve the real
+ * file; the `text` loader below then inlines its contents. Everything stays
+ * offline — no fetch, no HTTP, no runtime file access.
+ */
+const rawTextImports = {
+  name: 'quill-raw-text-imports',
+  setup(build) {
+    build.onResolve({ filter: /\?raw$/ }, async (args) => {
+      const cleanPath = args.path.replace(/\?raw$/, '');
+      // Re-run esbuild's normal resolution on the query-free specifier so both
+      // relative paths and bare package imports (e.g. dictionary-en-gb/index.dic)
+      // resolve correctly from the importing module. build.resolve is async.
+      const resolved = await build.resolve(cleanPath, {
+        resolveDir: args.resolveDir,
+        kind: args.kind,
+        importer: args.importer,
+      });
+      if (resolved.errors.length > 0) return resolved;
+      return { path: resolved.path, namespace: resolved.namespace };
+    });
+  },
+};
+
 const files = await listFiles(extensionDir);
 
 // Fixed entry points plus every top-level UI module the HTML can import.
+// content/entry.ts calls start() on load; the manifest points at it so the
+// built content/entry.js auto-starts the controller.
 const entries = [
-  ...['background/index.ts', 'content/index.ts'].filter((rel) => files.includes(rel)),
+  ...['background/index.ts', 'content/index.ts', 'content/entry.ts'].filter((rel) =>
+    files.includes(rel),
+  ),
   ...files.filter((rel) => /^(popup|cards)\//.test(rel) && isSourceFile(rel)),
 ].filter((rel, index, all) => all.indexOf(rel) === index);
 
@@ -109,6 +140,10 @@ const common = {
   sourcemap: false,
   legalComments: 'none',
   logLevel: 'info',
+  // Inline Hunspell dictionary files as strings (the text loader turns each
+  // .aff/.dic file into its raw contents, matching Vite's `?raw` semantics).
+  loader: { '.aff': 'text', '.dic': 'text' },
+  plugins: [rawTextImports],
 };
 
 const contentEntries = entries.filter((rel) => rel.startsWith('content/'));
