@@ -211,12 +211,13 @@ to add `"./facade": "./facade/index.ts"` (see Fix 5).
 
 Merged shell + selection code, verified chain:
 
-1. **Global shortcut.** `apps/mac/shell/tauri.conf.json:19` declares
-   `tauri.globalShortcut: "Cmd+Shift+."` and a `systemTray` template icon;
-   `src-tauri/src/main.rs:31-34` registers that accelerator and, on fire,
-   emits the local Tauri event `SHORTCUT_EVENT = "quill://shortcut"` with the
-   accelerator string as payload. Constants match the TS bridge
-   (`shortcut.ts:14,17`).
+1. **Global shortcut.** Tauri v1 has no config field for global shortcuts. The
+   `tauri` config declares the `systemTray` template icon; the accelerator
+   `Cmd+Shift+.` is registered at runtime in `src-tauri/src/main.rs` with
+   `global_shortcut_manager().register(...)`, which on fire emits the local
+   Tauri event `SHORTCUT_EVENT = "quill://shortcut"` with the accelerator string
+   as payload. Constants match the TS bridge (`shortcut.ts:14,17`); the webview
+   listens on that event and runs the local TypeScript engine.
 2. **TS bridge.** `createShortcutBridge(ports, onSelection)`
    (`apps/mac/shell/bridge/shortcut.ts:89-104`) listens on `quill://shortcut`,
    maps payload `Cmd+Shift+.` → action `'check-selection'`
