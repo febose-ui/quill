@@ -204,5 +204,13 @@ check`.
   simulation. Owns `apps/extension/e2e/**`, `apps/mac/e2e/**`.
 - **Q4 mac-integration** — Connect Tauri shell, Swift helper, and UI panel into
   a working flow with tests. Owns `apps/mac/integration/**`.
-- **Q5 polish** — Accessibility, performance budgets, docs polish, final
-  README. Owns `docs/POLISH.md` and small fixes approved by lead.
+- **Q5 polish** — Replace the legacy root `README.md` with the offline Quill v2
+  README (links to docs/README.md, INSTALL, PRIVACY, SPEC, TASKS) and add
+  `docs/POLISH.md` (accessibility, performance and privacy checklist).
+  Owns `README.md` and `docs/POLISH.md` only.
+- **Q6 compliance-audit** — A Vitest guardrail that scans shipped TS/TSX source
+  under `packages/core`, `apps/extension`, `apps/mac`, `apps/site` (excluding
+  `*.test.*`, node_modules and dist) and asserts there is no `fetch(`,
+  `XMLHttpRequest`, `WebSocket`, `axios`, Ollama/LanguageTool/LLM SDK import,
+  and that `packages/core/ai/Provider.ts` is the only AI seam returning
+  "AI not connected". Owns `packages/core/audit/**` only.
