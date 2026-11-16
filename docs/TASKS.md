@@ -255,3 +255,25 @@ check`.
   `apps/extension/content/index.ts`, `apps/extension/content/index.test.ts`,
   `apps/extension/scripts/build.mjs`, `apps/extension/scripts/build.test.ts`.
   Do NOT edit the manifest (lead-owned) — report the exact change.
+- **Q15 real-engine-wiring** (start only after Q7 merges) — Replace the
+  placeholder background checker with the real offline engine: import
+  `createSpellChecker` (`@quill/core/spell`), `createEngine` + `allRules`
+  (`@quill/core/grammar/engine`, `@quill/core/grammar/rules`),
+  `analyzeReadability` (`@quill/core/readability`) and `createQuillCheck`
+  (`@quill/core/facade`); expose one `checkText(text, locale, personalDictionary)`
+  used by the background controller. Allowed: `apps/extension/background/checker.ts`,
+  `apps/extension/background/checker.test.ts`, `packages/core/engine/**`.
+- **Q16 e2e-real-rules** — Add `apps/extension/e2e/real-checks.test.ts` only.
+  Drive the real merged rule engine, readability and facade through the local
+  harness: assert a repeated-word grammar issue and a long-sentence style issue
+  are produced with valid offsets, rendered into a card, and that Ignore/Add
+  messages fire. Do not import `@quill/core/spell` (still being reworked).
+- **Q17 mac-panel-adapter** — Add `apps/mac/integration/ui-adapter.ts` and
+  `apps/mac/integration/ui-adapter.test.ts` only. Implement the `ResultsUI`
+  interface from `types.ts` using the merged Preact `ResultsPanel` from
+  `apps/mac/ui/src`; happy-dom test that `render(result)` mounts the panel and
+  Apply/Ignore callbacks reach the supplied handlers.
+- **Q18 core-algorithms-review** — Read-only deep review of the merged core
+  algorithms (rules, readability, engine, cache, facade). Write
+  `docs/REVIEW-core.md` with numbered, concrete correctness findings and a
+  severity for each. Owns that one file; do not edit code.
