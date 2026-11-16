@@ -18,7 +18,6 @@
     {
       "matches": ["<all_urls>"],
       "js": ["content/index.ts"],
-      "css": ["content/underline.css"],
       "run_at": "document_idle",
       "all_frames": false
     }
