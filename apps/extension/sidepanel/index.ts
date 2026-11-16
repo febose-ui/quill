@@ -19,5 +19,8 @@ if (root instanceof HTMLElement) {
 
   renderSidepanel(root, store);
   onContractMessage((message) => store.handleMessage(message));
+  // Load persisted preferences and activity. Live editor updates arrive later
+  // through the EDITOR_TEXT broadcast and are handled by the store.
   void store.loadGoals();
+  void store.loadAnalytics();
 }

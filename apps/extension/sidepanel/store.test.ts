@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
-import type { InsightsPayload, Issue, WritingGoals } from '@quill/core';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { AnalyticsSummary, InsightsPayload, Issue, WritingGoals } from '@quill/core';
 import { DEFAULT_SETTINGS, type Message } from '@quill/extension/shared/messages';
-import { sampleGoals, sampleInsights, sampleIssues } from './fixtures';
+import { sampleAnalytics, sampleGoals, sampleInsights, sampleIssues } from './fixtures';
 import type { SendMessage } from './messages';
 import {
   clampPercent,
@@ -9,12 +9,15 @@ import {
   dailyWordProgress,
   formatReadingTime,
   visibleIssues,
+  weeklyWordTotal,
 } from './store';
 
 interface HarnessOptions {
   goals?: WritingGoals;
   insights?: InsightsPayload | null;
   issues?: Issue[];
+  analytics?: AnalyticsSummary | null;
+  editorDebounceMs?: number;
 }
 
 function setup(options: HarnessOptions = {}) {
@@ -37,6 +40,10 @@ function setup(options: HarnessOptions = {}) {
           type: 'SETTINGS_RESULT',
           settings: { ...DEFAULT_SETTINGS, goals: options.goals ?? sampleGoals },
         };
+      case 'GET_ANALYTICS':
+        return options.analytics === null
+          ? undefined
+          : { type: 'ANALYTICS_RESULT', analytics: options.analytics ?? sampleAnalytics };
       default:
         return undefined;
     }
@@ -46,6 +53,7 @@ function setup(options: HarnessOptions = {}) {
   const store = createSidepanelStore({
     send,
     initialGoals: options.goals ?? sampleGoals,
+    editorDebounceMs: options.editorDebounceMs,
     onAccept: (issue, value) => accepted.push({ issue, value }),
   });
   return { store, sent, accepted };
@@ -60,6 +68,10 @@ async function flush(): Promise<void> {
   await new Promise<void>((resolve) => setTimeout(resolve, 0));
 }
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe('createSidepanelStore', () => {
   it('starts with a usable empty state', () => {
     const { store } = setup();
@@ -67,6 +79,7 @@ describe('createSidepanelStore', () => {
       text: '',
       issues: [],
       insights: null,
+      analytics: null,
       goals: sampleGoals,
       activeCategory: 'all',
     });
@@ -194,6 +207,96 @@ describe('createSidepanelStore', () => {
   });
 });
 
+describe('live editor mirror', () => {
+  it('checks external EDITOR_TEXT and applies the real replies without echoing EDITOR_TEXT', async () => {
+    const { store, sent } = setup({
+      editorDebounceMs: 0,
+      issues: sampleIssues,
+      insights: sampleInsights,
+    });
+
+    store.handleMessage({ type: 'EDITOR_TEXT', text: 'the the recieve' });
+    await flush();
+
+    expect(store.getState().text).toBe('the the recieve');
+    expect(sent).toContainEqual({
+      type: 'CHECK_REQUEST',
+      requestId: expect.any(String),
+      text: 'the the recieve',
+    });
+    expect(sent).toContainEqual({
+      type: 'INSIGHTS_REQUEST',
+      requestId: expect.any(String),
+      text: 'the the recieve',
+    });
+    expect(store.getState().issues).toEqual(sampleIssues);
+    expect(store.getState().insights).toEqual(sampleInsights);
+
+    // Applying CHECK_RESULT / INSIGHTS_RESULT must not feed EDITOR_TEXT back in,
+    // and a single mirror must produce exactly one check (no message loop).
+    expect(sent.some((message) => message.type === 'EDITOR_TEXT')).toBe(false);
+    expect(sent.filter((message) => message.type === 'CHECK_REQUEST')).toHaveLength(1);
+    store.dispose();
+  });
+
+  it('debounces rapid EDITOR_TEXT messages and checks only the newest text', async () => {
+    vi.useFakeTimers();
+    const { store, sent } = setup({ editorDebounceMs: 100 });
+
+    store.handleMessage({ type: 'EDITOR_TEXT', text: 'first' });
+    store.handleMessage({ type: 'EDITOR_TEXT', text: 'second version' });
+    store.handleMessage({ type: 'EDITOR_TEXT', text: 'third and newest' });
+    await vi.advanceTimersByTimeAsync(100);
+
+    expect(sent.filter((message) => message.type === 'CHECK_REQUEST')).toHaveLength(1);
+    expect(sent).toContainEqual({
+      type: 'CHECK_REQUEST',
+      requestId: expect.any(String),
+      text: 'third and newest',
+    });
+    store.dispose();
+  });
+
+  it('lets the panel text box override later editor mirrors', async () => {
+    const { store, sent } = setup({ editorDebounceMs: 0 });
+
+    store.handleMessage({ type: 'EDITOR_TEXT', text: 'from the editor' });
+    await flush();
+    store.setText('typed in the panel');
+    sent.length = 0;
+
+    store.handleMessage({ type: 'EDITOR_TEXT', text: 'new editor text' });
+    await flush();
+
+    expect(store.getState().text).toBe('typed in the panel');
+    expect(sent.some((message) => message.type === 'CHECK_REQUEST')).toBe(false);
+    store.dispose();
+  });
+
+  it('requests and displays the persisted analytics summary on load', async () => {
+    const { store, sent } = setup();
+    await store.loadAnalytics();
+    expect(sent).toContainEqual({ type: 'GET_ANALYTICS' });
+    expect(store.getState().analytics).toEqual(sampleAnalytics);
+  });
+
+  it('stores an ANALYTICS_RESULT broadcast', () => {
+    const { store } = setup();
+    store.handleMessage({ type: 'ANALYTICS_RESULT', analytics: sampleAnalytics });
+    expect(store.getState().analytics).toEqual(sampleAnalytics);
+  });
+
+  it('uses the analytics attached to an INSIGHTS_RESULT when present', () => {
+    const { store } = setup();
+    store.handleMessage({
+      type: 'INSIGHTS_RESULT',
+      requestId: 'r1',
+      insights: { ...sampleInsights, analytics: sampleAnalytics },
+    });
+    expect(store.getState().analytics).toEqual(sampleAnalytics);
+  });
+});
+
 describe('side panel helpers', () => {
   it('clamps percentages and replaces NaN', () => {
     expect(clampPercent(-4)).toBe(0);
@@ -214,11 +317,24 @@ describe('side panel helpers', () => {
     expect(formatReadingTime(Number.NaN)).toBe('0 min');
   });
 
+  it('sums weekly words and tolerates malformed analytics', () => {
+    expect(weeklyWordTotal(sampleAnalytics)).toBe(940);
+    expect(weeklyWordTotal(null)).toBe(0);
+    expect(
+      weeklyWordTotal({
+        weekly: [{ date: '2026-11-16', words: Number.NaN }],
+        streak: 0,
+        todayWords: 0,
+      }),
+    ).toBe(0);
+  });
+
   it('filters visible issues by the active category', () => {
     const state = {
       text: '',
       issues: sampleIssues,
       insights: sampleInsights,
+      analytics: null,
       goals: sampleGoals,
       activeCategory: 'spelling' as const,
     };

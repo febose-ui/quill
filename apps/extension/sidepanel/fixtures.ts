@@ -1,5 +1,5 @@
 /** Shared, deterministic fixtures for the side-panel tests. */
-import type { InsightsPayload, Issue, WritingGoals } from '@quill/core';
+import type { AnalyticsSummary, InsightsPayload, Issue, WritingGoals } from '@quill/core';
 
 export const sampleGoals: WritingGoals = {
   formality: 'neutral',
@@ -45,6 +45,20 @@ export const sampleIssues: Issue[] = [
     replacements: [],
   },
 ];
+
+export const sampleAnalytics: AnalyticsSummary = {
+  weekly: [
+    { date: '2026-11-10', words: 120 },
+    { date: '2026-11-11', words: 200 },
+    { date: '2026-11-12', words: 80 },
+    { date: '2026-11-13', words: 150 },
+    { date: '2026-11-14', words: 90 },
+    { date: '2026-11-15', words: 240 },
+    { date: '2026-11-16', words: 60 },
+  ],
+  streak: 5,
+  todayWords: 60,
+};
 
 export const sampleInsights: InsightsPayload = {
   scores: { clarity: 72, engagement: 64, delivery: 81, overall: 74 },

@@ -6,7 +6,14 @@
  * and notifies subscribers when the snapshot changes. All work is local and
  * deterministic — there is no model, no network and no AI code here.
  */
-import type { Category, InsightsPayload, Issue, TextStats, WritingGoals } from '@quill/core';
+import type {
+  AnalyticsSummary,
+  Category,
+  InsightsPayload,
+  Issue,
+  TextStats,
+  WritingGoals,
+} from '@quill/core';
 import type { Message } from '@quill/extension/shared/messages';
 import type { SendMessage } from './messages';
 
@@ -26,10 +33,15 @@ export type CategoryFilter = Category | 'all';
 export const AI_NOT_CONNECTED = 'AI not connected';
 
 export interface SidepanelState {
-  /** Text currently held by the panel (edited in its own text box). */
+  /**
+   * Text currently being checked/rendered. It normally mirrors the active
+   * editor (fed by `EDITOR_TEXT`); the panel's own text box overrides it.
+   */
   text: string;
   issues: Issue[];
   insights: InsightsPayload | null;
+  /** Persisted activity summary, from INSIGHTS_RESULT or ANALYTICS_RESULT. */
+  analytics: AnalyticsSummary | null;
   goals: WritingGoals;
   activeCategory: CategoryFilter;
 }
@@ -38,6 +50,8 @@ export interface SidepanelStoreOptions {
   send: SendMessage;
   initialGoals: WritingGoals;
   initialText?: string;
+  /** Debounce for automatic checks triggered by `EDITOR_TEXT` (ms). */
+  editorDebounceMs?: number;
   /** Invoked when the user accepts a fix; the panel cannot edit the editor. */
   onAccept?: (issue: Issue, value: string | undefined) => void;
 }
@@ -54,10 +68,14 @@ export interface SidepanelStore {
   refreshInsights(): Promise<void>;
   /** Load persisted goals via the settings contract. */
   loadGoals(): Promise<void>;
+  /** Request the persisted activity summary on load. */
+  loadAnalytics(): Promise<void>;
   setCategory(category: CategoryFilter): void;
   setGoal<K extends keyof WritingGoals>(key: K, value: WritingGoals[K]): void;
   acceptIssue(issue: Issue, value?: string): void;
   ignoreIssue(issue: Issue): void;
+  /** Cancel any queued automatic check (e.g. when the panel is torn down). */
+  dispose(): void;
 }
 
 /** Clamp a number into the 0–100 percentage range, replacing NaN with 0. */
@@ -71,6 +89,14 @@ export function dailyWordProgress(stats: TextStats | null, goals: WritingGoals):
   if (!stats) return 0;
   const target = goals.dailyWordGoal > 0 ? goals.dailyWordGoal : 1;
   return clampPercent((stats.words / target) * 100);
+}
+
+/** Total words recorded across the persisted weekly log; never NaN. */
+export function weeklyWordTotal(analytics: AnalyticsSummary | null): number {
+  if (!analytics || !Array.isArray(analytics.weekly)) return 0;
+  return analytics.weekly.reduce((sum, day) => {
+    return sum + (Number.isFinite(day.words) ? day.words : 0);
+  }, 0);
 }
 
 /** Human-readable reading-time label; always finite and never negative. */
@@ -95,13 +121,21 @@ function sameIssue(a: Issue, b: Issue): boolean {
  */
 export function createSidepanelStore(options: SidepanelStoreOptions): SidepanelStore {
   const { send, onAccept } = options;
+  const editorDebounceMs =
+    typeof options.editorDebounceMs === 'number' && options.editorDebounceMs >= 0
+      ? options.editorDebounceMs
+      : 120;
   const listeners = new Set<(state: SidepanelState) => void>();
   let requestSeq = 0;
+  /** True once the user typed in the panel, which overrides the live editor. */
+  let manualOverride = false;
+  let editorTimer: ReturnType<typeof setTimeout> | undefined;
 
   let state: SidepanelState = {
     text: options.initialText ?? '',
     issues: [],
     insights: null,
+    analytics: null,
     goals: { ...options.initialGoals },
     activeCategory: 'all',
   };
@@ -124,10 +158,30 @@ export function createSidepanelStore(options: SidepanelStoreOptions): SidepanelS
         state = { ...state, issues: next };
         break;
       }
-      case 'INSIGHTS_RESULT':
+      case 'INSIGHTS_RESULT': {
         changed = true;
-        state = { ...state, insights: message.insights ?? null };
+        // The background may attach the persisted activity summary to an
+        // insights reply; keep any previously loaded summary otherwise.
+        const analytics = message.insights?.analytics ?? state.analytics;
+        state = { ...state, insights: message.insights ?? null, analytics };
         break;
+      }
+      case 'ANALYTICS_RESULT':
+        changed = true;
+        state = { ...state, analytics: message.analytics ?? null };
+        break;
+      case 'EDITOR_TEXT': {
+        // A mirror of the active editor. Never echo it back: this only feeds a
+        // local CHECK_REQUEST / INSIGHTS_REQUEST pair, so no message loop can
+        // form. The panel's own text box, once used, stays the override.
+        if (manualOverride) break;
+        const incoming = typeof message.text === 'string' ? message.text : '';
+        if (incoming === state.text) break;
+        changed = true;
+        state = { ...state, text: incoming };
+        scheduleEditorCheck(incoming);
+        break;
+      }
       case 'SETTINGS_RESULT': {
         const goals = message.settings?.goals;
         if (goals) {
@@ -156,12 +210,36 @@ export function createSidepanelStore(options: SidepanelStoreOptions): SidepanelS
     if (reply) handleMessage(reply);
   }
 
-  async function check(): Promise<void> {
-    const text = state.text;
+  /** Ask the background for a fresh issue list and insights for one text. */
+  async function runCheckForText(text: string): Promise<void> {
     await Promise.all([
       dispatch({ type: 'CHECK_REQUEST', requestId: nextRequestId(), text }),
       dispatch({ type: 'INSIGHTS_REQUEST', requestId: nextRequestId(), text }),
     ]);
+  }
+
+  function cancelEditorCheck(): void {
+    if (editorTimer !== undefined) {
+      clearTimeout(editorTimer);
+      editorTimer = undefined;
+    }
+  }
+
+  /**
+   * Debounce automatic checks driven by the live editor. Only the newest text
+   * is checked; the captured `text` is used so a later manual edit cannot make
+   * a queued check run against stale content.
+   */
+  function scheduleEditorCheck(text: string): void {
+    cancelEditorCheck();
+    editorTimer = setTimeout(() => {
+      editorTimer = undefined;
+      void runCheckForText(text);
+    }, editorDebounceMs);
+  }
+
+  async function check(): Promise<void> {
+    await runCheckForText(state.text);
   }
 
   async function refreshInsights(): Promise<void> {
@@ -172,8 +250,16 @@ export function createSidepanelStore(options: SidepanelStoreOptions): SidepanelS
     await dispatch({ type: 'GET_SETTINGS' });
   }
 
+  async function loadAnalytics(): Promise<void> {
+    await dispatch({ type: 'GET_ANALYTICS' });
+  }
+
   function setText(text: string): void {
     if (state.text === text) return;
+    // Typing in the panel deliberately takes precedence over the editor mirror
+    // and cancels any queued automatic check.
+    manualOverride = true;
+    cancelEditorCheck();
     state = { ...state, text };
     notify();
   }
@@ -241,9 +327,11 @@ export function createSidepanelStore(options: SidepanelStoreOptions): SidepanelS
     check,
     refreshInsights,
     loadGoals,
+    loadAnalytics,
     setCategory,
     setGoal,
     acceptIssue,
     ignoreIssue,
+    dispose: cancelEditorCheck,
   };
 }
