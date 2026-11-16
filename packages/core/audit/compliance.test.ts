@@ -45,9 +45,12 @@ function walk(dir: string): string[] {
 }
 
 function isShippedSource(file: string): boolean {
-  if (!/\.tsx?$/.test(file)) return false;
+  // Cover every shipped source type, not just TypeScript: build scripts, page
+  // markup, styles, native helpers and shell scripts can all hide a network
+  // call or a remote asset.
+  if (!/\.(tsx?|mjs|html|css|swift|rs|sh)$/.test(file)) return false;
   const base = path.basename(file);
-  // Skip test/spec files and keep the scan source-local (no markdown, no JS).
+  // Skip test/spec files and build output.
   if (base.includes('.test.') || base.includes('.spec.')) return false;
   return true;
 }
@@ -76,6 +79,17 @@ const networkChecks = [
   { label: 'axios', regex: /\baxios\b/ },
   { label: 'new EventSource', regex: /\bnew\s+EventSource\b/ },
   { label: 'navigator.sendBeacon', regex: /\bnavigator\.sendBeacon\b/ },
+  {
+    label: 'computed network access',
+    regex: /\[\s*['"](?:fetch|XMLHttpRequest|WebSocket|sendBeacon|EventSource|axios)['"]\s*\]/,
+  },
+] as const;
+
+/** Remote assets in markup or CSS would break the local-only guarantee. */
+const remoteAssetChecks = [
+  { label: 'remote src/href', regex: /\b(?:src|href)\s*=\s*['"]\s*(?:https?:)?\/\//i },
+  { label: 'remote @import', regex: /@import[^;]*https?:\/\//i },
+  { label: 'remote url()', regex: /url\(\s*['"]?\s*(?:https?:)?\/\//i },
 ] as const;
 
 const sdkPatterns = [
@@ -120,6 +134,20 @@ describe('offline compliance guardrail', () => {
     for (const file of sourceFiles) {
       const content = read(file);
       for (const check of networkChecks) {
+        if (check.regex.test(content)) {
+          violations.push(`${rel(file)} -> ${check.label}`);
+        }
+      }
+    }
+    expect(violations).toEqual([]);
+  });
+
+  it('ships no remote assets in HTML or CSS', () => {
+    const violations: string[] = [];
+    for (const file of sourceFiles) {
+      if (!/\.(html|css)$/.test(file)) continue;
+      const content = read(file);
+      for (const check of remoteAssetChecks) {
         if (check.regex.test(content)) {
           violations.push(`${rel(file)} -> ${check.label}`);
         }
