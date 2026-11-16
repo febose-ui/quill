@@ -174,8 +174,8 @@ still **no AI model, LLM call, network access or server**.
 ### 9.3 Component APIs
 
 - **scoring** (`@quill/core/scoring`): `scoreWriting(input: ScoringInput):
-  ScoreSet`, where `ScoringInput = { text: string; issues: Issue[]; stats?:
-  Pick<TextStats,'words'|'sentences'> }`. Sub-scores must be explainable from
+ScoreSet`, where `ScoringInput = { text: string; issues: Issue[]; stats?:
+Pick<TextStats,'words'|'sentences'> }`. Sub-scores must be explainable from
   issue density, sentence variety and word choice; clamp to 0–100, no NaN.
 - **advanced rules** (`@quill/core/grammar/advanced`): `advancedRules: Rule[]`
   with at least 12 distinct rules covering wordiness, sentence-length variety,
@@ -188,10 +188,10 @@ still **no AI model, LLM call, network access or server**.
   `currentStreak()` with local in-memory storage helpers (persistence is done
   by the UI/background via chrome.storage).
 - **goals** (`@quill/core/goals`): `applyGoals(issues: Issue[], goals:
-  WritingGoals): Issue[]` (filter/down-rank issues by formality/audience/domain/
+WritingGoals): Issue[]` (filter/down-rank issues by formality/audience/domain/
   intent), `goalAdherence(issues, goals): number` (0–100), `describeGoals(goals)`.
 - **insights** (`@quill/core/insights`): `buildInsights(input: InsightsInput):
-  InsightsPayload`, where `InsightsInput` contains `text`, `issues`, `scores`,
+InsightsPayload`, where `InsightsInput` contains `text`, `issues`, `scores`,
   `tone`, `stats`, `goals`. Pure aggregation only — no sibling subpath imports.
 - **side panel** (`apps/extension/sidepanel/**`): `sidepanel.html` plus TS that
   renders score dials, category filters, issue cards, tone, goals and analytics

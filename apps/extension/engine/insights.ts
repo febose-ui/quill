@@ -68,7 +68,11 @@ export function isFiniteInsights(insights: InsightsPayload): boolean {
  * check with the active locale and personal dictionary), while `goals` tunes
  * the canonical adherence score.
  */
-export function computeInsights({ text, issues, goals }: InsightsComputationInput): InsightsPayload {
+export function computeInsights({
+  text,
+  issues,
+  goals,
+}: InsightsComputationInput): InsightsPayload {
   const safeText = typeof text === 'string' ? text : '';
   const safeIssues = Array.isArray(issues) ? issues : [];
   const stats = textStats(safeText);

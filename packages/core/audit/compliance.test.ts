@@ -28,12 +28,7 @@ const repoRoot = findRepoRoot(path.dirname(fileURLToPath(import.meta.url)));
 
 // The shipped-source roots we are responsible for. Legacy directories
 // (packages/engine, packages/extension) are intentionally out of scope.
-const SCAN_ROOTS = [
-  'packages/core',
-  'apps/extension',
-  'apps/mac',
-  'apps/site',
-] as const;
+const SCAN_ROOTS = ['packages/core', 'apps/extension', 'apps/mac', 'apps/site'] as const;
 
 function walk(dir: string): string[] {
   const files: string[] = [];
@@ -108,9 +103,7 @@ describe('offline compliance guardrail', () => {
     for (const file of sourceFiles) {
       const relative = rel(file);
       expect(
-        SCAN_ROOTS.some(
-          (root) => relative === root || relative.startsWith(`${root}${path.sep}`),
-        ),
+        SCAN_ROOTS.some((root) => relative === root || relative.startsWith(`${root}${path.sep}`)),
         `discovered file is outside the scan roots: ${relative}`,
       ).toBe(true);
       expect(path.isAbsolute(file)).toBe(true);

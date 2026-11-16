@@ -299,6 +299,7 @@ contain the new shared types, messages, exports and manifest side-panel entry.
 all new core modules are standalone and consume only `@quill/core` shared types.
 
 ### W1 core-scoring
+
 - **Goal:** `scoreWriting(input): ScoreSet` per SPEC §9.3. Explainable 0–100
   clarity/engagement/delivery/overall from issue density, sentence variety and
   word choice; clamp and never return NaN.
@@ -307,6 +308,7 @@ all new core modules are standalone and consume only `@quill/core` shared types.
   finite; every score in [0,100]; issue-heavy text scores lower; `pnpm check`.
 
 ### W2 core-advanced-rules
+
 - **Goal:** `advancedRules: Rule[]` with >= 12 rules: wordiness, sentence-length
   variety, weak verbs, redundant phrases, vocabulary repetition and UK/US
   consistency. Export groups too.
@@ -316,6 +318,7 @@ all new core modules are standalone and consume only `@quill/core` shared types.
   input; `pnpm check`.
 
 ### W3 core-tone
+
 - **Goal:** `detectTone(text): ToneResult` heuristic using local word lists and
   punctuation. No model/network.
 - **Allowed:** `packages/core/tone/**`.
@@ -324,6 +327,7 @@ all new core modules are standalone and consume only `@quill/core` shared types.
   `pnpm check`.
 
 ### W4 core-analytics
+
 - **Goal:** `textStats`, `goalProgress`, `recordWords`, `weeklyStats`,
   `currentStreak` per SPEC §9.3. Local in-memory helpers only.
 - **Allowed:** `packages/core/analytics/**`.
@@ -332,6 +336,7 @@ all new core modules are standalone and consume only `@quill/core` shared types.
   dates; `pnpm check`.
 
 ### W5 core-goals
+
 - **Goal:** `applyGoals(issues, goals)`, `goalAdherence(issues, goals)`,
   `describeGoals(goals)` per SPEC §9.3.
 - **Allowed:** `packages/core/goals/**`.
@@ -340,6 +345,7 @@ all new core modules are standalone and consume only `@quill/core` shared types.
   `pnpm check`.
 
 ### W6 core-insights
+
 - **Goal:** `buildInsights(input): InsightsPayload` — pure aggregation of the
   values described in SPEC §9.3.
 - **Allowed:** `packages/core/insights/**`.
@@ -347,6 +353,7 @@ all new core modules are standalone and consume only `@quill/core` shared types.
   through; goalAdherence clamped; no NaN; no sibling imports; `pnpm check`.
 
 ### W7 ext-sidepanel
+
 - **Goal:** Grammarly-like side panel: score dials, category filters, issue
   cards with explanations, tone, goals selectors, analytics, and the literal
   "AI not connected" rewrite area.
@@ -356,6 +363,7 @@ all new core modules are standalone and consume only `@quill/core` shared types.
   network; `pnpm check`.
 
 ### W8 ext-rewrite
+
 - **Goal:** Full-sentence rewrite card using the existing `Provider` seam:
   accept a `Provider` (default `NullProvider` from `@quill/core/ai`), call
   `rewrite`/`tone`, display the result or "AI not connected".
@@ -365,6 +373,7 @@ all new core modules are standalone and consume only `@quill/core` shared types.
   `pnpm check`.
 
 ### W9 mac-insights
+
 - **Goal:** Panel component rendering `InsightsPayload` with score dials, tone,
   analytics and "AI not connected".
 - **Allowed:** `apps/mac/insights/**`.
@@ -372,6 +381,7 @@ all new core modules are standalone and consume only `@quill/core` shared types.
   placeholder; no model/network; `pnpm check`.
 
 ### W10 background-insights-wiring
+
 - **Goal:** Handle `GET_GOALS`/`SET_GOALS`/`INSIGHTS_REQUEST` in the MV3
   background and compute insights with the real core modules (`@quill/core/analytics`,
   `/scoring`, `/tone`, `/goals`, `/insights`), passing the canonical
@@ -382,6 +392,7 @@ all new core modules are standalone and consume only `@quill/core` shared types.
   modules; `pnpm check`.
 
 ### W11 sidepanel-accept-wiring
+
 - **Goal:** Make the side panel's Accept actually edit the active editor: the
   panel emits `APPLY_REPLACEMENT` and the content script applies it using the
   same safe editor-edit path as suggestion cards (verify `issue.original` before

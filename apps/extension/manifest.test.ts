@@ -27,7 +27,9 @@ function asString(value: unknown): string {
 }
 
 function asStringArray(value: unknown): string[] {
-  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string')
+    : [];
 }
 
 /** All local paths the manifest asks the browser to load from the extension. */
@@ -67,9 +69,10 @@ describe('MV3 manifest audit', () => {
     const networkish =
       /webrequest|webrequestblocking|declarativenetrequest|webnavigation|proxy|dns|network|http|https|url|remote|cors|localhost|:\/\//i;
     for (const permission of asStringArray(permissions)) {
-      expect(networkish.test(permission), `network-related permission requested: ${permission}`).toBe(
-        false,
-      );
+      expect(
+        networkish.test(permission),
+        `network-related permission requested: ${permission}`,
+      ).toBe(false);
     }
   });
 

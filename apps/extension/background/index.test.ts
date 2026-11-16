@@ -4,11 +4,7 @@ import type { CheckContext, Issue, PersonalDictionary } from '@quill/core';
 import { checkText } from '@quill/core/engine';
 import { goalAdherence } from '@quill/core/goals';
 import { isFiniteInsights } from '@quill/extension/engine/insights';
-import {
-  DEFAULT_GOALS,
-  DEFAULT_SETTINGS,
-  type Message,
-} from '@quill/extension/shared/messages';
+import { DEFAULT_GOALS, DEFAULT_SETTINGS, type Message } from '@quill/extension/shared/messages';
 import {
   createBackground,
   createChromeStorage,
@@ -163,7 +159,11 @@ describe('goals', () => {
     const setSpy = vi.spyOn(storage, 'set');
     const background = createBackground({ storage });
 
-    const patch = { formality: 'formal' as const, audience: 'business' as const, dailyWordGoal: 500 };
+    const patch = {
+      formality: 'formal' as const,
+      audience: 'business' as const,
+      dailyWordGoal: 500,
+    };
     const expectedSettings = { ...DEFAULT_SETTINGS, goals: { ...DEFAULT_GOALS, ...patch } };
     await expect(background.handle({ type: 'SET_GOALS', patch })).resolves.toEqual({
       type: 'SETTINGS_RESULT',

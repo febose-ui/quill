@@ -1,13 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { CheckResult, Checker, Issue, Replacement } from '@quill/core';
 import { createMacFlow } from './createMacFlow';
-import type {
-  MacFlow,
-  ResultsUI,
-  SelectedText,
-  SelectionHelper,
-  ShortcutSource,
-} from './types';
+import type { MacFlow, ResultsUI, SelectedText, SelectionHelper, ShortcutSource } from './types';
 
 class FakeShortcut implements ShortcutSource {
   private callback: (() => void) | null = null;

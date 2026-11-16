@@ -143,9 +143,7 @@ function buildIssueCard(issue: Issue, store: SidepanelStore): HTMLElement {
   const accept = element('button', 'quill-issue-accept', 'Accept');
   accept.type = 'button';
   accept.dataset.action = 'accept';
-  accept.addEventListener('click', () =>
-    store.acceptIssue(issue, issue.replacements[0]?.value),
-  );
+  accept.addEventListener('click', () => store.acceptIssue(issue, issue.replacements[0]?.value));
 
   const ignore = element('button', 'quill-issue-ignore', 'Ignore');
   ignore.type = 'button';

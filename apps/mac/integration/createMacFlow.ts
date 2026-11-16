@@ -1,11 +1,5 @@
 import type { CheckResult, Checker, Issue, Replacement } from '@quill/core';
-import type {
-  MacFlow,
-  ResultsUI,
-  SelectedText,
-  SelectionHelper,
-  ShortcutSource,
-} from './types';
+import type { MacFlow, ResultsUI, SelectedText, SelectionHelper, ShortcutSource } from './types';
 
 /** Dependencies injected into {@link createMacFlow}. */
 export interface MacFlowDeps {

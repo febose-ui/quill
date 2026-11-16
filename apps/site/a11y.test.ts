@@ -40,10 +40,7 @@ describe('static site accessibility and offline assets', () => {
       });
 
       it('has at least one heading', () => {
-        expect(
-          /<h[1-6]\b[^>]*>/i.test(html),
-          `${page} has no <h1>-<h6> heading`,
-        ).toBe(true);
+        expect(/<h[1-6]\b[^>]*>/i.test(html), `${page} has no <h1>-<h6> heading`).toBe(true);
       });
 
       it('has no remote src/href assets', () => {
@@ -54,10 +51,9 @@ describe('static site accessibility and offline assets', () => {
       });
 
       it('has no remote font or @import URLs', () => {
-        expect(
-          /@import\b[^;]*https?:\/\//i.test(html),
-          `${page} contains a remote @import`,
-        ).toBe(false);
+        expect(/@import\b[^;]*https?:\/\//i.test(html), `${page} contains a remote @import`).toBe(
+          false,
+        );
         expect(
           /url\(\s*["']?\s*https?:\/\//i.test(html),
           `${page} contains a remote url(...) reference`,
