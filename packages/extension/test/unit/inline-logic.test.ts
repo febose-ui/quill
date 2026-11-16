@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Suggestion } from "../../src/shared/contract";
 import {
-  badgeView, countByCategory, dismissKey, ellipsize, FAST_DELAY, filterSuggestions, hitTest, intersect, isSingleWord,
+  badgeView, countByCategory, dismissKey, ellipsize, FAST_DELAY, feedbackFingerprint, filterSuggestions, hitTest, intersect, isSingleWord,
   mergeFast, mergeFull, nextRetry, OFFLINE_TIP, placeCard, rebase, rectKey, sameSuggestions, visibleTextRange,
 } from "../../src/content/inline/logic";
 
@@ -201,6 +201,13 @@ describe("small helpers", () => {
   it("ellipsize", () => {
     expect(ellipsize("short")).toBe("short");
     expect(ellipsize("a ".repeat(60), 10)).toHaveLength(10);
+  });
+  it("feedbackFingerprint is stable across case and matches the engine", () => {
+    const a = feedbackFingerprint({ original: "Utilize", title: " Wordy phrase " });
+    const b = feedbackFingerprint({ original: "utilize", title: "Wordy phrase" });
+    expect(a).toBe(b);
+    expect(a).toContain("\u0000");
+    expect(a).not.toContain("Utilize");
   });
   it("fast underline debounce leaves room for a sub-150ms pause-to-underline budget", () => {
     // 70ms debounce + a warm /check/fast (~40-60ms) + one paint (17ms).

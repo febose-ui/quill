@@ -62,7 +62,15 @@ export type RewriteRequest = {
 export type ReplyRequest = { context: string; intent: string; goals?: Goals; quality?: Quality };
 export type ExplainRequest = { text: string; suggestion: Suggestion };
 export type ExplainResponse = { explanation: string };
-export type StatsEventRequest = { type: "accepted" | "dismissed" | "rewrite"; category?: Category };
+export type StatsEventRequest = {
+  type: "accepted" | "dismissed" | "rewrite";
+  category?: Category;
+  /** Optional learning fields so the engine can stop repeating rejected suggestions. */
+  fingerprint?: string;
+  original?: string;
+  title?: string;
+  mute?: boolean;
+};
 export type StatsWeeklyResponse = {
   words: number; accepted: number; byCategory: Record<Category, number>; streakDays: number;
 };

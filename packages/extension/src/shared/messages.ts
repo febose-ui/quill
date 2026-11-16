@@ -68,7 +68,7 @@ export type DocState = {
 /** Commands the side panel / popup send to the content script of a tab. */
 export type PanelCommand =
   | { kind: "apply"; suggestionId: string; replacementIndex?: number }
-  | { kind: "dismiss"; suggestionId: string }
+  | { kind: "dismiss"; suggestionId: string; mute?: boolean }
   | { kind: "addToDictionary"; word: string; suggestionId?: string }
   | { kind: "fixAll"; category: Category }
   | { kind: "focus"; suggestionId: string }

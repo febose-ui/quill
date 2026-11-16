@@ -17,7 +17,7 @@ import css from "./inline.css?inline";
 import { Session, type SessionHost } from "./session";
 import { HoverCard } from "./card";
 import { Badge, BADGE_INSET, BADGE_MIN_H, BADGE_MIN_W, BADGE_SIZE } from "./badge";
-import { badgeView, byPosition, contains, countByCategory, dismissKey, type Box } from "./logic";
+import { badgeView, byPosition, contains, countByCategory, dismissKey, feedbackFingerprint, type Box } from "./logic";
 import { deepActiveElement } from "./dom";
 
 export type InlineController = ContentController & {
@@ -51,6 +51,7 @@ export function startInline(ctx: ContentContext): InlineController {
     card = new HoverCard(ui.floating, {
       accept: (s, r) => { const o = ownerOfCard(); if (o) void accept(o, s, r); },
       dismiss: (s) => { const o = ownerOfCard(); if (o) dismiss(o, s); },
+      neverShow: (s) => { const o = ownerOfCard(); if (o) neverShow(o, s); },
       addToDictionary: (s) => { void addWord(s.original); },
       explain: async (s) => {
         const o = ownerOfCard();
@@ -235,8 +236,25 @@ export function startInline(ctx: ContentContext): InlineController {
 
   // ---------------------------------------------------------------- actions
 
-  const stat = (type: "accepted" | "dismissed", category: Category) => {
-    void engine({ kind: "statsEvent", body: { type, category } });
+  const stat = (
+    type: "accepted" | "dismissed",
+    category: Category,
+    sug?: { original: string; title: string },
+    mute = false,
+  ) => {
+    void engine({
+      kind: "statsEvent",
+      body: {
+        type,
+        category,
+        ...(sug ? {
+          fingerprint: feedbackFingerprint(sug),
+          original: sug.original,
+          title: sug.title,
+        } : {}),
+        ...(mute ? { mute: true } : {}),
+      },
+    });
   };
 
   async function accept(s: Session, sug: Suggestion, replacement: string): Promise<boolean> {
@@ -253,17 +271,22 @@ export function startInline(ctx: ContentContext): InlineController {
     if (destroyed || s.destroyed) return ok;
     const changed = s.sync();
     if (!changed) s.checkNow(); // nothing happened: bring the suggestion back
-    if (ok) stat("accepted", cur.category);
+    if (ok) stat("accepted", cur.category, cur);
     schedule();
     return ok;
   }
 
-  function dismiss(s: Session, sug: Suggestion) {
+  function dismiss(s: Session, sug: Suggestion, mute = false) {
     hideCard();
     s.dismissed.add(dismissKey(sug));
     s.refilter();
-    stat("dismissed", sug.category);
+    stat("dismissed", sug.category, sug, mute);
     schedule();
+  }
+
+  /** "Never show this again": hide locally now and tell the engine to mute it. */
+  function neverShow(s: Session, sug: Suggestion) {
+    dismiss(s, sug, true);
   }
 
   async function addWord(word: string) {
@@ -591,7 +614,7 @@ export function startInline(ctx: ContentContext): InlineController {
       case "dismiss": {
         const f = findSuggestion(cmd.suggestionId);
         if (!f) return gone();
-        dismiss(f.s, f.sug);
+        dismiss(f.s, f.sug, cmd.mute === true);
         return Promise.resolve({ ok: true });
       }
       case "addToDictionary": {

@@ -20,6 +20,11 @@ export function dismissKey(s: Pick<Suggestion, "original" | "title">): string {
   return `${s.title}\u0000${s.original}`;
 }
 
+/** Matches the engine's StatsStore.fingerprintOf so learning carries over. */
+export function feedbackFingerprint(s: Pick<Suggestion, "original" | "title">): string {
+  return `${s.title.trim()}\u0000${s.original.trim().toLowerCase()}`;
+}
+
 /** Cache key for measured geometry: changes whenever the suggestion moves. */
 export function rectKey(s: Pick<Suggestion, "id" | "start" | "end">): string {
   return `${s.id}@${s.start}:${s.end}`;

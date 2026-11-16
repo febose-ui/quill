@@ -95,10 +95,14 @@ export function Suggestions({ state, send, onResult, busy, onNotice }: Suggestio
     const next = moveFocus ? neighbour(s.id) : null;
     if (send({ kind: "apply", suggestionId: s.id, replacementIndex })) { hide([s.id]); if (moveFocus) focusHead(next); }
   };
-  const dismiss = (s: Suggestion, moveFocus = false) => {
+  const dismiss = (s: Suggestion, moveFocus = false, mute = false) => {
     const next = moveFocus ? neighbour(s.id) : null;
-    if (send({ kind: "dismiss", suggestionId: s.id })) { hide([s.id]); if (moveFocus) focusHead(next); }
+    const cmd: PanelCommand = mute
+      ? { kind: "dismiss", suggestionId: s.id, mute: true }
+      : { kind: "dismiss", suggestionId: s.id };
+    if (send(cmd)) { hide([s.id]); if (moveFocus) focusHead(next); }
   };
+  const neverShow = (s: Suggestion) => dismiss(s, false, true);
   const addWord = (s: Suggestion) => {
     const word = s.original.trim();
     if (send({ kind: "addToDictionary", word, suggestionId: s.id })) {
@@ -194,7 +198,7 @@ export function Suggestions({ state, send, onResult, busy, onNotice }: Suggestio
                   key={s.id} s={s} expanded={expanded === s.id} leaving={leaving.has(s.id)} tabbable={tabStop === s.id}
                   explainOpen={openExplain.has(s.id)} explain={s.explanation ? { status: "ok", text: s.explanation } : explain[s.id]}
                   onToggle={() => toggle(s)} onHover={() => focusInPage(s.id)} onFocus={() => setActiveId(s.id)}
-                  onAccept={(i) => accept(s, i)} onDismiss={() => dismiss(s)} onAddWord={() => addWord(s)} onLearnMore={() => learnMore(s)}
+                  onAccept={(i) => accept(s, i)} onDismiss={() => dismiss(s)} onNeverShow={() => neverShow(s)} onAddWord={() => addWord(s)} onLearnMore={() => learnMore(s)}
                 />
               ))}
             </div>
@@ -225,10 +229,10 @@ function FilterPill({ label, count, color, pressed, onClick }: { label: string; 
 
 type CardProps = {
   s: Suggestion; expanded: boolean; leaving: boolean; tabbable: boolean; explainOpen: boolean; explain?: Explain;
-  onToggle(): void; onHover(): void; onFocus(): void; onAccept(i: number): void; onDismiss(): void; onAddWord(): void; onLearnMore(): void;
+  onToggle(): void; onHover(): void; onFocus(): void; onAccept(i: number): void; onDismiss(): void; onNeverShow(): void; onAddWord(): void; onLearnMore(): void;
 };
 
-function Card({ s, expanded, leaving, tabbable, explainOpen, explain, onToggle, onHover, onFocus, onAccept, onDismiss, onAddWord, onLearnMore }: CardProps) {
+function Card({ s, expanded, leaving, tabbable, explainOpen, explain, onToggle, onHover, onFocus, onAccept, onDismiss, onNeverShow, onAddWord, onLearnMore }: CardProps) {
   const meta = CATEGORY_META[s.category];
   const p = previewOf(s);
   const headId = `sp-h-${s.id}`;
@@ -272,6 +276,7 @@ function Card({ s, expanded, leaving, tabbable, explainOpen, explain, onToggle, 
               <div class="sp-actions">
                 {isFixable(s) && <button type="button" class="q-btn q-btn-primary sp-accept" onClick={() => onAccept(0)}>Accept</button>}
                 <button type="button" class="q-btn sp-dismiss" onClick={onDismiss}>Dismiss</button>
+                <button type="button" class="q-btn q-btn-ghost sp-never" data-testid="never-show" onClick={onNeverShow}>Never show this again</button>
                 {isSingleWord(s) && <button type="button" class="q-btn q-btn-ghost sp-addword" onClick={onAddWord}>Add to dictionary</button>}
                 <button type="button" class="q-btn q-btn-ghost sp-learn" aria-expanded={explainOpen} onClick={onLearnMore}>Learn more</button>
               </div>

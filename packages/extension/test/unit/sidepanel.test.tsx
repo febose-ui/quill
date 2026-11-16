@@ -324,6 +324,13 @@ describe("side panel UI", () => {
     expect(textOf(p.$(".sp-toast"))).toBe("No active text field.");
   });
 
+  it("sends a mute flag when the user chooses 'Never show this again'", async () => {
+    const p = await panel(docState());
+    await click(p.$('[data-sid="k2"] .sp-card-head'));
+    await click(p.$('[data-sid="k2"] [data-testid="never-show"]'));
+    expect(p.commands().at(-1)).toEqual({ kind: "dismiss", suggestionId: "k2", mute: true });
+  });
+
   it("matches out-of-order command results to their command by requestId", async () => {
     const p = await panel(docState());
     await click(p.$('[data-sid="c1"] .sp-card-head'));
