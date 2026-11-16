@@ -5,7 +5,7 @@
  * and is bundled on disk, so this never touches the network. It:
  *   1. compiles content/index.ts and content/entry.ts as classic content
  *      scripts (IIFE),
- *   2. compiles background/index.ts and every popup/*.tsx + cards/*.tsx file
+ *   2. compiles background/index.ts and every popup/, cards/ and sidepanel/ source file
  *      as ES modules,
  *   3. copies static assets (manifest.json, HTML, CSS, icons, ...), and
  *   4. rewrites .ts/.tsx references in the *copied* manifest and HTML to .js
@@ -104,7 +104,7 @@ const entries = [
   ...['background/index.ts', 'content/index.ts', 'content/entry.ts'].filter((rel) =>
     files.includes(rel),
   ),
-  ...files.filter((rel) => /^(popup|cards)\//.test(rel) && isSourceFile(rel)),
+  ...files.filter((rel) => /^(popup|cards|sidepanel)\//.test(rel) && isSourceFile(rel)),
 ].filter((rel, index, all) => all.indexOf(rel) === index);
 
 // Start from a clean dist directory so stale files never ship.

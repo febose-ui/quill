@@ -49,6 +49,13 @@ export type Message =
   | { type: 'SET_GOALS'; patch: Partial<WritingGoals> }
   | { type: 'INSIGHTS_REQUEST'; requestId: string; text: string }
   | { type: 'INSIGHTS_RESULT'; requestId: string; insights: InsightsPayload }
+  | {
+      type: 'APPLY_REPLACEMENT';
+      ruleId: string;
+      start: number;
+      end: number;
+      value: string;
+    }
   | { type: 'AI_STATUS'; connected: false; label: 'AI not connected' };
 
 /** Narrowing helper that works across extension contexts. */
