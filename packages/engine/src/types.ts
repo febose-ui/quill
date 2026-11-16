@@ -110,6 +110,7 @@ export type FeedbackDetails = {
   fingerprint?: string;
   original?: string;
   title?: string;
+  category?: Category;
   /** Immediately stop showing this pattern ("Never show this again"). */
   mute?: boolean;
 };
