@@ -5,6 +5,7 @@
   "type": "module",
   "description": "Quill Chrome extension (Manifest V3) - offline, rule-based writing assistant",
   "scripts": {
+    "build": "node scripts/build.mjs",
     "test": "vitest run --config ../../vitest.config.ts"
   },
   "dependencies": {

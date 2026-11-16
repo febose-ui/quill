@@ -17,7 +17,7 @@
   "content_scripts": [
     {
       "matches": ["<all_urls>"],
-      "js": ["content/index.ts"],
+      "js": ["content/entry.ts"],
       "run_at": "document_idle",
       "all_frames": false
     }
