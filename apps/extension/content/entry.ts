@@ -13,15 +13,21 @@
  */
 import { observeGmailCompose } from '@quill/extension/gmail';
 import { start } from './index';
-import { registerEditor, stop } from './index';
+import { registerEditor, stop, unregisterEditor } from './index';
 import { mountGdocsIntegration } from './gdocsPanel';
 
 // Auto-start the controller exactly once when the built content script loads.
 start();
 
 // Mount the Gmail compose observer after the controller is running and feed
-// every observed editor into the generic controller.
-const stopGmailObserver = observeGmailCompose((editor) => registerEditor(editor));
+// every observed editor into the generic controller. Keep the set of editors we
+// handed over so teardown can explicitly unregister them along with stopping
+// the observer and controller.
+const gmailEditors = new Set<HTMLElement>();
+const stopGmailObserver = observeGmailCompose((editor) => {
+  gmailEditors.add(editor);
+  registerEditor(editor);
+});
 
 // On Google Docs the text lives on a canvas, so a side-panel adapter supplies
 // the issue plan instead of inline underlines. It self-gates on the host page.
@@ -30,6 +36,9 @@ const gdocsIntegration = mountGdocsIntegration();
 /** Stop the observer and controller together, for tests / a future unload hook. */
 export function teardown(): void {
   stopGmailObserver();
+  gmailEditors.forEach(unregisterEditor);
+  gmailEditors.clear();
   gdocsIntegration.stop();
+  // stop() disconnects the controller's MutationObserver and drops all state.
   stop();
 }
