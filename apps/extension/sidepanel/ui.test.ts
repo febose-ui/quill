@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
-import type { InsightsPayload, Issue, WritingGoals } from '@quill/core';
+import type { AnalyticsSummary, InsightsPayload, Issue, WritingGoals } from '@quill/core';
 import { DEFAULT_SETTINGS, type Message } from '@quill/extension/shared/messages';
-import { sampleGoals, sampleInsights, sampleIssues } from './fixtures';
+import { sampleAnalytics, sampleGoals, sampleInsights, sampleIssues } from './fixtures';
 import type { SendMessage } from './messages';
 import { createSidepanelStore } from './store';
 import { renderSidepanel } from './ui';
@@ -11,6 +11,8 @@ interface HarnessOptions {
   goals?: WritingGoals;
   insights?: InsightsPayload | null;
   issues?: Issue[];
+  analytics?: AnalyticsSummary | null;
+  editorDebounceMs?: number;
 }
 
 function setup(options: HarnessOptions = {}) {
@@ -33,6 +35,10 @@ function setup(options: HarnessOptions = {}) {
           type: 'SETTINGS_RESULT',
           settings: { ...DEFAULT_SETTINGS, goals: options.goals ?? sampleGoals },
         };
+      case 'GET_ANALYTICS':
+        return options.analytics === null
+          ? undefined
+          : { type: 'ANALYTICS_RESULT', analytics: options.analytics ?? sampleAnalytics };
       default:
         return undefined;
     }
@@ -41,6 +47,7 @@ function setup(options: HarnessOptions = {}) {
   const store = createSidepanelStore({
     send,
     initialGoals: options.goals ?? sampleGoals,
+    editorDebounceMs: options.editorDebounceMs,
   });
   const root = document.createElement('div');
   document.body.append(root);
@@ -51,6 +58,7 @@ function setup(options: HarnessOptions = {}) {
     sent,
     cleanup: () => {
       unsubscribe();
+      store.dispose();
       root.remove();
     },
   };
@@ -301,6 +309,102 @@ describe('renderSidepanel', () => {
     try {
       expect(must(root, '#quill-issue-list').textContent).toContain('No issues');
       expect(must(root, '#quill-issue-count').textContent).toBe('0');
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('auto-checks an EDITOR_TEXT mirror and re-renders issues and scores', async () => {
+    const sent: Message[] = [];
+    const spelling = sampleIssues.find((issue) => issue.ruleId === 'spell-misspelling');
+    if (!spelling) throw new Error('Missing fixture');
+
+    const send: SendMessage = async (message) => {
+      sent.push(message);
+      if (message.type === 'CHECK_REQUEST') {
+        return {
+          type: 'CHECK_RESULT',
+          requestId: message.requestId,
+          issues: message.text.includes('recieve') ? [spelling] : [],
+        };
+      }
+      if (message.type === 'INSIGHTS_REQUEST') {
+        const overall = message.text.includes('recieve') ? 42 : 20;
+        return {
+          type: 'INSIGHTS_RESULT',
+          requestId: message.requestId,
+          insights: {
+            ...sampleInsights,
+            scores: { ...sampleInsights.scores, overall },
+            analytics: sampleAnalytics,
+          },
+        };
+      }
+      return undefined;
+    };
+
+    const store = createSidepanelStore({
+      send,
+      initialGoals: sampleGoals,
+      editorDebounceMs: 0,
+    });
+    const root = document.createElement('div');
+    document.body.append(root);
+    const unsubscribe = renderSidepanel(root, store);
+    try {
+      expect(must(root, '#quill-score-overall').textContent).toBe('—');
+
+      store.handleMessage({ type: 'EDITOR_TEXT', text: 'the the recieve' });
+      await flush();
+
+      expect(must<HTMLTextAreaElement>(root, '#quill-text').value).toBe('the the recieve');
+      expect(must(root, '#quill-score-overall').textContent).toBe('42');
+      expect(must(root, '#quill-score-clarity').textContent).toBe('72');
+      expect(must(root, '#quill-tone-label').textContent).toBe('friendly');
+      expect(must(root, '#quill-issue-count').textContent).toBe('1');
+      expect(mustAll(root, '.quill-issue-card')).toHaveLength(1);
+      expect(must(root, '.quill-issue-original').textContent).toBe('recieve');
+      expect(must(root, '#quill-stat-reading-time').textContent).toBe('1 min');
+      expect(must(root, '#quill-analytics-weekly').textContent).toBe('940');
+
+      // The panel never publishes EDITOR_TEXT back onto the bus.
+      expect(sent.some((message) => message.type === 'EDITOR_TEXT')).toBe(false);
+      expect(sent.filter((message) => message.type === 'CHECK_REQUEST')).toHaveLength(1);
+    } finally {
+      unsubscribe();
+      store.dispose();
+      root.remove();
+    }
+  });
+
+  it('renders persisted weekly words, streak and today from ANALYTICS_RESULT', () => {
+    const { root, store, cleanup } = setup();
+    try {
+      expect(must(root, '#quill-analytics-weekly').textContent).toBe('0');
+      expect(must(root, '#quill-analytics-streak').textContent).toBe('0');
+      expect(must(root, '#quill-analytics-today').textContent).toBe('0');
+
+      store.handleMessage({ type: 'ANALYTICS_RESULT', analytics: sampleAnalytics });
+
+      expect(must(root, '#quill-analytics-weekly').textContent).toBe('940');
+      expect(must(root, '#quill-analytics-streak').textContent).toBe('5');
+      expect(must(root, '#quill-analytics-today').textContent).toBe('60');
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('renders analytics delivered on INSIGHTS_RESULT', () => {
+    const { root, store, cleanup } = setup();
+    try {
+      store.handleMessage({
+        type: 'INSIGHTS_RESULT',
+        requestId: 'r1',
+        insights: { ...sampleInsights, analytics: sampleAnalytics },
+      });
+      expect(must(root, '#quill-analytics-weekly').textContent).toBe('940');
+      expect(must(root, '#quill-analytics-streak').textContent).toBe('5');
+      expect(must(root, '#quill-analytics-today').textContent).toBe('60');
     } finally {
       cleanup();
     }

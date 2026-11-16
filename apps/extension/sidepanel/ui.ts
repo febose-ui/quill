@@ -13,6 +13,7 @@ import {
   dailyWordProgress,
   formatReadingTime,
   visibleIssues,
+  weeklyWordTotal,
   type CategoryFilter,
   type SidepanelState,
   type SidepanelStore,
@@ -174,8 +175,16 @@ export function renderSidepanel(root: HTMLElement, store: SidepanelStore): () =>
   );
   panel.append(header);
 
-  // Text used for checks and insights.
+  // Text used for checks and insights. It follows the active editor by default;
+  // typing here turns this box into an explicit override.
   const textSection = section('Your text');
+  textSection.append(
+    element(
+      'p',
+      'quill-text-help',
+      'Quill follows the active editor automatically. Type here to check your own text instead.',
+    ),
+  );
   const text = element('textarea', 'quill-text');
   text.id = 'quill-text';
   text.placeholder = 'Paste the text you want Quill to check…';
@@ -250,6 +259,26 @@ export function renderSidepanel(root: HTMLElement, store: SidepanelStore): () =>
     statsList.append(element('dt', undefined, label), value);
   }
   analytics.append(statsList);
+
+  // Persisted activity summary (weekly words, streak, today). These come from
+  // ANALYTICS_RESULT or the optional `analytics` on INSIGHTS_RESULT.
+  const activityList = element('dl', 'quill-stats quill-activity');
+  activityList.id = 'quill-analytics-summary';
+  const weeklyWords = element('dd', undefined, '0');
+  weeklyWords.id = 'quill-analytics-weekly';
+  const dayStreak = element('dd', undefined, '0');
+  dayStreak.id = 'quill-analytics-streak';
+  const todayWords = element('dd', undefined, '0');
+  todayWords.id = 'quill-analytics-today';
+  const activityRows: Array<[string, HTMLElement]> = [
+    ['Words this week', weeklyWords],
+    ['Day streak', dayStreak],
+    ['Words today', todayWords],
+  ];
+  for (const [label, value] of activityRows) {
+    activityList.append(element('dt', undefined, label), value);
+  }
+  analytics.append(activityList);
   panel.append(analytics);
 
   // Goals.
@@ -345,6 +374,15 @@ export function renderSidepanel(root: HTMLElement, store: SidepanelStore): () =>
     statReading.textContent = formatReadingTime(stats?.readingMinutes ?? 0);
     goalProgress.textContent = `${Math.round(dailyWordProgress(stats, goals))}%`;
     goalAdherence.textContent = `${Math.round(insights?.goalAdherence ?? 0)}%`;
+
+    const activity = state.analytics;
+    weeklyWords.textContent = String(weeklyWordTotal(activity));
+    dayStreak.textContent = String(
+      activity && Number.isFinite(activity.streak) ? activity.streak : 0,
+    );
+    todayWords.textContent = String(
+      activity && Number.isFinite(activity.todayWords) ? activity.todayWords : 0,
+    );
 
     for (const goal of SELECT_GOALS) {
       const select = goalSelects[goal];
