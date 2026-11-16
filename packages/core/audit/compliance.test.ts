@@ -158,8 +158,10 @@ describe('offline compliance guardrail', () => {
 
   it('has no other AI Provider implementation under packages/core', () => {
     const coreRoot = path.join(repoRoot, 'packages/core') + path.sep;
+    // The AI barrel only re-exports the seam; it does not define a provider.
+    const aiBarrel = path.join(repoRoot, 'packages/core/ai/index.ts');
     const otherCoreFiles = sourceFiles.filter(
-      (file) => file.startsWith(coreRoot) && file !== providerAbs,
+      (file) => file.startsWith(coreRoot) && file !== providerAbs && file !== aiBarrel,
     );
     const offenders: string[] = [];
     for (const file of otherCoreFiles) {
