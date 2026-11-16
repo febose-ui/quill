@@ -5,7 +5,25 @@
  * controller starts exactly once when the script runs. `index.ts` deliberately
  * stays passive — it only exports start()/stop() — so unit tests can import and
  * drive the controller directly without triggering auto-start.
+ *
+ * On top of the controller's native editable-field detection, this entry mounts
+ * the dedicated Gmail compose observer and registers every compose editor it
+ * finds with the controller. Both paths are idempotent (the controller dedupes
+ * by element), so a Gmail editor is never registered twice.
  */
+import { observeGmailCompose } from '@quill/extension/gmail';
 import { start } from './index';
+import { registerEditor, stop } from './index';
 
+// Auto-start the controller exactly once when the built content script loads.
 start();
+
+// Mount the Gmail compose observer after the controller is running and feed
+// every observed editor into the generic controller.
+const stopGmailObserver = observeGmailCompose((editor) => registerEditor(editor));
+
+/** Stop the observer and controller together, for tests / a future unload hook. */
+export function teardown(): void {
+  stopGmailObserver();
+  stop();
+}

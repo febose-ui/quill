@@ -59,9 +59,23 @@ guarantees no further `onEditor` calls.
 ## Wiring with the underline layer
 
 The callback receives the same kind of `HTMLElement` the content script already
-observes for `[contenteditable]`. Pass it to that layer's editor-registration
-entry point; this module intentionally does not import content-script internals
-so it stays standalone and independently testable.
+observes for `[contenteditable]`. The shipped content entry
+(`apps/extension/content/entry.ts`) mounts the observer and passes each editor to
+the controller's `registerEditor(editor)` / `unregisterEditor(editor)` API:
+
+```ts
+import { observeGmailCompose } from '@quill/extension/gmail';
+import { registerEditor } from '../content';
+
+const stop = observeGmailCompose((editor) => registerEditor(editor));
+// On teardown: stop(); unregisterEditor(editor);
+```
+
+`registerEditor` makes the compose editor the active field so local checks,
+underlines and suggestion cards behave exactly as for a native textarea. Native
+editable-field detection and the observer both dedupe by element, so one editor
+is never registered twice. This module intentionally does not import
+content-script internals, so it stays standalone and independently testable.
 
 ## Privacy / constraints
 

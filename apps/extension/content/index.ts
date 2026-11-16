@@ -6,6 +6,11 @@
  * background over chrome.runtime messaging, and paints the resulting issues
  * as a non-interactive overlay. It never mutates the user's text.
  *
+ * It also mirrors the active editor's text to the background with the local
+ * EDITOR_TEXT contract message so the side panel can check/render it live.
+ * External observers (e.g. the Gmail compose observer) can feed editors in
+ * through registerEditor()/unregisterEditor().
+ *
  * The lead's bundle entry should call start() once when the script loads.
  */
 
@@ -76,11 +81,31 @@ export function requestCheck(field: HTMLElement): void {
   }
 }
 
+/**
+ * Mirror the active editor's current text to the background/panel with the
+ * local EDITOR_TEXT contract message. Reading is side-effect free: the field's
+ * text is never mutated here. The message has no response we act on.
+ */
+function broadcastEditorText(field: HTMLElement): void {
+  const runtime = chromeRuntime();
+  if (!runtime) return;
+
+  const message: Message = { type: 'EDITOR_TEXT', text: readFieldText(field) };
+  try {
+    void Promise.resolve(runtime.sendMessage(message)).catch(() => undefined);
+  } catch {
+    /* background not available - the mirror is simply skipped */
+  }
+}
+
 function scheduleCheck(field: HTMLElement): void {
   if (inputTimer !== null) clearTimeout(inputTimer);
   inputTimer = setTimeout(() => {
     inputTimer = null;
+    // A newer field may have become active while this debounce was pending.
+    if (field !== activeField) return;
     requestCheck(field);
+    broadcastEditorText(field);
   }, 120);
 }
 
@@ -91,6 +116,43 @@ function setActiveField(field: HTMLElement): void {
   activeField = field;
   redraw(field);
   requestCheck(field);
+  broadcastEditorText(field);
+}
+
+/**
+ * Register an editor discovered by an external observer (e.g. the Gmail
+ * compose observer) with this controller. Native detection and observers may
+ * both find the same element; registering it is idempotent and the element is
+ * made active so checks/overlays/cards work immediately.
+ */
+export function registerEditor(el: HTMLElement): void {
+  knownFields.add(el);
+  if (activeField === el) return;
+  setActiveField(el);
+}
+
+/**
+ * Unregister an externally discovered editor and drop all state tied to it.
+ * Safe to call for an element that was never registered.
+ */
+export function unregisterEditor(el: HTMLElement): void {
+  knownFields.delete(el);
+  issuesByField.delete(el);
+
+  if (activeField === el) {
+    clearSuggestion();
+    removeOverlay(el);
+    activeField = null;
+  }
+
+  // Invalidate any in-flight checks for this editor so a late CHECK_RESULT
+  // cannot resurrect its overlay/card after it has been removed.
+  for (const [requestId, field] of pendingByRequest) {
+    if (field === el) {
+      pendingByRequest.delete(requestId);
+      textByRequest.delete(requestId);
+    }
+  }
 }
 
 /**
