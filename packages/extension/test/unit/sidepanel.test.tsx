@@ -324,6 +324,12 @@ describe("side panel UI", () => {
     expect(textOf(p.$(".sp-toast"))).toBe("No active text field.");
   });
 
+  it("offers full-text 'Improve it'", async () => {
+    const p = await panel(docState());
+    await click(p.$('[data-testid="improve-all"]'));
+    expect(p.commands().at(-1)).toEqual({ kind: "improveAll" });
+  });
+
   it("sends a mute flag when the user chooses 'Never show this again'", async () => {
     const p = await panel(docState());
     await click(p.$('[data-sid="k2"] .sp-card-head'));

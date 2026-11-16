@@ -118,6 +118,20 @@ export function Sites({ settings, mutate }: Props) {
     void mutate((cur) => ({ disabledSites: [...cur.disabledSites.filter((h) => h !== r.value), r.value].sort((a, b) => a.localeCompare(b)) }));
   };
   const list = settings.disabledSites;
+  const casualHosts = [
+    { host: "slack.com", label: "Slack" },
+    { host: "x.com", label: "X" },
+    { host: "twitter.com", label: "Twitter" },
+  ];
+  const isCasual = (host: string) =>
+    settings.siteProfiles?.[host]?.formality === "informal";
+  const toggleCasual = (host: string) =>
+    void mutate((cur) => ({
+      siteProfiles: {
+        ...(cur.siteProfiles ?? {}),
+        [host]: isCasual(host) ? {} : { formality: "informal" as const, domain: "casual" as const },
+      },
+    }));
   return (
     <Section id="sites" title="Sites" blurb="Quill checks your writing on every site except these.">
       <div class="q-card o-card o-pad">
@@ -147,6 +161,20 @@ export function Sites({ settings, mutate }: Props) {
             ))}
           </ul>
         )}
+      </div>
+      <div class="q-card o-card o-pad" style={{ marginTop: "12px" }}>
+        <h3 class="o-subhead">Casual tone on chat &amp; social</h3>
+        <p class="q-muted">Quill is more lenient about slang and informal style on these sites.</p>
+        {casualHosts.map(({ host, label }) => (
+          <Row key={host} title={label} sub={host}>
+            <Switch
+              checked={isCasual(host)}
+              label={`Casual tone on ${label}`}
+              testId={`casual-${host}`}
+              onChange={() => toggleCasual(host)}
+            />
+          </Row>
+        ))}
       </div>
     </Section>
   );

@@ -173,6 +173,9 @@ export function Suggestions({ state, send, onResult, busy, onNotice }: Suggestio
             <CheckIcon /> Fix all correctness ({fixableCorrectness.length})
           </button>
         ) : <span class="sp-toolbar-note">{total ? `${total} suggestion${total === 1 ? "" : "s"}` : ""}</span>}
+        <button type="button" class="q-btn q-btn-ghost sp-improve" data-testid="improve-all"
+          title="Rewrite the whole field with AI"
+          onClick={() => send({ kind: "improveAll" })}>Improve it</button>
         <button type="button" class="q-btn q-btn-ghost sp-recheck" onClick={() => send({ kind: "recheck" })} disabled={busy} aria-label="Check again">
           <RefreshIcon spinning={busy} /> Check again
         </button>

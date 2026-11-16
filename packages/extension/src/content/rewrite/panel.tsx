@@ -253,6 +253,10 @@ export type RewritePanelProps = {
   copy(result: string): Promise<boolean>;
   close(): void;
   stream?: StreamFn;
+  /** Start a mode immediately (full-text "Improve it"). */
+  autoMode?: RewriteMode;
+  /** Instruction built from the user's accepted rewrites ("Sound like me"). */
+  styleInstruction?: string;
 };
 
 export function RewritePanel(p: RewritePanelProps) {
@@ -280,6 +284,13 @@ export function RewritePanel(p: RewritePanelProps) {
     requestAnimationFrame(() => (modesRef.current?.querySelector<HTMLElement>(`[data-mode="${req?.mode ?? "improve"}"]`) ?? firstChip.current)?.focus());
   };
 
+  // Full-text "Improve it": open straight into a running improve rewrite.
+  useEffect(() => {
+    if (p.autoMode) go(p.autoMode);
+    // Only on mount: a mode change from the user must not re-trigger it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const label = req ? (req.mode === "custom" ? `“${req.instruction}”` : MODES.find((m) => m.id === req.mode)?.label ?? req.mode) : "";
   return (
     <Shell title="Rewrite with AI" label="Rewrite with AI" quality={quality} onQuality={pickQuality} onClose={p.close}>
@@ -289,6 +300,11 @@ export function RewritePanel(p: RewritePanelProps) {
             {MODES.map((m, i) => (
               <button type="button" class="q-rw-chip" key={m.id} data-mode={m.id} ref={i === 0 ? firstChip : undefined} onClick={() => go(m.id)}>{m.label}</button>
             ))}
+            {p.styleInstruction && (
+              <button type="button" class="q-rw-chip q-rw-chip-style" data-mode="sound-like-me"
+                title={p.styleInstruction.slice(0, 240)}
+                onClick={() => go("custom", p.styleInstruction)}>Sound like me</button>
+            )}
           </div>
           <div class="q-rw-field">
             <input type="text" class="q-rw-instruction" placeholder="Or tell Quill what to do…" aria-label="Custom instruction" value={instruction}
