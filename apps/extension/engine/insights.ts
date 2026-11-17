@@ -4,17 +4,40 @@
  * This is the extension-side adapter that wires the merged, offline core
  * modules together for the background's INSIGHTS_REQUEST path. It runs the
  * canonical `goalAdherence` and passes it to `buildInsights` as an override so
- * the payload uses one authoritative adherence value.
+ * the payload uses one authoritative adherence value. It also attaches the
+ * local, explainable AI-written signal from `detectAiWriting`.
  *
  * Everything here is deterministic and local: no model, no AI SDK and no
  * network access of any kind.
  */
-import type { InsightsPayload, Issue, ScoreSet, TextStats, WritingGoals } from '@quill/core';
+import type {
+  AiWritingResult,
+  InsightsPayload,
+  Issue,
+  ScoreSet,
+  TextStats,
+  WritingGoals,
+} from '@quill/core';
 import { textStats } from '@quill/core/analytics';
 import { scoreWriting } from '@quill/core/scoring';
 import { detectTone } from '@quill/core/tone';
+import { detectAiWriting } from '@quill/core/ai-detection';
 import { goalAdherence } from '@quill/core/goals';
 import { buildInsights } from '@quill/core/insights';
+
+/** Shared wording so the local signal is never mistaken for proof of authorship. */
+const AI_WRITING_DISCLAIMER = 'Heuristic only — not proof of AI authorship.';
+
+/** A safe, finite, low/empty AI-written signal used before any text is checked. */
+function emptyAiWriting(): AiWritingResult {
+  return {
+    label: 'low',
+    likelihood: 0,
+    evidence: [],
+    summary: 'No text to analyse yet.',
+    disclaimer: AI_WRITING_DISCLAIMER,
+  };
+}
 
 /** Inputs required to compute an insights payload from an already-run check. */
 export interface InsightsComputationInput {
@@ -40,6 +63,7 @@ export function emptyInsights(): InsightsPayload {
     categoryCounts: {},
     goalAdherence: 0,
     issueCount: 0,
+    aiWriting: emptyAiWriting(),
   };
 }
 
@@ -88,5 +112,6 @@ export function computeInsights({
     goals,
     goalAdherence: adherence,
   });
-  return isFiniteInsights(insights) ? insights : emptyInsights();
+  const result = isFiniteInsights(insights) ? insights : emptyInsights();
+  return { ...result, aiWriting: detectAiWriting(safeText) };
 }

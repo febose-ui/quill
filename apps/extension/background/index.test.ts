@@ -266,6 +266,13 @@ describe('insights', () => {
         categoryCounts: {},
         goalAdherence: 0,
         issueCount: 0,
+        aiWriting: {
+          label: 'low',
+          likelihood: 0,
+          evidence: [],
+          summary: expect.any(String),
+          disclaimer: 'Heuristic only — not proof of AI authorship.',
+        },
       },
     });
   });

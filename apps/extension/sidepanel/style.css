@@ -226,6 +226,59 @@ body {
   color: var(--quill-text-muted);
 }
 
+/* AI-written signal — a calm, non-judgemental local heuristic readout. */
+.quill-ai-written-label {
+  font-weight: 600;
+  text-transform: capitalize;
+}
+.quill-ai-written-likelihood {
+  font-size: var(--quill-text-sm);
+  color: var(--quill-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.quill-ai-written-bar-track {
+  height: 6px;
+  border-radius: var(--quill-radius-pill);
+  background: var(--quill-surface-sunken);
+  overflow: hidden;
+}
+.quill-ai-written-bar {
+  height: 100%;
+  width: 0;
+  border-radius: var(--quill-radius-pill);
+  background: var(--quill-accent);
+}
+.quill-ai-written-evidence {
+  display: flex;
+  flex-direction: column;
+  gap: var(--quill-space-1);
+}
+.quill-ai-written-evidence:empty {
+  display: none;
+}
+.quill-ai-written-evidence-item {
+  display: flex;
+  flex-direction: column;
+}
+.quill-ai-written-evidence-label {
+  font-size: var(--quill-text-sm);
+  font-weight: 600;
+}
+.quill-ai-written-evidence-detail {
+  font-size: var(--quill-text-xs);
+  color: var(--quill-text-muted);
+}
+.quill-ai-written-summary {
+  font-size: var(--quill-text-sm);
+  color: var(--quill-text-muted);
+}
+.quill-ai-written-disclaimer {
+  margin: 0;
+  font-size: var(--quill-text-xs);
+  font-style: italic;
+  color: var(--quill-text-muted);
+}
+
 .quill-stats {
   display: grid;
   grid-template-columns: 1fr auto;

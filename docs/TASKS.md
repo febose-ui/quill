@@ -616,3 +616,24 @@ rules P91.7/R9.4/F1 17.1, rules+LT P84.8/R57.3/F1 68.4, full (Haiku 5.5)
 A tuning-set wordiness fix was rejected and reverted after it raised clean
 false flags; recorded in `evals/tuning/README.md`. Details in EVALS.md,
 STATUS-engine.md and FINAL_REPORT.md.
+
+### 2026-11-17 — AI-written signal + precision-first accuracy (plan)
+
+User direction: add a local, explainable **AI-written signal** (low / medium /
+high likelihood with evidence), never claimed as proof; and keep improving
+accuracy "best achievable, honest" using only the tuning set, rejecting any
+fix that raises clean false flags on the frozen held-out v2 set.
+
+Lanes (disjoint files):
+
+1. `packages/core/ai-detection/**` — deterministic local detector + types.
+2. `apps/extension/engine/insights.ts` + `apps/extension/sidepanel/**` — wire
+   the signal into insights and render it in the side panel.
+3. Engine `packages/engine/src/ai-detection/**` + additive optional fields on
+   `/check` and `/check/fast`, with `docs/engine/AI_DETECTION.md`.
+4. Engine accuracy: fresh tuning-only rules for the weakest categories,
+   precision gate on clean near-misses.
+
+One build/test at a time via the shared lock. Final gate: engine build + tests,
+frozen-v2 harness (accept only if clean false flags do not rise), UI check,
+format, builds, smoke tests, then merge into `main`.

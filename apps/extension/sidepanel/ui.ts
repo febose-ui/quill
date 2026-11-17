@@ -55,6 +55,9 @@ type RewriteKind = 'rewrite' | 'tone';
 /** Styles offered by the side-panel rewrite area. */
 const REWRITE_STYLES = ['concise', 'formal', 'friendly'] as const;
 
+/** Fallback wording when an insights payload has no AI-written disclaimer. */
+const AI_WRITING_DISCLAIMER = 'Heuristic only — not proof of AI authorship.';
+
 /** Optional dependencies, kept injectable so tests can supply a Provider. */
 export interface SidepanelOptions {
   rewriteProvider?: Provider;
@@ -355,6 +358,34 @@ export function renderSidepanel(
   toneEvidence.id = 'quill-tone-evidence';
   toneSection.append(toneLabel, toneConfidence, toneEvidence);
   panel.append(toneSection);
+
+  // AI-written signal: a local, explainable heuristic — never a claim of
+  // authorship. Shown next to Tone so the two "character of the text" readouts
+  // sit together.
+  const aiWritten = section('AI-written signal', 'quill-ai-written');
+  const aiWrittenLabel = element('div', 'quill-ai-written-label', '—');
+  aiWrittenLabel.id = 'quill-ai-written-label';
+  const aiWrittenLikelihood = element('div', 'quill-ai-written-likelihood', '—');
+  aiWrittenLikelihood.id = 'quill-ai-written-likelihood';
+  const aiWrittenBarTrack = element('div', 'quill-ai-written-bar-track');
+  const aiWrittenBar = element('div', 'quill-ai-written-bar');
+  aiWrittenBar.id = 'quill-ai-written-bar';
+  aiWrittenBarTrack.append(aiWrittenBar);
+  const aiWrittenEvidence = element('div', 'quill-ai-written-evidence');
+  aiWrittenEvidence.id = 'quill-ai-written-evidence';
+  const aiWrittenSummary = element('div', 'quill-ai-written-summary', '');
+  aiWrittenSummary.id = 'quill-ai-written-summary';
+  const aiWrittenDisclaimer = element('p', 'quill-ai-written-disclaimer', AI_WRITING_DISCLAIMER);
+  aiWrittenDisclaimer.id = 'quill-ai-written-disclaimer';
+  aiWritten.append(
+    aiWrittenLabel,
+    aiWrittenLikelihood,
+    aiWrittenBarTrack,
+    aiWrittenEvidence,
+    aiWrittenSummary,
+    aiWrittenDisclaimer,
+  );
+  panel.append(aiWritten);
 
   // Analytics.
   const analytics = section('Analytics', 'quill-analytics');
@@ -716,6 +747,27 @@ export function renderSidepanel(
     toneEvidence.textContent = insights?.tone.evidence.length
       ? `Evidence: ${insights.tone.evidence.join(', ')}`
       : '';
+
+    const aiWriting = insights?.aiWriting;
+    const likelihoodPct = aiWriting
+      ? Math.round(Math.max(0, Math.min(1, aiWriting.likelihood)) * 100)
+      : null;
+    aiWrittenLabel.textContent = aiWriting?.label ?? '—';
+    aiWrittenLikelihood.textContent = likelihoodPct === null ? '—' : `${likelihoodPct}%`;
+    aiWrittenBar.style.width = `${likelihoodPct ?? 0}%`;
+    aiWrittenEvidence.replaceChildren();
+    if (aiWriting) {
+      for (const item of aiWriting.evidence) {
+        const row = element('div', 'quill-ai-written-evidence-item');
+        row.append(
+          element('span', 'quill-ai-written-evidence-label', item.label),
+          element('span', 'quill-ai-written-evidence-detail', item.detail),
+        );
+        aiWrittenEvidence.append(row);
+      }
+    }
+    aiWrittenSummary.textContent = aiWriting?.summary ?? '';
+    aiWrittenDisclaimer.textContent = aiWriting?.disclaimer || AI_WRITING_DISCLAIMER;
 
     const stats = insights?.stats ?? null;
     statWords.textContent = String(stats?.words ?? 0);

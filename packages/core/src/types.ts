@@ -139,6 +139,34 @@ export interface InsightsPayload {
   issueCount: number;
   /** Optional persisted analytics, supplied by the background when available. */
   analytics?: AnalyticsSummary;
+  /** Optional local, explainable AI-written signal (never proof of authorship). */
+  aiWriting?: AiWritingResult;
+}
+
+/**
+ * Local, explainable signal about how "AI-written" a passage reads.
+ * This is a surface-level heuristic, never a claim of authorship.
+ */
+export type AiWritingLabel = 'low' | 'medium' | 'high';
+
+export interface AiWritingEvidence {
+  /** Stable id, e.g. "uniform-sentence-length". */
+  id: string;
+  /** Short human-readable name. */
+  label: string;
+  /** One sentence describing what was observed. */
+  detail: string;
+  /** -1..1; positive nudges the likelihood up, negative down. */
+  weight: number;
+}
+
+export interface AiWritingResult {
+  label: AiWritingLabel;
+  /** 0..1, always finite. */
+  likelihood: number;
+  evidence: AiWritingEvidence[];
+  summary: string;
+  disclaimer: string;
 }
 
 /** A debounced checker with incremental / cached behaviour. */

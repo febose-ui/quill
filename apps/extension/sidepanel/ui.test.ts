@@ -1,6 +1,12 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
-import type { AnalyticsSummary, InsightsPayload, Issue, WritingGoals } from '@quill/core';
+import type {
+  AiWritingResult,
+  AnalyticsSummary,
+  InsightsPayload,
+  Issue,
+  WritingGoals,
+} from '@quill/core';
 import type { Provider } from '@quill/core/ai/Provider';
 import { DEFAULT_SETTINGS, type Message } from '@quill/extension/shared/messages';
 import { sampleAnalytics, sampleGoals, sampleInsights, sampleIssues } from './fixtures';
@@ -94,6 +100,29 @@ async function flush(): Promise<void> {
   await new Promise<void>((resolve) => setTimeout(resolve, 0));
 }
 
+const AI_WRITING_DISCLAIMER = 'Heuristic only — not proof of AI authorship.';
+
+const sampleAiWriting: AiWritingResult = {
+  label: 'medium',
+  likelihood: 0.62,
+  evidence: [
+    {
+      id: 'uniform-sentence-length',
+      label: 'Uniform sentence length',
+      detail: 'Sentence lengths are unusually consistent.',
+      weight: 0.4,
+    },
+    {
+      id: 'formulaic-transitions',
+      label: 'Formulaic transitions',
+      detail: 'Several stock transition phrases appear.',
+      weight: 0.2,
+    },
+  ],
+  summary: 'A few surface patterns resemble AI-written text.',
+  disclaimer: AI_WRITING_DISCLAIMER,
+};
+
 describe('renderSidepanel', () => {
   it('renders the four score dials from an INSIGHTS_RESULT message', () => {
     const { root, store, cleanup } = setup();
@@ -119,6 +148,71 @@ describe('renderSidepanel', () => {
       expect(must(root, '#quill-tone-label').textContent).toBe('friendly');
       expect(must(root, '#quill-tone-confidence').textContent).toContain('80%');
       expect(must(root, '#quill-tone-evidence').textContent).toContain('thanks');
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('renders the AI-written signal from an INSIGHTS_RESULT', () => {
+    const { root, store, cleanup } = setup();
+    try {
+      store.handleMessage({
+        type: 'INSIGHTS_RESULT',
+        requestId: 'r-ai',
+        insights: { ...sampleInsights, aiWriting: sampleAiWriting },
+      });
+
+      expect(must(root, '#quill-ai-written-label').textContent).toBe('medium');
+      expect(must(root, '#quill-ai-written-likelihood').textContent).toBe('62%');
+      expect(must<HTMLElement>(root, '#quill-ai-written-bar').style.width).toBe('62%');
+
+      const evidence = mustAll(root, '.quill-ai-written-evidence-item');
+      expect(evidence).toHaveLength(2);
+      expect(mustAt(evidence, 0).textContent).toContain('Uniform sentence length');
+      expect(mustAt(evidence, 0).textContent).toContain(
+        'Sentence lengths are unusually consistent.',
+      );
+      expect(mustAt(evidence, 1).textContent).toContain('Formulaic transitions');
+      expect(must(root, '#quill-ai-written-summary').textContent).toContain('surface patterns');
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('shows an empty AI-written signal before data and when the result omits it', () => {
+    const { root, store, cleanup } = setup();
+    try {
+      expect(must(root, '#quill-ai-written-label').textContent).toBe('—');
+      expect(must(root, '#quill-ai-written-likelihood').textContent).toBe('—');
+      expect(must<HTMLElement>(root, '#quill-ai-written-bar').style.width).toBe('0%');
+      expect(must(root, '#quill-ai-written-evidence').textContent).toBe('');
+      expect(must(root, '#quill-ai-written-summary').textContent).toBe('');
+
+      store.handleMessage({
+        type: 'INSIGHTS_RESULT',
+        requestId: 'r-no-ai',
+        insights: sampleInsights,
+      });
+      expect(must(root, '#quill-ai-written-label').textContent).toBe('—');
+      expect(mustAll(root, '.quill-ai-written-evidence-item')).toHaveLength(0);
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('always shows the AI-written disclaimer, using the exact result text when present', () => {
+    const { root, store, cleanup } = setup();
+    try {
+      expect(must(root, '#quill-ai-written-disclaimer').textContent).toBe(AI_WRITING_DISCLAIMER);
+
+      store.handleMessage({
+        type: 'INSIGHTS_RESULT',
+        requestId: 'r-ai',
+        insights: { ...sampleInsights, aiWriting: sampleAiWriting },
+      });
+      expect(must(root, '#quill-ai-written-disclaimer').textContent).toBe(
+        sampleAiWriting.disclaimer,
+      );
     } finally {
       cleanup();
     }
