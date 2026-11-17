@@ -9,3 +9,9 @@
 - Changed: honest eval retry/error accounting; tuning-only splice rule and boundary examples; local tone; shared LT precision policy; health-body draining; LT stdout draining to fix a confirmed logging deadlock. Main's recorded STATUS history was additively preserved in the engine source.
 - Verified: 25 files / 191 engine tests, build, frozen three-config eval (full P90.3/R87.2/F1 88.7, clean flags 3.6%, upstream failures 0), hard negatives 43/44 clean. Real HTTP 200/200, P/R/F1 90.6, p95 3322 ms, errors 0; post-run health ok/rules/ai true, PID 83195. Methodology/raw results: docs/engine/CONTINUATION.md and evals-history/continuation-*.json.
 - Open: run-on recall remains 55.6%; main must merge engine and complete its UI gate. Owner only: rewrite fallback wording, Accessibility, logged-in sites, signing/notarization. No commits/pushes outside the requested engine/main workflow; no protected home configs touched.
+
+
+### 2026-11-17 — main continuation verification
+- Imported engine 5158845 with git merge engine (4c602d4), preserving both status histories. UI 5ad988c fixes extension-page edit routing; real student flows and browser-exit cleanup are regression checked.
+- Verified: UI 77 files / 894 tests, both builds, both headless smokes, actual humanize + exact Undo; engine 191 tests, frozen three-config results, 43/44 clean hard negatives, HTTP 200/200 at p95 3322 ms with no errors and healthy LT/AI afterward. Final pnpm check and format:check PASS; all code, build and browser gates are complete. Claims were held through verification and are released with this completed handoff.
+- Open: run-on recall remains 55.6%; apps UI uses offline core and legacy HTTP client retains /check/fast. Owner only: rewrite wording, Accessibility, logged-in sites, signing/notarization. Protected home configs untouched; no subagents or pushes.

@@ -660,3 +660,31 @@ text has not drifted, through the safe edit path, with Undo. Side-panel button
 shows change count, preview and disclaimer. Detector demo: high 0.73 → low
 0.23 (surface signals only, not a detector-fooling claim). Verified: 891 tests,
 format, builds, smoke tests PASS. See FINAL_REPORT.md §11.
+
+### 2026-11-17 — serial precision-first continuation completed
+
+- Engine `5158845`, imported into main via `git merge engine` (`4c602d4`).
+  Fresh frozen-v2 full baseline P88.6/R86.3/F1 87.4 → **P90.3/R87.2/F1 88.7**;
+  clean flags 6.0→3.6%, upstream failures/retries 0. Rules unchanged at
+  95.2/17.1/29.0; rules+LT 84.8/57.3/68.4 → **87.0/57.3/69.1**, clean flags
+  4.8→2.4%. Frozen data unchanged; zero new tuning/frozen exact overlaps.
+- Combined hard negatives **43/44 clean (97.7%)**. Real cold HTTP `/check`
+  **200/200 complete**, P/R/F1 **90.6%**, **3322 ms p95**, **0 HTTP errors**;
+  post-workload health ok/rules/ai true. Component-only Haiku p95 remains
+  4117 ms; it is a separate measurement. Run-on recall remains 5/9 (55.6%).
+- Fixed LT logging deadlock (unread child stdout) and drained health bodies;
+  tests cover 8 MiB child output and repeated large-body health probes. Eval
+  failures now retry and remain visible. Shared LT filtering removes optional
+  advice on casual text and protects code/technical terms.
+- UI `5ad988c`: extension-page edits target the mirrored editor rather than
+  the panel tab. Three regression tests. Headless essay/email/tweet checks
+  pass underlines, accept/dismiss, AI signal + disclaimer, humanize + exact Undo.
+  Test profiles are removed after browser exit. Both smoke tests pass.
+- Verification: engine **191 tests / 25 files**, UI **894 tests / 77 files**,
+  typecheck/lint, engine/extension/webview builds green. Full numbers and scope
+  (offline apps UI vs legacy HTTP client): `docs/FINAL_REPORT.md` §12.
+- Owner only: rewrite fallback wording, Accessibility permission, logged-in
+  site checks, signing/notarization. No owner actions attempted; no subagents
+  or pushes, and no protected home configuration touched.
+
+Final `pnpm format:check`: **PASS**.

@@ -2,8 +2,8 @@ EXTENSION DONE
 
 # STATUS — EXTENSION
 
-Last update: 2026-11-17 (five-lane integration appended below; the 2026-11-16
-improvement-run and 2026-11-13 extension-lane details are preserved for history)
+Last update: 2026-11-17. The final serial-continuation section is current;
+older measurements are retained as history.
 
 ## Integration verification — 2026-11-17 (LANE 5)
 
@@ -162,3 +162,37 @@ Skipped tests remain deliberate: opt-in perf measurements and real-engine-only c
       change, **not** a claim of fooling any detector.
 - [x] Gate: `pnpm check` 77 files / **891 tests**, `format:check`, extension +
       webview builds and both headless smoke tests PASS.
+
+## 2026-11-17 — serial continuation and real student flows
+
+Engine `5158845` merged into main as `4c602d4`; UI fix/test commit `5ad988c`.
+A real headless flow found that edits sent by a panel opened in an extension
+page tab were forwarded to that tab instead of the editor. The background
+now remembers the tab that supplied the mirrored text and routes extension-
+page replace/accept/Undo there. Content-script origin routing is preserved;
+three new regression tests cover the panel cases.
+
+Verified on the merged tree:
+
+- `pnpm check`: typecheck/lint clean, **77 files / 894 tests PASS**.
+- Extension build and Mac webview build: PASS.
+- Headless local essay, email and tweet: underlines, accept and dismiss PASS.
+- Real extension panel: AI-written signal and disclaimer visible; Make it
+  sound human changes the active document; Undo restores it exactly.
+- Webview smoke: results + insights panels render, no JavaScript errors.
+- Workspace-local disposable profiles are removed after browser exit.
+
+Backend separately verified: full pinned Haiku frozen-v2 **P90.3/R87.2/F1 88.7**,
+3.6% clean flags, 0 upstream errors; hard negatives 43/44 clean (97.7%). Real
+HTTP `/check` 200/200 complete, **3322 ms p95**, P/R/F1 90.6, zero HTTP errors;
+health ok/rules/ai true after the run. Engine **191 tests** and build pass.
+A confirmed LT stdout logging deadlock was fixed and regression-tested.
+
+The built `apps/extension` and Mac webview use the offline core; this smoke
+does not claim HTTP integration. The older `packages/extension` client still
+uses `/check/fast` for underlines. Neither fast path was changed. Full scope,
+all three before/after rows, and rejected experiments: FINAL_REPORT.md §12 and
+`docs/engine/CONTINUATION.md`. `pnpm format:check`: PASS.
+
+Owner only: rewrite fast-fallback wording sign-off, Mac Accessibility,
+logged-in Google Docs/Gmail/etc. checks, signing/notarization. None attempted.

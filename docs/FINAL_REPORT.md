@@ -1,7 +1,9 @@
 # Quill v2 — Final report
 
-Branch: `quill-v2`. All work is in this repo; `main`, `engine`, the external
-`.main-fix/` worktree, and all secrets/home-directory paths were left untouched.
+Current sources: UI/extension/Mac app in `/Users/ops/quill` on `main`; engine
+in `/Users/ops/quill-engine` on `engine`, imported only through `git merge engine`.
+The latest continuation is in §12 below. Earlier sections describe historical
+branches, checks and product stages; their scope statements are not current.
 
 ## 1. What's built
 
@@ -426,3 +428,81 @@ spellings, and no sentence-splicing (rhythm is intentionally left alone).
 Gate: `pnpm check` 77 files / 891 tests, format, both builds and both headless
 smoke tests PASS.
 
+
+## 12. Serial continuation — 2026-11-17
+
+Engine commit **`5158845`**, imported only with `git merge engine` as
+**`4c602d4`**. UI routing and student-flow verification: **`5ad988c`**.
+The one merge conflict was documentation-only; both recorded status histories
+were preserved. No subagents, pushes, protected home configuration changes,
+or owner-only actions were used.
+
+Fresh frozen-v2 baseline → accepted final suggestion algorithm:
+
+| Config | Before P/R/F1 (%) | After P/R/F1 (%) | Clean flags before → after | Pipeline p95 before → after |
+|---|---:|---:|---:|---:|
+| rules | 95.2/17.1/29.0 | 95.2/17.1/29.0 | 0.0 → 0.0% | <1 → <1 ms |
+| rules-lt | 84.8/57.3/68.4 | 87.0/57.3/69.1 | 4.8 → 2.4% | 36 → 14 ms |
+| full | 88.6/86.3/87.4 | 90.3/87.2/88.7 | 6.0 → 3.6% | 4989 → 4117 ms |
+
+Every quoted config has **zero exhausted requests**. Both pinned full-model
+runs also have **zero upstream failed attempts and zero retries**; all offsets
+are valid. The actual frozen denominator is 117 labelled mistakes / 83 clean
+items. The data and its freeze hash are unchanged; new tuning/frozen exact
+text overlaps: zero. Run-on/fragment recall remains **5/9 (55.6%)**; no held-out
+gain is claimed in that category. Model runs vary; these are measured results,
+not a promise of universal accuracy.
+
+**Real `/check` gate:** after fixing the long-run LT stall, all **200/200 HTTP
+requests** completed, **P90.6/R90.6/F1 90.6**, **2.4% clean flags**, **3322 ms
+p95**, **zero HTTP errors**. `/health` still had ok/rules/ai true after the
+workload. This passes the four-second HTTP target. The component row above
+(Haiku only, 4117 ms) differs from HTTP's existing configured fast route and
+default goals; do not swap their latency or accuracy numbers. HTTP responses
+do not expose model fallback use; upstream errors are accounted by the pinned
+benchmark, separately from HTTP errors.
+
+**Hard negatives:** final combined rules+LT+Haiku result **43/44 clean (97.7%)**,
+one false flag, zero upstream errors/retries. The fresh raw-LT diagnostic was
+36/44 clean but bypassed production's existing allowlist, so it is not a pure
+production before/after result. The old 89.9% headline is historical. The
+≥95% target passes on the final combined run.
+
+Changes and evidence:
+
+- Conservative copular comma-splice rule plus independently authored boundary
+  examples; original precision prompt retained, tone computed locally.
+- Shared production/eval LT precision policy protects code/URLs, respects
+  established technical terms and slang, and drops optional punctuation advice.
+- Eval retries now count failures honestly; unavailable LT fails its config.
+- Real HTTP validation exposed LT freezing after many requests. A thread dump
+  proved its logger was blocked on an unread stdout pipe. Both launch paths
+  now drain stdout; stderr remains bounded. A real 8 MiB noisy-child test
+  prevents recurrence. Health-response bodies are also drained; 24 repeated
+  large-body probes test each 16-connection pool.
+- Headless UI found extension-page edits routed back to the panel tab.
+  Replacement, accept and Undo now target the mirrored editor; three tests
+  cover these routes. The real browser verifies the resulting edit and exact
+  Undo, not merely the outgoing message.
+
+Final checks: engine **25 files / 191 tests PASS**, TypeScript build PASS;
+main `pnpm check` **77 files / 894 tests PASS**; extension and Mac webview
+builds PASS; both headless smoke tests PASS. The student flow uses a local
+longer essay, email and tweet: underlines, accept/dismiss, AI-written signal
+with disclaimer, Make it sound human and exact Undo. Both Mac panels render
+without JavaScript errors. Browser profiles are workspace-local and removed
+after browser exit. `pnpm format:check`: PASS.
+
+**Scope:** `pnpm --filter @quill/extension build` and the new browser smoke
+exercise `apps/extension`, whose runtime checks use the offline core. The Mac
+webview also uses that core. The older `packages/extension` HTTP client keeps
+`/check/fast` for underlines; it is outside the current pnpm workspace. Engine
+HTTP evaluation is separate from the current UI smoke. No transport migration
+is claimed, and neither fast underline path was changed.
+
+**Owner only, not attempted:** `/rewrite` fast-fallback contract wording
+sign-off (`docs/engine/REQUESTS.md`), Mac Accessibility permission, logged-in
+Google Docs/Gmail/etc. checks, signing/notarization.
+
+Detailed methodology and every retained intermediate result:
+`docs/engine/CONTINUATION.md` and `docs/engine/evals-history/continuation-*.json`.
