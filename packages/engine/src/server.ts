@@ -3,6 +3,7 @@ import type { AddressInfo } from "node:net";
 import { analyzeWithAI, inferHeuristicTone } from "./ai/analyzer.js";
 import { checkProxyHealth, closeProxyAgent } from "./ai/client.js";
 import { generateExplanation, streamReply, streamRewrite } from "./ai/generators.js";
+import { detectAiWriting } from "./ai-detection/index.js";
 import { ENGINE_VERSION, SERVER_CONFIG } from "./config.js";
 import {
   computeOverallScore,
@@ -370,7 +371,10 @@ export class QuillEngineServer {
             })
           ).filter((s) => !this.deps.stats.isMuted(s));
           if (controller.signal.aborted) return;
-          const resp: CheckFastResponse = { suggestions };
+          const resp: CheckFastResponse = {
+            suggestions,
+            aiWriting: detectAiWriting(body.text),
+          };
           sendJson(res, 200, resp);
         } catch (err) {
           this.discardIfAborted(controller, res, err);
@@ -435,6 +439,7 @@ export class QuillEngineServer {
             tone: aiResult.tone,
             counts,
             stats,
+            aiWriting: detectAiWriting(text),
           };
           sendJson(res, 200, resp);
         } catch (err) {

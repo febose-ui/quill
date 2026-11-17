@@ -309,6 +309,73 @@ const STYLE_RULES: PatternRule[] = [
     explanation: 'The correct spelling is c-o-n-v-e-n-i-e-n-c-e.',
     replacements: (m) => [m.replace(/^convience$/i, "convenience")],
   },
+  // --- Targeted exact-word spelling fixes (tuning: targeted-spelling.ts).
+  //     Every pattern below is a whole-word match on a specific, unambiguous
+  //     misspelling. No fuzzy/prefix matching is used, so valid words that
+  //     merely share a stem (e.g. "occurred", "accommodation") are untouched.
+  {
+    id: "MISSPELLED_GOVERMENT",
+    pattern: /\bgoverment\b/gi,
+    category: "correctness",
+    title: "Spelling",
+    message: 'Write "government" with an "n" before the "m".',
+    explanation: "The correct spelling is g-o-v-e-r-n-m-e-n-t.",
+    replacements: (m) => [matchCase(m, "government")],
+  },
+  {
+    id: "MISSPELLED_OCCURED",
+    pattern: /\boccured\b/gi,
+    category: "correctness",
+    title: "Spelling",
+    message: 'Write "occurred" with a double "r".',
+    explanation: 'The past tense of "occur" doubles the final "r": occurred.',
+    replacements: (m) => [matchCase(m, "occurred")],
+  },
+  {
+    id: "MISSPELLED_DEFINATELY",
+    pattern: /\bdefinately\b/gi,
+    category: "correctness",
+    title: "Spelling",
+    message: 'Write "definitely" (ending in "-itely").',
+    explanation: 'The standard spelling is d-e-f-i-n-i-t-e-l-y.',
+    replacements: (m) => [matchCase(m, "definitely")],
+  },
+  {
+    id: "MISSPELLED_ACCOMODATE",
+    pattern: /\baccomodate\b/gi,
+    category: "correctness",
+    title: "Spelling",
+    message: 'Write "accommodate" with a double "m" and double "c".',
+    explanation: 'The correct spelling is a-c-c-o-m-m-o-d-a-t-e.',
+    replacements: (m) => [matchCase(m, "accommodate")],
+  },
+  {
+    id: "MISSPELLED_NECCESSARY",
+    pattern: /\bneccessary\b/gi,
+    category: "correctness",
+    title: "Spelling",
+    message: 'Write "necessary" with one "c" and two "s"s.',
+    explanation: 'The correct spelling is n-e-c-e-s-s-a-r-y.',
+    replacements: (m) => [matchCase(m, "necessary")],
+  },
+  {
+    id: "MISSPELLED_RESTARAUNT",
+    pattern: /\brestaraunt\b/gi,
+    category: "correctness",
+    title: "Spelling",
+    message: 'Write "restaurant" with the letters ordered "a-u-r-a".',
+    explanation: 'The correct spelling is r-e-s-t-a-u-r-a-n-t.',
+    replacements: (m) => [matchCase(m, "restaurant")],
+  },
+  {
+    id: "MISSPELLED_WICH",
+    pattern: /\bwich\b/gi,
+    category: "correctness",
+    title: "Spelling",
+    message: 'Write "which" with an "h" after the "w".',
+    explanation: "The relative and interrogative word is spelled w-h-i-c-h.",
+    replacements: (m) => [matchCase(m, "which")],
+  },
   {
     id: "PRINCIPLE_PRINCIPAL",
     pattern: /\bprinciple\s+(concern|reason|goal|objective|advantage|issue|problem|factor|quality)\b/gi,
@@ -406,6 +473,56 @@ const STYLE_RULES: PatternRule[] = [
     replacements: (m) => [m.replace(/\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/,
       (d) => d[0].toUpperCase() + d.slice(1))],
   },
+  // --- Targeted proper-noun capitalisation (tuning: targeted-capitalization.ts).
+  //     Only CLOSED lists of unambiguous proper nouns are used, and each rule
+  //     requires a narrow context preposition. Ambiguous lowercase words that
+  //     are also valid common nouns/verbs (march, may, august, china, turkey,
+  //     jordan, georgia) are deliberately excluded. Patterns are case-sensitive
+  //     so an already-capitalised proper noun is never flagged.
+  {
+    id: "LOWERCASE_MONTH",
+    pattern: /\b(in|during|since|until|by|from|after|before|last|this|next)\s+(january|february|april|june|july|september|october|november|december)\b/g,
+    category: "correctness",
+    title: "Capitalisation",
+    message: "Capitalise the month name.",
+    explanation: "Names of months are proper nouns and take an initial capital.",
+    replacements: (_m, [prep, month]) => [
+      `${prep} ${month[0].toUpperCase()}${month.slice(1)}`,
+    ],
+  },
+  {
+    id: "LOWERCASE_CITY",
+    pattern: /\b(to|in|from|near|via|at|around|visiting)\s+(london|paris|tokyo|berlin|madrid|rome|cairo|sydney|toronto|chicago)\b/g,
+    category: "correctness",
+    title: "Capitalisation",
+    message: "Capitalise the city name.",
+    explanation: "Names of cities are proper nouns and take an initial capital.",
+    replacements: (_m, [prep, city]) => [
+      `${prep} ${city[0].toUpperCase()}${city.slice(1)}`,
+    ],
+  },
+  {
+    id: "LOWERCASE_COUNTRY",
+    pattern: /\b(to|in|from|across|throughout)\s+(japan|france|germany|brazil|canada)\b/g,
+    category: "correctness",
+    title: "Capitalisation",
+    message: "Capitalise the country name.",
+    explanation: "Names of countries are proper nouns and take an initial capital.",
+    replacements: (_m, [prep, country]) => [
+      `${prep} ${country[0].toUpperCase()}${country.slice(1)}`,
+    ],
+  },
+  {
+    id: "LOWERCASE_COMPANY_MICROSOFT",
+    pattern: /\b(at|from|with|by)\s+(microsoft)\b/g,
+    category: "correctness",
+    title: "Capitalisation",
+    message: 'Capitalise the company name "Microsoft".',
+    explanation: "Company names are proper nouns and take an initial capital.",
+    replacements: (_m, [prep, company]) => [
+      `${prep} ${company[0].toUpperCase()}${company.slice(1)}`,
+    ],
+  },
   {
     id: "COMMA_SPLICE_HOWEVER",
     pattern: /\b([a-z]{4,}),\s+(however|therefore|moreover|furthermore|nevertheless|consequently),/gi,
@@ -414,6 +531,21 @@ const STYLE_RULES: PatternRule[] = [
     message: 'Use a semicolon before this connective when joining two complete clauses.',
     explanation: 'Two independent clauses joined by a conjunctive adverb need a semicolon, not a comma.',
     replacements: (_m, [word, adv]) => [`${word}; ${adv},`],
+  },
+  // --- Targeted comma splice (tuning: targeted-runon.ts). Genuinely different
+  //     from COMMA_SPLICE_HOWEVER, which requires a trailing comma after the
+  //     connective. This rule handles the no-trailing-comma splice. "therefore"
+  //     and "moreover" are only ever conjunctive adverbs (never degree
+  //     adverbs), so a valid "however + adjective" construction cannot match.
+  {
+    id: "COMMA_SPLICE_THEREFORE_MOREOVER",
+    pattern: /\b([a-z]{3,}),\s+(therefore|moreover)\s+([a-z]{2,})\b/gi,
+    category: "correctness",
+    title: "Comma splice",
+    message: "Use a semicolon before this connective and a comma after it.",
+    explanation:
+      "Two independent clauses joined by a conjunctive adverb need a semicolon, not a comma.",
+    replacements: (_m, [word, adv, nextWord]) => [`${word}; ${adv}, ${nextWord}`],
   },
   {
     id: "COMPOUND_SUBJECT_IMPROVES",
