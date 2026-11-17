@@ -649,3 +649,14 @@ spelling R75→100, capitalization R70→80. Verified: engine 158 tests, UI 856
 tests, format, both builds, both headless smoke tests — all PASS. Weakest
 remaining category: run-on fragments (R44%). See STATUS-engine.md,
 STATUS-extension.md and FINAL_REPORT.md §10.
+
+### 2026-11-17 — "Make it sound human" rewrite
+
+UI commit `8d179fb`, merged to `main`. Deterministic `@quill/core/humanize`
+transforms formulaic prose (connectives, hedges, contractions, fillers) with a
+change report and an explicit non-guarantee disclaimer. Additive
+`REPLACE_DOCUMENT` message applies the rewrite to the active editor only when
+text has not drifted, through the safe edit path, with Undo. Side-panel button
+shows change count, preview and disclaimer. Detector demo: high 0.73 → low
+0.23 (surface signals only, not a detector-fooling claim). Verified: 891 tests,
+format, builds, smoke tests PASS. See FINAL_REPORT.md §11.

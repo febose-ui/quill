@@ -144,3 +144,21 @@ Skipped tests remain deliberate: opt-in perf measurements and real-engine-only c
       SDK, network or telemetry; no model names appear in the feature.
 - [x] Gate: `pnpm check` 76 files / **856 tests**, `format:check`, extension +
       webview builds and both headless smoke tests PASS.
+
+## 2026-11-17 — "Make it sound human" (inverse of the AI signal)
+
+- [x] Added deterministic `@quill/core/humanize` (`humanizeText`): plainer
+      connectives, hedge removal, contractions and filler shortening, with a
+      per-family change report and an explicit disclaimer that it cannot
+      guarantee how any reader or detector will judge the text. 18 tests.
+- [x] New additive `REPLACE_DOCUMENT` message: background forwards it; the
+      content script applies it only when the active editor still matches the
+      expected text, through the existing safe edit path (native undo, caret
+      preserved), with an Undo action in the side panel.
+- [x] Side panel "Make it sound human" button shows the change count, the
+      rewritten preview and the disclaimer.
+- [x] Demonstration: a formulaic paragraph scored high (0.73) by the local
+      AI-written detector scored low (0.23) after rewriting — a surface-signal
+      change, **not** a claim of fooling any detector.
+- [x] Gate: `pnpm check` 77 files / **891 tests**, `format:check`, extension +
+      webview builds and both headless smoke tests PASS.

@@ -400,3 +400,29 @@ and the held-out set is deliberately hard. The number to quote remains the
 full-pipeline row above, not any single lucky run. Engine build + 160 tests
 and UI 856 tests pass.
 
+## 11. "Make it sound human" (2026-11-17)
+
+Quill can now read the active document and rewrite it to sound less like the
+formulaic pattern the AI-written detector flags. `@quill/core/humanize`
+(`humanizeText`) is deterministic and local: it replaces formal connectives
+with plainer ones, removes stock hedges at clause boundaries, uses
+contractions, and shortens filler phrases. It returns the rewritten text, a
+per-family change report, and the exact disclaimer
+"Rule-based rewrite — it cannot guarantee how a reader or detector will judge
+the text."
+
+The side panel has a **Make it sound human** button. It shows the change count,
+a preview and the disclaimer; applying sends a new additive `REPLACE_DOCUMENT`
+message. The background forwards it, and the content script applies it only
+when the editor text still matches the expected snapshot, via the same safe
+edit path used for single fixes (native undo and caret preserved). An **Undo**
+action sends the inverse. No model, SDK, network or telemetry.
+
+A formulaic paragraph that scored **high (0.73)** on the local AI-written
+detector scored **low (0.23)** after the rewrite. This demonstrates surface
+pattern reduction only — it is not a claim about fooling a detector or about
+authorship. Limits: English-only, protected code/URL/quoted spans, exact table
+spellings, and no sentence-splicing (rhythm is intentionally left alone).
+Gate: `pnpm check` 77 files / 891 tests, format, both builds and both headless
+smoke tests PASS.
+
