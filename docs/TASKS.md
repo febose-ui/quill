@@ -553,3 +553,22 @@ Rules: one heavy command (build/typecheck/test) at a time across all lanes;
 push, no history rewrite, no secrets. Fast model is Claude Haiku 5.5;
 hard rewrites use Opus 5.5; never Grok 4.20. Anything needing the owner
 goes in the final report's Owner section.
+
+### 2026-11-17 — five-lane pass: result (lead)
+
+All five lanes delivered and were integrated into `quill-v2`:
+
+| Lane | Branch | Commit | Outcome |
+|---|---|---|---|
+| 1 Engine accuracy | `wt/engine-accuracy` | `8a8c718` | 204 → 274 eval items; offline harness P/R/F1 93.6/65.4/77.0 → 100/100/100 (SIMULATED, not full-pipeline) |
+| 2 Engine speed | `wt/engine-speed` | `bb37fb8` | 10k cold 205.7 → 128.7 ms; paragraph edit 17.2 → 14.3 ms (<150 ms target); bounded caches + cancellation |
+| 3 Extension UI | `wt/ui-cards` | `38b793b` | keyboard accept/dismiss, ignore-everywhere, undo, dark mode; 10 before/after screenshots |
+| 4 Site adapters | `wt/ui-adapters` | `eb28566` | 8 adapter defects fixed; 22/22 new e2e tests (16 failed before fixes) |
+| 5 Integration + Mac | `wt/integration-mac` | `0b44628` | full gate green; real headless-Brave extension + webview smoke tests pass |
+
+Engine work entered this repo via `git merge engine` (merge `7962d11`). Lead
+also wired `UNDO_REPLACEMENT` and persisted rule-wide `IGNORE_RULE` end to end
+(`84f97b5`). Final gate on the merged tree: `pnpm check` 74 files / 820 tests,
+`pnpm format:check`, both builds, `cargo check`/`cargo test` (7), compliance
+guardrail (6), and `./verify-headless.sh` all PASS. Dated details are in
+`STATUS-extension.md`, `STATUS-engine.md` and `FINAL_REPORT.md`.

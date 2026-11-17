@@ -120,3 +120,21 @@ Latency: `docs/extension/PERF.md`. Typo → underline 379 ms. Keystroke → pain
 - Source of truth: `packages/extension/**` on `main` in `/Users/ops/quill`. `dist/`, `dist-*/`, `test-results/` and
   `test/fixtures/.built/` are build outputs (ignored by git). Never edit them.
 - Decisions with reasons: `docs/extension/DECISIONS.md`. Contract notes for the engine: `docs/extension/REQUESTS.md`.
+
+## 2026-11-17 — final five-lane integration
+
+- [x] Merged `engine` into `quill-v2` (`7962d11`), then all five lane branches.
+- [x] UI: keyboard accept/dismiss, ignore-everywhere, undo toast, dark mode and
+      reserved layout (`38b793b`); before/after PNGs in `docs/extension/screenshots/`.
+- [x] Adapters: textarea mirror origin, scroll/resize/zoom re-measure, clipping,
+      caret/selection, native undo, nested/long-document integrity, Gmail gating,
+      Docs guarded insert (`eb28566`); 22/22 new e2e tests pass.
+- [x] Contract: `UNDO_REPLACEMENT` and persisted `IGNORE_RULE` wired through
+      cards, side panel, background and content (`84f97b5`).
+- [x] Gate on the final merged tree: `pnpm check` (74 files / 820 tests),
+      `format:check`, extension + webview builds, `cargo check`/`cargo test`
+      (7 tests), compliance guardrail (6), and both headless smoke tests PASS.
+- **Needs owner:** logged-in Gmail / Docs / Notion / Outlook spot checks and
+  macOS Accessibility permission. The Mac app is built (webview + Rust release
+  + Swift helper) but not installed or launched; back up any installed copy
+  before replacing it.

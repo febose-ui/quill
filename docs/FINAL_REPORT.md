@@ -289,3 +289,31 @@ run `pnpm install --offline` after the merge); the compliance guardrail scans
 dev-only tools under `apps/mac/**`, so the committed smoke scripts obtain their
 loopback CDP globals via a documented dynamic lookup to avoid false positives.
 
+## 8. Final five-lane integration (2026-11-17)
+
+All five lanes completed and were integrated into `quill-v2` (engine via
+`git merge engine`, merge commit `7962d11`). Commits: engine accuracy
+`8a8c718` (eval 204 → 274 items, offline-rule P/R/F1 93.6/65.4/77.0 →
+100/100/100 — **SIMULATED**, see `docs/engine/EVALS.md`), engine speed
+`bb37fb8` (10k cold 205.7 → 128.7 ms, paragraph edit 17.2 → 14.3 ms,
+first-underline target < 150 ms met; `docs/engine/PERF.md`), extension UI
+`38b793b` (keyboard, ignore-everywhere, undo, dark mode, 10 screenshots),
+site adapters `eb28566` (8 defects, 16-before/22-after e2e tests), integration
+`0b44628` (full gate, headless Brave smoke). Lead added `UNDO_REPLACEMENT`
+and persisted rule-wide suppression (`84f97b5`).
+
+Final gate on the merged tree: `pnpm check` 74 files / 820 tests PASS,
+`pnpm format:check` PASS, extension + webview builds PASS, `cargo check` /
+`cargo test` (7) PASS, privacy/compliance guardrail (6) PASS, engine build +
+81 tests PASS, and both headless smoke tests PASS (4 underlines / 1 overlay
+in the extension; both Mac panels render with the AI-not-connected slot and
+no JS errors).
+
+**Owner:** (1) re-run the full AI+LanguageTool eval when the proxy and LT are
+stable and a longer serial slot is available — the 100% figures above are a
+deterministic local-rule comparison, not a real-world accuracy guarantee;
+(2) grant macOS Accessibility permission and launch the built Mac app after
+backing up any installed copy; (3) spot-check logged-in Gmail / Docs / Notion /
+Outlook; (4) sign the `.app` for distribution; (5) add an engine-scoped vitest
+config to the root test command.
+
