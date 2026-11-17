@@ -29,3 +29,35 @@ full, including its unit test. This is a recorded negative result: broad
 "redundant phrase" patterns are not safe for this checker without a much more
 careful contextual rule. The tuning set stays as evidence and must not be
 used to reintroduce the rejected rules without a new precision argument.
+
+### Targeted high-confidence rules (2026-11-17)
+
+Three fresh tuning sets were authored from general English knowledge (no
+held-out sentences reused), each with positive and clean near-miss items:
+
+- `targeted-spelling.ts` — 9 positives (7 new exact-word typos: goverment,
+  occured, definately, accomodate, neccessary, restaraunt, wich; plus one
+  capitalised variant and one existing `recieve` control) and 15 clean near
+  misses. Rules added: `MISSPELLED_GOVERMENT`, `MISSPELLED_OCCURED`,
+  `MISSPELLED_DEFINATELY`, `MISSPELLED_ACCOMODATE`, `MISSPELLED_NECCESSARY`,
+  `MISSPELLED_RESTARAUNT`, `MISSPELLED_WICH`. Every pattern is a whole-word
+  match and uses `matchCase` for the replacement.
+- `targeted-capitalization.ts` — 8 positives and 16 clean near misses. Rules
+  added: `LOWERCASE_MONTH`, `LOWERCASE_CITY`, `LOWERCASE_COUNTRY`,
+  `LOWERCASE_COMPANY_MICROSOFT`. Each uses a CLOSED list of unambiguous proper
+  nouns plus a narrow context preposition, is case-sensitive, and deliberately
+  excludes ambiguous lowercase words (march, may, august, china, turkey,
+  jordan, georgia).
+- `targeted-runon.ts` — 3 positives and 10 clean near misses. One rule added:
+  `COMMA_SPLICE_THEREFORE_MOREOVER`, covering the no-trailing-comma splice with
+  `therefore`/`moreover`, which is genuinely different from the existing
+  `COMMA_SPLICE_HOWEVER` (that rule requires a trailing comma after the
+  connective). Those two connectives are never degree adverbs, so the pattern
+  cannot catch a valid `however + adjective` construction.
+
+Precision gate: unit tests in `tests/tuning-accuracy-*.test.ts` assert every
+new rule fires on its tuning positive and that no clean near-miss is flagged.
+
+Honest expectation: `spelling` (75% recall on the frozen set) should improve
+the most, with `capitalization` (70%) a secondary gain. No broad wordiness
+phrases were reintroduced. The held-out harness was NOT run by this lane.

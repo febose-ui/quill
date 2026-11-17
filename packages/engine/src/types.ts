@@ -1,3 +1,7 @@
+// Type-only import from the local AI-detection module. That module does not
+// import this file, so this introduces no import cycle.
+import type { AiWritingResult } from "./ai-detection/index.js";
+
 export type Category = "correctness" | "clarity" | "engagement" | "delivery";
 
 export type Goals = {
@@ -59,6 +63,8 @@ export type CheckFastRequest = {
 
 export type CheckFastResponse = {
   suggestions: Suggestion[];
+  /** Additive optional local AI-writing signal; older clients ignore it. */
+  aiWriting?: AiWritingResult;
 };
 
 export type CheckRequest = {
@@ -82,6 +88,8 @@ export type CheckResponse = {
   tone: Tone[];
   counts: Record<Category, number>;
   stats: CheckStats;
+  /** Additive optional local AI-writing signal; older clients ignore it. */
+  aiWriting?: AiWritingResult;
 };
 
 export type RewriteRequest = {

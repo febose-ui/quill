@@ -153,7 +153,8 @@ describe("check cancellation and additive documentId", () => {
       visibleRange: { start: 0, end: 5 },
     });
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ suggestions: [] });
+    // /check/fast also carries the additive optional `aiWriting` signal.
+    expect(await res.json()).toMatchObject({ suggestions: [] });
     expect(seen).toHaveLength(1);
     expect(seen[0].documentId).toBe("doc-1");
     expect(seen[0].visibleRange).toEqual({ start: 0, end: 5 });
