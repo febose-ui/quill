@@ -144,6 +144,23 @@ function parseVisibleRange(value: unknown): VisibleRange | undefined {
   return { start: Math.floor(r.start), end: Math.floor(r.end) };
 }
 
+/**
+ * Optional additive document id. When present, checks for the same document
+ * supersede one another (the older one is cancelled) and only changed
+ * paragraphs are re-checked. Old clients omit it and keep existing behaviour.
+ */
+function parseDocumentId(value: unknown): string | undefined {
+  if (value === undefined) return undefined;
+  if (
+    typeof value !== "string" ||
+    value.length === 0 ||
+    value.length > 200
+  ) {
+    throw new BadRequestError("documentId must be a non-empty string <= 200 chars");
+  }
+  return value;
+}
+
 function parseGoals(value: unknown): Goals | undefined {
   if (value === undefined) return undefined;
   if (!value || typeof value !== "object" || Array.isArray(value)) {
@@ -216,6 +233,8 @@ export type EngineServerDeps = {
 export class QuillEngineServer {
   private server: http.Server;
   private deps: EngineServerDeps;
+  /** Newest in-flight check per document id, used to cancel stale checks. */
+  private readonly latestByDoc = new Map<string, AbortController>();
 
   constructor(deps: EngineServerDeps) {
     this.deps = deps;
@@ -246,9 +265,55 @@ export class QuillEngineServer {
   }
 
   async close(): Promise<void> {
+    for (const controller of this.latestByDoc.values()) controller.abort();
+    this.latestByDoc.clear();
     await new Promise<void>((resolve) => {
       this.server.close(() => resolve());
     });
+  }
+
+  /**
+   * Builds the AbortController for a check. It aborts on client disconnect, and
+   * when a newer check for the same document id arrives, so stale work stops
+   * and its late results are never written back.
+   */
+  private beginCheck(
+    documentId: string | undefined,
+    res: http.ServerResponse,
+  ): AbortController {
+    const controller = new AbortController();
+    const onClose = () => {
+      if (!res.writableEnded) controller.abort();
+    };
+    res.on("close", onClose);
+    controller.signal.addEventListener("aborted", () => res.off("close", onClose), {
+      once: true,
+    });
+
+    if (documentId) {
+      const previous = this.latestByDoc.get(documentId);
+      if (previous) previous.abort();
+      this.latestByDoc.set(documentId, controller);
+      controller.signal.addEventListener(
+        "aborted",
+        () => {
+          if (this.latestByDoc.get(documentId) === controller) {
+            this.latestByDoc.delete(documentId);
+          }
+        },
+        { once: true },
+      );
+    }
+    return controller;
+  }
+
+  private discardIfAborted(
+    controller: AbortController,
+    res: http.ServerResponse,
+    err: unknown,
+  ): void {
+    if (!controller.signal.aborted) throw err;
+    if (!res.writableEnded && !res.destroyed) res.destroy();
   }
 
   private async handleRequest(
@@ -290,11 +355,26 @@ export class QuillEngineServer {
         const language = parseLanguage(body.language);
         const dictionary = parseDictionary(body.dictionary);
         const visibleRange = parseVisibleRange(body.visibleRange);
-        const suggestions = (
-          await this.deps.rules.check({ text: body.text, language, dictionary, visibleRange })
-        ).filter((s) => !this.deps.stats.isMuted(s));
-        const resp: CheckFastResponse = { suggestions };
-        sendJson(res, 200, resp);
+        const documentId = parseDocumentId(body.documentId);
+        const controller = this.beginCheck(documentId, res);
+
+        try {
+          const suggestions = (
+            await this.deps.rules.check({
+              text: body.text,
+              language,
+              dictionary,
+              visibleRange,
+              documentId,
+              signal: controller.signal,
+            })
+          ).filter((s) => !this.deps.stats.isMuted(s));
+          if (controller.signal.aborted) return;
+          const resp: CheckFastResponse = { suggestions };
+          sendJson(res, 200, resp);
+        } catch (err) {
+          this.discardIfAborted(controller, res, err);
+        }
         return;
       }
 
@@ -307,49 +387,59 @@ export class QuillEngineServer {
         const language = parseLanguage(body.language);
         const goals = parseGoals(body.goals);
         const dictionary = parseDictionary(body.dictionary);
+        const documentId = parseDocumentId(body.documentId);
+        const controller = this.beginCheck(documentId, res);
 
-        const controller = new AbortController();
-        res.on("close", () => {
-          if (!res.writableEnded) controller.abort();
-        });
+        try {
+          const stats = computeStats(text);
+          const paragraphs = splitParagraphs(text);
+          if (paragraphs.length > 0) {
+            this.deps.stats.recordCheckedParagraphs(paragraphs);
+          }
 
-        const stats = computeStats(text);
-        const paragraphs = splitParagraphs(text);
-        if (paragraphs.length > 0) {
-          this.deps.stats.recordCheckedParagraphs(paragraphs);
+          const [rulesSuggestions, aiResult] = await Promise.all([
+            this.deps.rules.check({
+              text,
+              language,
+              goals,
+              dictionary,
+              documentId,
+              signal: controller.signal,
+            }),
+            analyzeWithAI({
+              text,
+              language,
+              goals,
+              dictionary,
+              signal: controller.signal,
+            }).catch(() => ({
+              suggestions: [] as Suggestion[],
+              tone: inferHeuristicTone(text),
+              model: "fallback",
+              fellBack: true,
+            })),
+          ]);
+
+          if (controller.signal.aborted) return;
+
+          const suggestions = mergeAndRankSuggestions(
+            rulesSuggestions,
+            aiResult.suggestions,
+          ).filter((s) => !this.deps.stats.isMuted(s));
+          const counts = countByCategory(suggestions);
+          const score = computeOverallScore(suggestions, stats.words);
+
+          const resp: CheckResponse = {
+            suggestions,
+            score,
+            tone: aiResult.tone,
+            counts,
+            stats,
+          };
+          sendJson(res, 200, resp);
+        } catch (err) {
+          this.discardIfAborted(controller, res, err);
         }
-
-        const [rulesSuggestions, aiResult] = await Promise.all([
-          this.deps.rules.check({ text, language, goals, dictionary }),
-          analyzeWithAI({
-            text,
-            language,
-            goals,
-            dictionary,
-            signal: controller.signal,
-          }).catch(() => ({
-            suggestions: [] as Suggestion[],
-            tone: inferHeuristicTone(text),
-            model: "fallback",
-            fellBack: true,
-          })),
-        ]);
-
-        const suggestions = mergeAndRankSuggestions(
-          rulesSuggestions,
-          aiResult.suggestions,
-        ).filter((s) => !this.deps.stats.isMuted(s));
-        const counts = countByCategory(suggestions);
-        const score = computeOverallScore(suggestions, stats.words);
-
-        const resp: CheckResponse = {
-          suggestions,
-          score,
-          tone: aiResult.tone,
-          counts,
-          stats,
-        };
-        sendJson(res, 200, resp);
         return;
       }
 

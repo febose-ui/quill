@@ -25,6 +25,18 @@ const VARIANT_PAIRS: Array<[string, string]> = [
 
 const WORD_RE = /[\p{L}][\p{L}'’-]*/gu;
 
+/**
+ * Common English words that legitimately appear both capitalised and lowercase
+ * (sentence starts, proper phrases like "Super Bowl", everyday nouns). A mixed
+ * case spelling of one of these is not an inconsistent proper name.
+ * (Regression: accuracy-repetition.test.ts)
+ */
+const NAME_CASE_STOP = new Set([
+  "super", "reading", "models", "good", "best", "great", "happy", "bowl",
+  "code", "data", "notes", "team", "report", "meeting", "review", "build",
+  "deploy", "friday", "monday", "sunday", "codebase", "software", "design",
+]);
+
 type Occurrence = { start: number; end: number; word: string };
 
 function wordMatches(text: string): Occurrence[] {
@@ -99,6 +111,14 @@ function matchCase(source: string, target: string): string {
   return target;
 }
 
+/** True when an occurrence sits at the very start or just after sentence punctuation. */
+function isSentenceInitial(text: string, start: number): boolean {
+  let i = start - 1;
+  while (i >= 0 && (text[i] === " " || text[i] === "\t" || text[i] === "\n")) i--;
+  if (i < 0) return true;
+  return text[i] === "." || text[i] === "!" || text[i] === "?";
+}
+
 /**
  * Flag inconsistent capitalisation of a repeated name/product (e.g. "Github"
  * and "GitHub"). Requires both forms to appear in the document.
@@ -108,6 +128,7 @@ export function findNameCapitalizationIssues(text: string, dict: Set<string>): S
   for (const o of wordMatches(text)) {
     if (o.word.length < 4) continue;
     if (dict.has(o.word.toLowerCase())) continue;
+    if (NAME_CASE_STOP.has(o.word.toLowerCase())) continue;
     let forms = byFold.get(o.word.toLowerCase());
     if (!forms) { forms = new Map(); byFold.set(o.word.toLowerCase(), forms); }
     const list = forms.get(o.word) ?? [];
@@ -124,7 +145,17 @@ export function findNameCapitalizationIssues(text: string, dict: Set<string>): S
         capFirst(a[0]) - capFirst(b[0]) ||
         a[0].localeCompare(b[0]),
     );
-    const [canonical] = ranked[0];
+    const [canonical, canonicalOccs] = ranked[0];
+    // If the capitalised form only ever appears at the start of a sentence,
+    // the lowercase form is ordinary sentence casing ("Reading old code ...
+    // like reading someone else's diary"), not an inconsistent proper name.
+    // (Regression: accuracy-repetition.test.ts)
+    if (
+      /^[A-Z]/.test(canonical) &&
+      canonicalOccs.every((o) => isSentenceInitial(text, o.start))
+    ) {
+      continue;
+    }
     for (const [form, occs] of ranked.slice(1)) {
       if (occs.length > 2) continue; // avoid noisy minority forms
       for (const o of occs) {

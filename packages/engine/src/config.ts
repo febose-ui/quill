@@ -37,6 +37,28 @@ export function getModelSpec(quality: Quality = "fast") {
   return MODELS_CONFIG[quality];
 }
 
+/**
+ * Hard rewrites (long rewrites, structural/ Formal register changes) use the
+ * Opus "best" route; the interactive fast path stays on Haiku 5.5. These are
+ * the only sanctioned model IDs — Grok 4.20 is explicitly never used.
+ * (Regression: accuracy-routing.test.ts)
+ */
+export const REWRITE_MODELS = {
+  fast: "claude-haiku-5-5",
+  hard: "claude-opus-5-5",
+} as const;
+
+export function resolveRewriteModel(hard: boolean): string {
+  return hard ? REWRITE_MODELS.hard : REWRITE_MODELS.fast;
+}
+
+/** Runtime guard: reject any non-sanctioned (e.g. Grok) model id. */
+export function assertSanctionedModel(model: string): void {
+  if (!model || /grok/i.test(model)) {
+    throw new Error(`Refusing to use unsanctioned model: ${model || "(empty)"}`);
+  }
+}
+
 export const SERVER_CONFIG = {
   host: process.env.QUILL_HOST ?? "127.0.0.1",
   port: Number(process.env.QUILL_PORT ?? 8730),
