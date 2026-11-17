@@ -604,3 +604,15 @@ pass. After general spelling fixes: **19/20 (95%) recall, 100% precision,
 using`) is documented rather than fixed with an over-broad `your + -ing` rule.
 This supersedes the corpus-matched 100% headline as the trustworthy number;
 full-pipeline AI+LanguageTool evaluation still needs the owner.
+
+### 2026-11-17 — frozen 200-item held-out v2 + full pipeline
+
+Engine `5c9dba3`, merged to `main` as `3fea3de`. Fresh independent set under
+`packages/engine/evals/heldout-v2/` (120 mistakes + 80 clean, exact offsets,
+hash/version freeze test), harness with per-category P/R/F1, clean false-flag
+rate, offset validity and latency, three configs. Final quoted numbers:
+rules P91.7/R9.4/F1 17.1, rules+LT P84.8/R57.3/F1 68.4, full (Haiku 5.5)
+**P87.6/R84.6/F1 86.1**, clean false flags 0/4.8/6.0%, offsets 100%.
+A tuning-set wordiness fix was rejected and reverted after it raised clean
+false flags; recorded in `evals/tuning/README.md`. Details in EVALS.md,
+STATUS-engine.md and FINAL_REPORT.md.

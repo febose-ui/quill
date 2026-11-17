@@ -122,3 +122,35 @@ recorded: a broad `your + -ing` rule would over-flag correct phrases like
 "your building". This confirms the corpus-matched 100% headline is not a
 real-world guarantee; the held-out number is the trustworthy one. Engine build
 + 14 test files / 85 tests pass.
+
+### Frozen held-out v2 — the number to quote (2026-11-17, engine `5c9dba3`)
+
+A fresh 200-item frozen set (`packages/engine/evals/heldout-v2/`: 120 labelled
+mistakes, 80 clean near-misses, exact offsets, hash/version freeze test) was
+scored under three configs. This supersedes all earlier corpus-matched figures.
+
+| Config | Precision | Recall | F1 | Clean false flags | Offset validity | p50 / p95 |
+|---|---:|---:|---:|---:|---:|---:|
+| Local rules | 91.7% | 9.4% | 17.1% | 0.0% | 100% | 0 / 0 ms |
+| Rules + local LanguageTool | 84.8% | 57.3% | 68.4% | 4.8% | 100% | 4 / 12 ms |
+| **Full pipeline (Haiku 5.5)** | **87.6%** | **84.6%** | **86.1%** | 6.0% | 100% | 2673 / 4542 ms |
+
+Meaning: with the full local pipeline ~85 of every 100 labelled mistakes are
+caught, ~12 of every 100 suggestions are false alarms, and ~6 in 100 clean
+near-miss sentences get at least one unwanted flag; offsets are always valid.
+The fast local rules alone are narrow (9.4% recall) but never flag clean text.
+Weak full-pipeline categories: run-on fragments (R44%), capitalization (R70%),
+clarity/wordiness (R67%), spelling (R75%).
+
+A 15-rule wordiness expansion developed on the separate tuning set passed its
+tuning precision gate but **raised clean false flags on the frozen set**
+(0→1.2% rules, 4.8→7.2% full), so it was fully reverted per the
+precision-beats-recall rule; recorded as a negative result in
+`packages/engine/evals/tuning/README.md`. Opus 5.5 was not used (no hard-rewrite
+path here) and Grok 4.20 was never allowed. Engine build + 88 tests pass.
+Markdown and JSON history: `docs/engine/EVALS.md`,
+`docs/engine/evals-history/`.
+
+**Needs owner:** nothing blocks the quoted number. Optional: re-run
+`--config=all` on a quieter machine for tighter latency figures, and decide
+whether the 6% clean false-flag rate is acceptable for release.

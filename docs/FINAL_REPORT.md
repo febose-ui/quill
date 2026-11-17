@@ -325,3 +325,34 @@ with precision and clean-prose pass still 100%**. One miss (`Your using`) is
 deliberately documented as open because a broad rule would create false
 positives. See [EVALS.md](EVALS.md) and `packages/engine/tests/heldout.test.ts`.
 
+## 9. Frozen held-out v2 — the accuracy number to quote (2026-11-17)
+
+Engine `5c9dba3`, merged into `main` as `3fea3de`. A **fresh, independently
+authored, frozen 200-item set** (120 exactly-labelled mistakes across 11
+categories, 80 clean near-misses, exact offsets, hash/version freeze test)
+replaces all earlier corpus-matched figures.
+
+| Config | Precision | Recall | F1 | Clean false flags | Offset validity | p50 / p95 |
+|---|---:|---:|---:|---:|---:|---:|
+| Local rules | 91.7% | 9.4% | 17.1% | 0.0% | 100% | 0 / 0 ms |
+| Rules + local LanguageTool | 84.8% | 57.3% | 68.4% | 4.8% | 100% | 4 / 12 ms |
+| **Full pipeline (Haiku 5.5)** | **87.6%** | **84.6%** | **86.1%** | 6.0% | 100% | 2673 / 4542 ms |
+
+Quote the full-pipeline row: **~85% of real labelled mistakes caught, ~88%
+of suggestions correct, ~6% of clean near-miss sentences falsely flagged,
+offsets always valid.** The earlier 100% figures were measured on the corpus
+used to write the rules and must not be quoted as real-world accuracy.
+
+Weak categories: run-on fragments (R44%), capitalization (R70%), clarity /
+wordiness (R67%), spelling (R75%). A tuning-set-only wordiness fix was
+**rejected and fully reverted** because it increased clean false flags from
+0→1.2% (rules) and 4.8→7.2% (full); precision beats recall. Model routing:
+fast path `claude-haiku-5-5`; Opus 5.5 unused (no hard-rewrite path in this
+eval); Grok 4.20 never used. No keys printed or committed. Latency measured on
+a loaded host; re-run for tighter numbers. Full tables and JSON history are in
+[EVALS.md](EVALS.md) and `docs/engine/evals-history/`.
+
+**Owner:** decide whether a 6% clean false-flag rate is acceptable for
+release; optionally re-run the eval on a quieter machine. Nothing else blocks
+the quoted number.
+
