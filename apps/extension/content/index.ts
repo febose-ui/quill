@@ -237,16 +237,13 @@ function applyReplacementFromMessage(
  * range reads as `value`, then splice the original back through the same safe
  * edit path. Without a matching cached issue nothing is touched.
  */
-function undoReplacementFromMessage(
-  message: Extract<Message, { type: 'UNDO_REPLACEMENT' }>,
-): void {
+function undoReplacementFromMessage(message: Extract<Message, { type: 'UNDO_REPLACEMENT' }>): void {
   const field = activeField;
   if (!field) return;
 
   const issues = issuesByField.get(field) ?? [];
   const issue = issues.find(
-    (candidate) =>
-      candidate.ruleId === message.ruleId && candidate.start === message.start,
+    (candidate) => candidate.ruleId === message.ruleId && candidate.start === message.start,
   );
   if (!issue) return;
 
