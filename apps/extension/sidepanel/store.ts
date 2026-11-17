@@ -74,6 +74,10 @@ export interface SidepanelStore {
   setGoal<K extends keyof WritingGoals>(key: K, value: WritingGoals[K]): void;
   acceptIssue(issue: Issue, value?: string): void;
   ignoreIssue(issue: Issue): void;
+  /** Suppress every occurrence of an issue in this result, not just one. */
+  ignoreIssueEverywhere(issue: Issue): void;
+  /** Restore an accepted issue locally and ask for the text to be reverted. */
+  restoreIssue(issue: Issue, value: string, index: number): void;
   /** Cancel any queued automatic check (e.g. when the panel is torn down). */
   dispose(): void;
 }
@@ -352,6 +356,45 @@ export function createSidepanelStore(options: SidepanelStoreOptions): SidepanelS
     notify();
   }
 
+  /**
+   * "Ignore everywhere" uses the existing ADD_WORD contract: the original text
+   * goes into the local personal dictionary, so every occurrence disappears.
+   * A rule-wide IGNORE_RULE message would extend this to non-word rules; that
+   * shared-contract change has been requested from the lead.
+   */
+  function ignoreIssueEverywhere(issue: Issue): void {
+    void dispatch({ type: 'ADD_WORD', word: issue.original });
+    state = {
+      ...state,
+      issues: state.issues.filter(
+        (item) => !(item.ruleId === issue.ruleId && item.original === issue.original),
+      ),
+    };
+    notify();
+  }
+
+  /**
+   * Undo for the side panel: put the issue back in the visible list at its old
+   * position and emit a reversed edit. The safe content-script edit path will
+   * need to recognise this reversed range before the editor text is restored;
+   * that cross-lane contract change is reported to the lead. The local UI is
+   * correct and testable today and never crashes on an unhandled message.
+   */
+  function restoreIssue(issue: Issue, value: string, index: number): void {
+    if (state.issues.some((item) => sameIssue(item, issue))) return;
+    void dispatch({
+      type: 'APPLY_REPLACEMENT',
+      ruleId: issue.ruleId,
+      start: issue.start,
+      end: issue.start + value.length,
+      value: issue.original,
+    });
+    const next = [...state.issues];
+    next.splice(Math.max(0, Math.min(index, next.length)), 0, issue);
+    state = { ...state, issues: next };
+    notify();
+  }
+
   return {
     getState: () => state,
     subscribe(listener) {
@@ -368,6 +411,8 @@ export function createSidepanelStore(options: SidepanelStoreOptions): SidepanelS
     setGoal,
     acceptIssue,
     ignoreIssue,
+    ignoreIssueEverywhere,
+    restoreIssue,
     dispose() {
       cancelEditorCheck();
       pendingChecks.clear();
