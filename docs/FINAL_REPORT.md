@@ -390,3 +390,13 @@ remaining category: run-on fragments (R44%). Gate: engine 19 files / 158
 tests, UI 76 files / 856 tests, both builds and both headless smoke tests
 PASS.See `docs/engine/AI_DETECTION.md` and the tuning README.
 
+**Best honest result (engine `41e5558`, merged `0b54df8`).** Four more tense
+rules from a fresh tuning set took the frozen v2 full pipeline to
+**P 88.5% / R 85.5% / F1 87.0% / 4.8% clean flags** (up from 88.3/83.8/86.0/6.0
+— better on every axis). Spelling, agreement, apostrophes and homophones are
+at 100% recall; run-on fragments improved 44→56%. A **100% accuracy claim
+would not be honest**: the AI path is nondeterministic, language is open-ended,
+and the held-out set is deliberately hard. The number to quote remains the
+full-pipeline row above, not any single lucky run. Engine build + 160 tests
+and UI 856 tests pass.
+

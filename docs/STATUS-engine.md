@@ -181,3 +181,21 @@ Spelling recall 75 → **100%**, capitalization 70 → **80%**, articles 80 →
 AI/LT merge variants; precision and clean-flag rate did not regress, so the
 fix stays. Weakest remaining full-pipeline category: run-on fragments (R44%).
 Engine build + 19 test files / 158 tests pass.
+
+### Final iteration (engine `41e5558`)
+
+Four additional tense rules from a fresh tuning set (`evals/tuning/tense.ts`,
+zero clean flags) improved the frozen v2 full pipeline again:
+
+| Config | P | R | F1 | Clean flags |
+|---|---:|---:|---:|---:|
+| Rules | 95.2% | 17.1% | 29.0% | 0.0% |
+| Rules+LT | 84.8% | 57.3% | 68.4% | 4.8% |
+| **Full (Haiku 5.5)** | **88.5%** | **85.5%** | **87.0%** | **4.8%** |
+
+This is the best honest result: precision, recall and clean-flag rate all
+improved versus the previous run (P88.3/R83.8/F1 86.0/6.0%). Run-on fragments
+R44→56%, apostrophes 90→100%, punctuation 70→80%; spelling and agreement stay
+at 100%. Engine build + 20 test files / 160 tests pass. A 100% claim is not
+honest: the AI path is nondeterministic, language is open-ended, and the
+frozen set is intentionally hard.
