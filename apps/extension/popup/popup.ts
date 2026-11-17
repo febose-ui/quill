@@ -1,7 +1,10 @@
 /** Entry point for the toolbar popup (popup.html). */
+import { initTheme } from '@quill/extension/cards/theme';
 import { chromeSendMessage } from './messages';
 import { createSettingsStore } from './store';
 import { renderSettingsUI } from './ui';
+
+initTheme();
 
 const root = document.getElementById('quill-root');
 if (root) {

@@ -11,6 +11,16 @@ export interface CardHandlers {
   onAccept: (value: string) => void;
   onIgnore: () => void;
   onAddToDictionary: () => void;
+  /**
+   * Suppress every occurrence of this issue, not just this instance. Optional
+   * for backwards compatibility; callers without it fall back to onIgnore.
+   */
+  onIgnoreEverywhere?: () => void;
+  /**
+   * Undo a just-accepted fix. Optional: the undo affordance is only shown when
+   * a caller can actually restore the text.
+   */
+  onUndo?: (value: string, issue: Issue) => void;
 }
 
 /** Sink for contract messages; keep it injectable so it is easy to test. */
@@ -30,6 +40,11 @@ export interface ContractHandlerOptions {
    * edit; it receives the chosen replacement value and the original issue.
    */
   applyReplacement?: (value: string, issue: Issue) => void;
+  /**
+   * Restore the text after an accepted fix. Defaults to a reversed
+   * APPLY_REPLACEMENT message; inject a direct editor edit in test harnesses.
+   */
+  applyUndo?: (value: string, issue: Issue) => void;
 }
 
 /**
@@ -56,6 +71,30 @@ export function createContractHandlers(
     },
     onAddToDictionary(): void {
       send({ type: 'ADD_WORD', word: issue.original });
+    },
+    onIgnoreEverywhere(): void {
+      // ADD_WORD adds the original text to the local personal dictionary, which
+      // suppresses it everywhere (not only at these offsets). A dedicated
+      // IGNORE_RULE contract message would make this rule-wide for non-spelling
+      // categories too; reported to the shared-contract owner.
+      send({ type: 'ADD_WORD', word: issue.original });
+    },
+    onUndo(value: string, target: Issue): void {
+      const restore = options.applyUndo;
+      if (restore) {
+        restore(value, target);
+        return;
+      }
+      // Reverse the accepted edit: the replacement now occupies
+      // [start, start + value.length), which must read as `value` before we
+      // put the original back. This is a local chrome.runtime message only.
+      send({
+        type: 'APPLY_REPLACEMENT',
+        ruleId: target.ruleId,
+        start: target.start,
+        end: target.start + value.length,
+        value: target.original,
+      });
     },
   };
 }

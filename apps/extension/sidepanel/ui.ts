@@ -34,6 +34,18 @@ import {
   REWRITE_NO_CHANGE,
   REWRITE_PLACEHOLDER,
 } from './smartRewriteProvider';
+import {
+  applyThemePreference,
+  readThemePreference,
+  type ThemePreference,
+} from '@quill/extension/cards/theme';
+
+/** Actions an issue card can invoke; the caller supplies undo bookkeeping. */
+interface IssueCardActions {
+  accept(issue: Issue, value: string | undefined): void;
+  ignore(issue: Issue): void;
+  ignoreEverywhere(issue: Issue): void;
+}
 
 type SelectGoal = Exclude<keyof WritingGoals, 'dailyWordGoal'>;
 type ScoreKey = keyof ScoreSet;
@@ -96,6 +108,10 @@ const GOAL_LABELS: Record<SelectGoal, string> = {
   tone: 'Tone',
 };
 
+function labelOf(replacement: { label?: string; value: string }): string {
+  return replacement.label ?? replacement.value;
+}
+
 function element<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   className?: string,
@@ -133,11 +149,12 @@ function selectFor(goal: SelectGoal): HTMLSelectElement {
   return select;
 }
 
-function buildIssueCard(issue: Issue, store: SidepanelStore): HTMLElement {
+function buildIssueCard(issue: Issue, cardActions: IssueCardActions): HTMLElement {
   const card = element('article', 'quill-issue-card');
   card.dataset.ruleId = issue.ruleId;
   card.dataset.start = String(issue.start);
   card.dataset.end = String(issue.end);
+  card.tabIndex = -1;
 
   const head = element('div', 'quill-issue-head');
   head.append(
@@ -162,7 +179,8 @@ function buildIssueCard(issue: Issue, store: SidepanelStore): HTMLElement {
       );
       chip.type = 'button';
       chip.dataset.value = replacement.value;
-      chip.addEventListener('click', () => store.acceptIssue(issue, replacement.value));
+      chip.setAttribute('aria-label', `Accept suggestion: ${labelOf(replacement)}`);
+      chip.addEventListener('click', () => cardActions.accept(issue, replacement.value));
       suggestions.append(chip);
     }
   }
@@ -171,13 +189,39 @@ function buildIssueCard(issue: Issue, store: SidepanelStore): HTMLElement {
   const accept = element('button', 'quill-issue-accept', 'Accept');
   accept.type = 'button';
   accept.dataset.action = 'accept';
-  accept.addEventListener('click', () => store.acceptIssue(issue, issue.replacements[0]?.value));
+  accept.setAttribute('aria-keyshortcuts', 'A');
+  accept.addEventListener('click', () => cardActions.accept(issue, issue.replacements[0]?.value));
 
   const ignore = element('button', 'quill-issue-ignore', 'Ignore');
   ignore.type = 'button';
   ignore.dataset.action = 'ignore';
-  ignore.addEventListener('click', () => store.ignoreIssue(issue));
-  actions.append(accept, ignore);
+  ignore.setAttribute('aria-keyshortcuts', 'I');
+  ignore.addEventListener('click', () => cardActions.ignore(issue));
+
+  const everywhere = element('button', 'quill-issue-ignore-everywhere', 'Ignore everywhere');
+  everywhere.type = 'button';
+  everywhere.dataset.action = 'ignore-everywhere';
+  everywhere.setAttribute('aria-keyshortcuts', 'E');
+  everywhere.addEventListener('click', () => cardActions.ignoreEverywhere(issue));
+  actions.append(accept, ignore, everywhere);
+
+  // Card-scoped keyboard actions. Editing controls are never hijacked.
+  card.addEventListener('keydown', (event) => {
+    if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) {
+      return;
+    }
+    const key = event.key.toLowerCase();
+    if (key === 'a' && issue.replacements[0]) {
+      event.preventDefault();
+      cardActions.accept(issue, issue.replacements[0].value);
+    } else if (key === 'i') {
+      event.preventDefault();
+      cardActions.ignore(issue);
+    } else if (key === 'e') {
+      event.preventDefault();
+      cardActions.ignoreEverywhere(issue);
+    }
+  });
 
   card.append(head, message, why, original);
   if (suggestions) card.append(suggestions);
@@ -209,10 +253,29 @@ export function renderSidepanel(
   root.append(panel);
 
   const header = element('header', 'quill-header');
-  header.append(
+  const headingWrap = element('div', 'quill-heading');
+  headingWrap.append(
     element('h1', 'quill-title', 'Quill'),
     element('p', 'quill-subtitle', 'Private, offline writing insights'),
   );
+  const themeLabel = element('label', 'quill-theme-label', 'Theme ');
+  const themeSelect = element('select', 'quill-theme-select');
+  themeSelect.id = 'quill-theme';
+  for (const [value, text] of [
+    ['system', 'System'],
+    ['light', 'Light'],
+    ['dark', 'Dark'],
+  ] as const) {
+    const option = element('option', undefined, text);
+    option.value = value;
+    themeSelect.append(option);
+  }
+  themeSelect.value = readThemePreference();
+  themeSelect.addEventListener('change', () =>
+    applyThemePreference(themeSelect.value as ThemePreference),
+  );
+  themeLabel.append(themeSelect);
+  header.append(headingWrap, themeLabel);
   panel.append(header);
 
   // At-a-glance verdict. This is the first thing a reader sees.
@@ -408,8 +471,51 @@ export function renderSidepanel(
 
   const issueList = element('div', 'quill-issue-list');
   issueList.id = 'quill-issue-list';
-  issuesSection.append(filters, issueNav, issueList);
+
+  // The undo bar keeps its height when empty, so accepting a fix never shifts
+  // the sections below it. It is always in the DOM (never `hidden`).
+  const undoBar = element('div', 'quill-undo-bar is-empty');
+  undoBar.id = 'quill-undo-bar';
+  undoBar.setAttribute('role', 'status');
+  undoBar.setAttribute('aria-live', 'polite');
+  const undoText = element('span', 'quill-undo-text');
+  undoText.id = 'quill-undo-text';
+  const undoButton = element('button', 'quill-undo-button', 'Undo');
+  undoButton.type = 'button';
+  undoButton.id = 'quill-undo-button';
+  undoButton.setAttribute('aria-keyshortcuts', 'U');
+  const undoDismiss = element('button', 'quill-undo-dismiss', '\u00d7');
+  undoDismiss.type = 'button';
+  undoDismiss.setAttribute('aria-label', 'Dismiss undo message');
+  undoBar.append(undoText, undoButton, undoDismiss);
+  issuesSection.append(filters, issueNav, issueList, undoBar);
   panel.append(issuesSection);
+
+  interface UndoSnapshot {
+    issue: Issue;
+    value: string;
+    index: number;
+  }
+  let undoSnapshot: UndoSnapshot | null = null;
+
+  function clearUndo(): void {
+    undoSnapshot = null;
+    undoText.textContent = '';
+    undoBar.classList.add('is-empty');
+    undoButton.onclick = null;
+  }
+
+  function showUndo(snapshot: UndoSnapshot): void {
+    undoSnapshot = snapshot;
+    undoText.textContent = `Fixed “${snapshot.value}”.`;
+    undoBar.classList.remove('is-empty');
+    undoButton.onclick = () => {
+      store.restoreIssue(snapshot.issue, snapshot.value, snapshot.index);
+      clearUndo();
+    };
+  }
+
+  undoDismiss.addEventListener('click', clearUndo);
 
   let currentIssues: Issue[] = [];
   let activeIndex = 0;
@@ -425,7 +531,23 @@ export function renderSidepanel(
       return;
     }
     for (const [index, issue] of currentIssues.entries()) {
-      const card = buildIssueCard(issue, store);
+      const card = buildIssueCard(issue, {
+        accept(target, value) {
+          // Accept first: its repaint clears any stale undo. Show the new undo
+          // afterwards so it survives the removal of the accepted issue.
+          store.acceptIssue(target, value);
+          const chosen = value ?? target.replacements[0]?.value;
+          if (chosen !== undefined) showUndo({ issue: target, value: chosen, index });
+        },
+        ignore(target) {
+          clearUndo();
+          store.ignoreIssue(target);
+        },
+        ignoreEverywhere(target) {
+          clearUndo();
+          store.ignoreIssueEverywhere(target);
+        },
+      });
       if (index === activeIndex) {
         card.classList.add('is-active');
         card.setAttribute('aria-current', 'true');
@@ -457,6 +579,9 @@ export function renderSidepanel(
     } else if (event.key === 'ArrowRight') {
       event.preventDefault();
       move(1);
+    } else if (event.key.toLowerCase() === 'u' && undoSnapshot) {
+      event.preventDefault();
+      undoButton.click();
     }
   });
 
@@ -632,6 +757,8 @@ export function renderSidepanel(
     if (signature !== lastIssueSignature) {
       lastIssueSignature = signature;
       activeIndex = 0;
+      // A fresh result invalidates an undo that pointed at old offsets.
+      clearUndo();
     }
     if (activeIndex >= shown.length) activeIndex = 0;
     currentIssues = shown;

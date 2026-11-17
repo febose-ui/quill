@@ -7,6 +7,11 @@
  * persists via the background message contract.
  */
 import type { Settings } from '@quill/extension/shared/messages';
+import {
+  applyThemePreference,
+  readThemePreference,
+  type ThemePreference,
+} from '@quill/extension/cards/theme';
 import { isLocale, type SettingsStore } from './store';
 
 interface CheckboxRow {
@@ -60,6 +65,31 @@ export function renderSettingsUI(root: HTMLElement, store: SettingsStore): () =>
 
   const enabled = checkboxRow('quill-enabled', 'Enable Quill');
   root.append(enabled.row);
+
+  // Theme follows the system until the user chooses an override. The choice is
+  // local-only (localStorage) and mirrored to <html data-quill-theme>.
+  root.append(heading('Appearance'));
+  const themeSelect = document.createElement('select');
+  themeSelect.id = 'quill-theme';
+  themeSelect.className = 'quill-theme-select';
+  for (const [value, text] of [
+    ['system', 'System'],
+    ['light', 'Light'],
+    ['dark', 'Dark'],
+  ] as const) {
+    const option = document.createElement('option');
+    option.value = value;
+    option.textContent = text;
+    themeSelect.append(option);
+  }
+  themeSelect.value = readThemePreference();
+  themeSelect.addEventListener('change', () => {
+    applyThemePreference(themeSelect.value as ThemePreference);
+  });
+  const themeRow = document.createElement('label');
+  themeRow.className = 'quill-row';
+  themeRow.append(document.createTextNode('Theme '), themeSelect);
+  root.append(themeRow);
 
   root.append(heading('Language'));
   const locale = localeSelect();

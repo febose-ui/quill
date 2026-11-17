@@ -142,6 +142,23 @@ describe('renderSettingsUI', () => {
     expect(root.querySelectorAll('#quill-dict-list li')).toHaveLength(0);
   });
 
+  it('lets the user override the system theme from a labelled select', () => {
+    const { root } = setup();
+    const select = must<HTMLSelectElement>(root, '#quill-theme');
+    expect(select.options.length).toBe(3);
+    expect(select.closest('label')?.textContent).toContain('Theme');
+
+    select.value = 'dark';
+    select.dispatchEvent(new Event('change'));
+    expect(document.documentElement.getAttribute('data-quill-theme')).toBe('dark');
+    expect(localStorage.getItem('quill.theme')).toBe('dark');
+
+    select.value = 'system';
+    select.dispatchEvent(new Event('change'));
+    expect(document.documentElement.hasAttribute('data-quill-theme')).toBe(false);
+    localStorage.clear();
+  });
+
   it('does not add blank or duplicate words', async () => {
     const { root, sent } = setup({
       ...DEFAULT_SETTINGS,

@@ -5,11 +5,15 @@
  * renders into `#app`. It never imports a model or performs a network call.
  */
 import { DEFAULT_GOALS } from '@quill/extension/shared/messages';
+import { initTheme } from '@quill/extension/cards/theme';
 import { chromeSendMessage, onContractMessage } from './messages';
 import { createSidepanelStore } from './store';
 import { renderSidepanel } from './ui';
 
 const root = document.getElementById('app');
+
+// Follow the system theme unless the user picked an explicit override.
+initTheme();
 
 if (root instanceof HTMLElement) {
   const store = createSidepanelStore({
