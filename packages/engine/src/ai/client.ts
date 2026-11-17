@@ -309,9 +309,7 @@ export async function streamChatCompletionFirstWins(
     throw new ProxyAuthError("CLIProxyAPI key missing in /opt/homebrew/etc/cliproxyapi.conf");
   }
   const spec = getModelSpec(options.quality ?? "fast");
-  const models = [spec.primary, spec.fallback].filter(
-    (m): m is string => typeof m === "string" && m.length > 0,
-  );
+  const models: string[] = [spec.primary, spec.fallback].filter(Boolean);
   if (models.length === 0) {
     throw new ProxyUpstreamError(502, "No models configured");
   }
