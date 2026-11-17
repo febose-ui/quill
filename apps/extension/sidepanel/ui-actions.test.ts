@@ -66,6 +66,7 @@ describe('sidepanel ignore everywhere and undo (store)', () => {
 
     store.ignoreIssueEverywhere(sampleIssues[1]!);
 
+    expect(sent).toContainEqual({ type: 'IGNORE_RULE', ruleId: sampleIssues[1]!.ruleId });
     expect(sent).toContainEqual({ type: 'ADD_WORD', word: 'recieve' });
     expect(store.getState().issues).toHaveLength(2);
     cleanup();
@@ -80,7 +81,7 @@ describe('sidepanel ignore everywhere and undo (store)', () => {
     store.restoreIssue(issue, 'receive', 1);
 
     expect(sent).toContainEqual({
-      type: 'APPLY_REPLACEMENT',
+      type: 'UNDO_REPLACEMENT',
       ruleId: issue.ruleId,
       start: issue.start,
       end: issue.start + 'receive'.length,

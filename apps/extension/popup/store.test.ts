@@ -78,6 +78,7 @@ describe('createSettingsStore - load / save', () => {
       checkSpelling: true,
       checkStyle: true,
       goals: DEFAULT_GOALS,
+      ignoredRules: [],
     };
     const transport = fakeTransport(custom);
     const store = createSettingsStore(transport.sendMessage);

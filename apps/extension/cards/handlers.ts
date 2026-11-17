@@ -41,8 +41,8 @@ export interface ContractHandlerOptions {
    */
   applyReplacement?: (value: string, issue: Issue) => void;
   /**
-   * Restore the text after an accepted fix. Defaults to a reversed
-   * APPLY_REPLACEMENT message; inject a direct editor edit in test harnesses.
+   * Restore the text after an accepted fix. Defaults to an UNDO_REPLACEMENT
+   * message; inject a direct editor edit in test harnesses.
    */
   applyUndo?: (value: string, issue: Issue) => void;
 }
@@ -73,11 +73,13 @@ export function createContractHandlers(
       send({ type: 'ADD_WORD', word: issue.original });
     },
     onIgnoreEverywhere(): void {
-      // ADD_WORD adds the original text to the local personal dictionary, which
-      // suppresses it everywhere (not only at these offsets). A dedicated
-      // IGNORE_RULE contract message would make this rule-wide for non-spelling
-      // categories too; reported to the shared-contract owner.
-      send({ type: 'ADD_WORD', word: issue.original });
+      // Suppress the rule everywhere (works for grammar/style too). For word
+      // issues also add the exact text to the local personal dictionary so the
+      // speller stops flagging that word in unrelated rules as well.
+      send({ type: 'IGNORE_RULE', ruleId: issue.ruleId });
+      if (issue.category === 'spelling' || issue.category === 'capitalization') {
+        send({ type: 'ADD_WORD', word: issue.original });
+      }
     },
     onUndo(value: string, target: Issue): void {
       const restore = options.applyUndo;
@@ -86,10 +88,10 @@ export function createContractHandlers(
         return;
       }
       // Reverse the accepted edit: the replacement now occupies
-      // [start, start + value.length), which must read as `value` before we
-      // put the original back. This is a local chrome.runtime message only.
+      // [start, start + value.length), which must read as `value` before the
+      // content script puts the original back. Local chrome.runtime only.
       send({
-        type: 'APPLY_REPLACEMENT',
+        type: 'UNDO_REPLACEMENT',
         ruleId: target.ruleId,
         start: target.start,
         end: target.start + value.length,

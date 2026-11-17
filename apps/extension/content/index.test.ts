@@ -409,6 +409,50 @@ describe('content controller', () => {
     expect(textarea.value).toBe('teh cat');
   });
 
+  it('restores the original text for UNDO_REPLACEMENT when the replacement still matches', () => {
+    const textarea = makeTextarea('teh cat');
+    focusAndCache(textarea);
+    deliver({
+      type: 'APPLY_REPLACEMENT',
+      ruleId: 'spelling',
+      start: 0,
+      end: 3,
+      value: 'the',
+    });
+    expect(textarea.value).toBe('the cat');
+
+    deliver({
+      type: 'UNDO_REPLACEMENT',
+      ruleId: 'spelling',
+      start: 0,
+      end: 3,
+      value: 'the',
+    });
+    expect(textarea.value).toBe('teh cat');
+  });
+
+  it('does nothing for UNDO_REPLACEMENT when the covered text has drifted', () => {
+    const textarea = makeTextarea('teh cat');
+    focusAndCache(textarea);
+    deliver({
+      type: 'APPLY_REPLACEMENT',
+      ruleId: 'spelling',
+      start: 0,
+      end: 3,
+      value: 'the',
+    });
+    textarea.value = 'xyz cat';
+
+    deliver({
+      type: 'UNDO_REPLACEMENT',
+      ruleId: 'spelling',
+      start: 0,
+      end: 3,
+      value: 'the',
+    });
+    expect(textarea.value).toBe('xyz cat');
+  });
+
   it('removes the APPLY_REPLACEMENT listener on stop()', () => {
     const textarea = makeTextarea('teh cat');
     focusAndCache(textarea);

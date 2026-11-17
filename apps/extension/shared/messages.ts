@@ -15,6 +15,8 @@ export interface Settings {
   checkStyle: boolean;
   /** Optional so older stored settings remain valid; use `?? DEFAULT_GOALS`. */
   goals?: WritingGoals;
+  /** Rule IDs the user suppressed everywhere. Optional for older stored data. */
+  ignoredRules?: string[];
 }
 
 export const DEFAULT_GOALS: WritingGoals = {
@@ -35,6 +37,7 @@ export const DEFAULT_SETTINGS: Settings = {
   checkSpelling: true,
   checkStyle: true,
   goals: DEFAULT_GOALS,
+  ignoredRules: [],
 };
 
 export type Message =
@@ -42,6 +45,8 @@ export type Message =
   | { type: 'CHECK_RESULT'; requestId: string; issues: Issue[] }
   | { type: 'ADD_WORD'; word: string }
   | { type: 'IGNORE_ISSUE'; ruleId: string; start: number; end: number }
+  /** Suppress every issue from one rule, persisted locally in settings. */
+  | { type: 'IGNORE_RULE'; ruleId: string }
   | { type: 'GET_SETTINGS' }
   | { type: 'SETTINGS_RESULT'; settings: Settings }
   | { type: 'SET_SETTINGS'; patch: Partial<Settings> }
@@ -55,6 +60,17 @@ export type Message =
   | { type: 'ANALYTICS_RESULT'; analytics: AnalyticsSummary }
   | {
       type: 'APPLY_REPLACEMENT';
+      ruleId: string;
+      start: number;
+      end: number;
+      value: string;
+    }
+  /**
+   * Undo an accepted fix. `start..end` now holds `value`; the content script
+   * restores the checked issue's original text through the same safe edit path.
+   */
+  | {
+      type: 'UNDO_REPLACEMENT';
       ruleId: string;
       start: number;
       end: number;

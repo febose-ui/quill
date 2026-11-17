@@ -231,11 +231,43 @@ function applyReplacementFromMessage(
   applyReplacement(field, message.value, issue);
 }
 
+/**
+ * Undo an accepted fix. The checked issue still carries the original text; the
+ * message describes the range now occupied by the replacement. Verify that
+ * range reads as `value`, then splice the original back through the same safe
+ * edit path. Without a matching cached issue nothing is touched.
+ */
+function undoReplacementFromMessage(
+  message: Extract<Message, { type: 'UNDO_REPLACEMENT' }>,
+): void {
+  const field = activeField;
+  if (!field) return;
+
+  const issues = issuesByField.get(field) ?? [];
+  const issue = issues.find(
+    (candidate) =>
+      candidate.ruleId === message.ruleId && candidate.start === message.start,
+  );
+  if (!issue) return;
+
+  const target: Issue = {
+    ...issue,
+    start: message.start,
+    end: message.end,
+    original: message.value,
+  };
+  applyReplacement(field, issue.original, target);
+}
+
 function handleMessage(raw: unknown): void {
   if (!isMessage(raw)) return;
   const message = raw as Message;
   if (message.type === 'APPLY_REPLACEMENT') {
     applyReplacementFromMessage(message);
+    return;
+  }
+  if (message.type === 'UNDO_REPLACEMENT') {
+    undoReplacementFromMessage(message);
     return;
   }
   if (message.type !== 'CHECK_RESULT') return;

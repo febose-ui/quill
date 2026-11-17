@@ -357,13 +357,15 @@ export function createSidepanelStore(options: SidepanelStoreOptions): SidepanelS
   }
 
   /**
-   * "Ignore everywhere" uses the existing ADD_WORD contract: the original text
-   * goes into the local personal dictionary, so every occurrence disappears.
-   * A rule-wide IGNORE_RULE message would extend this to non-word rules; that
-   * shared-contract change has been requested from the lead.
+   * "Ignore everywhere" suppresses the whole rule (persisted by the background)
+   * so it works for grammar/style too. Word issues additionally go into the
+   * local personal dictionary so the speller stops flagging that exact word.
    */
   function ignoreIssueEverywhere(issue: Issue): void {
-    void dispatch({ type: 'ADD_WORD', word: issue.original });
+    void dispatch({ type: 'IGNORE_RULE', ruleId: issue.ruleId });
+    if (issue.category === 'spelling' || issue.category === 'capitalization') {
+      void dispatch({ type: 'ADD_WORD', word: issue.original });
+    }
     state = {
       ...state,
       issues: state.issues.filter(
@@ -374,16 +376,14 @@ export function createSidepanelStore(options: SidepanelStoreOptions): SidepanelS
   }
 
   /**
-   * Undo for the side panel: put the issue back in the visible list at its old
-   * position and emit a reversed edit. The safe content-script edit path will
-   * need to recognise this reversed range before the editor text is restored;
-   * that cross-lane contract change is reported to the lead. The local UI is
-   * correct and testable today and never crashes on an unhandled message.
+   * Undo for the side panel: put the issue back in the visible list and ask the
+   * content script to restore the original text through the same safe edit
+   * path used for accepts, but verifying the replacement text this time.
    */
   function restoreIssue(issue: Issue, value: string, index: number): void {
     if (state.issues.some((item) => sameIssue(item, issue))) return;
     void dispatch({
-      type: 'APPLY_REPLACEMENT',
+      type: 'UNDO_REPLACEMENT',
       ruleId: issue.ruleId,
       start: issue.start,
       end: issue.start + value.length,

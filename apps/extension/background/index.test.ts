@@ -485,6 +485,57 @@ describe('AI seam', () => {
   });
 });
 
+describe('rule-wide suppression and undo', () => {
+  it('persists IGNORE_RULE and filters that rule from later checks', async () => {
+    vi.useFakeTimers();
+    const check = vi.fn((context: CheckContext) => ({ text: context.text, issues: [sampleIssue] }));
+    const background = createBackground({
+      storage: createMemoryStorage(),
+      check,
+      debounceMs: 0,
+    });
+
+    await expect(
+      background.handle({ type: 'IGNORE_RULE', ruleId: 'repeated-word' }),
+    ).resolves.toBeUndefined();
+    expect((await background.getSettings()).ignoredRules).toEqual(['repeated-word']);
+
+    const pending = background.handle({
+      type: 'CHECK_REQUEST',
+      requestId: 'ignored',
+      text: 'xxx the cat',
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    await expect(pending).resolves.toEqual({
+      type: 'CHECK_RESULT',
+      requestId: 'ignored',
+      issues: [],
+    });
+
+    // A repeated suppression is a no-op rather than a duplicate entry.
+    await background.handle({ type: 'IGNORE_RULE', ruleId: 'repeated-word' });
+    expect((await background.getSettings()).ignoredRules).toEqual(['repeated-word']);
+  });
+
+  it('forwards UNDO_REPLACEMENT to the originating tab', async () => {
+    const sendMessage = vi.fn(() => Promise.resolve());
+    const background = createBackground({
+      storage: createMemoryStorage(),
+      tabs: { query: () => Promise.resolve([{ id: 42 }]), sendMessage },
+    });
+    const undo: Message = {
+      type: 'UNDO_REPLACEMENT',
+      ruleId: 'repeated-word',
+      start: 4,
+      end: 6,
+      value: 'the',
+    };
+
+    await expect(background.handle(undo, { tab: { id: 7 } })).resolves.toBeUndefined();
+    expect(sendMessage).toHaveBeenCalledWith(7, undo);
+  });
+});
+
 describe('debounced checks', () => {
   it('checks each independent requestId and echoes each requestId', async () => {
     vi.useFakeTimers();

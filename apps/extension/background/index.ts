@@ -332,6 +332,10 @@ export function mergeSettings(raw: unknown): Settings {
       }
     } else if (key === 'goals') {
       result.goals = mergeGoals(value);
+    } else if (key === 'ignoredRules') {
+      if (Array.isArray(value)) {
+        result.ignoredRules = value.filter((rule): rule is string => typeof rule === 'string');
+      }
     } else if (typeof value === 'boolean') {
       switch (key) {
         case 'enabled':
@@ -492,7 +496,10 @@ export function createBackground(options: BackgroundOptions): BackgroundControll
       // Remember the unfiltered result so IGNORE_ISSUE can resolve the
       // offending text even for an issue that was already filtered out.
       lastCheckIssues = issues;
-      return issues.filter((issue) => !isIgnored(issue, ignored));
+      const suppressedRules = settings.ignoredRules ?? [];
+      return issues.filter(
+        (issue) => !suppressedRules.includes(issue.ruleId) && !isIgnored(issue, ignored),
+      );
     } catch {
       // Checkers must not break the worker; an unusual input yields no issues.
       lastCheckIssues = [];
@@ -640,8 +647,23 @@ export function createBackground(options: BackgroundOptions): BackgroundControll
       }
 
       case 'APPLY_REPLACEMENT':
+      case 'UNDO_REPLACEMENT':
         await forwardToActiveTab(message, sender?.tab?.id);
         return undefined;
+
+      case 'IGNORE_RULE': {
+        // Rule-wide suppression is persisted with the other settings so it
+        // survives a worker restart, unlike the offset-based in-memory ignores.
+        const ruleId = typeof message.ruleId === 'string' ? message.ruleId.trim() : '';
+        if (ruleId) {
+          const current = await getSettings();
+          const suppressed = current.ignoredRules ?? [];
+          if (!suppressed.includes(ruleId)) {
+            await persistSettings({ ...current, ignoredRules: [...suppressed, ruleId] });
+          }
+        }
+        return undefined;
+      }
 
       case 'ADD_WORD': {
         const word = typeof message.word === 'string' ? message.word.trim() : '';

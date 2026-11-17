@@ -153,16 +153,17 @@ describe('ignore everywhere and undo', () => {
     expect(handlers.onIgnoreEverywhere).toHaveBeenCalledTimes(1);
   });
 
-  it('sends ADD_WORD for ignore-everywhere and a reversed edit for undo', () => {
+  it('sends rule suppression plus ADD_WORD for ignore-everywhere and an undo edit', () => {
     const send = vi.fn();
     const handlers = createContractHandlers(issue, { send });
     expect(handlers.onIgnoreEverywhere).toBeDefined();
     handlers.onIgnoreEverywhere?.();
+    expect(send).toHaveBeenCalledWith({ type: 'IGNORE_RULE', ruleId: 'spelling' });
     expect(send).toHaveBeenCalledWith({ type: 'ADD_WORD', word: 'teh' });
 
     handlers.onUndo?.('the', issue);
     expect(send).toHaveBeenCalledWith({
-      type: 'APPLY_REPLACEMENT',
+      type: 'UNDO_REPLACEMENT',
       ruleId: 'spelling',
       start: 4,
       end: 7,
