@@ -283,12 +283,22 @@ const STYLE_RULES: PatternRule[] = [
   },
   {
     id: "MISSPELLED_INTREST",
-    pattern: /\bintrest\b/gi,
+    // Cover inflections too: "intrested"/"intresting" are the same typo family.
+    pattern: /\bintrest(?:ed|ing)?\b/gi,
     category: "correctness",
     title: "Spelling",
     message: 'Write "interest" with the "e" after "r".',
     explanation: 'The correct spelling is i-n-t-e-r-e-s-t.',
-    replacements: (m) => [m.replace(/^intrest$/i, "interest")],
+    replacements: (m) => [m.replace(/^intrest/i, "interest")],
+  },
+  {
+    id: "MISSPELLED_BELEIVE",
+    pattern: /\bbeleiv(?:e|ed|es|ing)\b/gi,
+    category: "correctness",
+    title: "Spelling",
+    message: 'Write "believe" — "i" before "e".',
+    explanation: 'The correct spelling is b-e-l-i-e-v-e.',
+    replacements: (m) => [m.replace(/^beleiv/i, "believ")],
   },
   {
     id: "MISSPELLED_CONVIENCE",
@@ -319,12 +329,17 @@ const STYLE_RULES: PatternRule[] = [
   },
   {
     id: "LOOSE_LOSE",
-    pattern: /\b(you|we|they|to|will|would|can|could|should|may|might|must)\s+loose\b/gi,
+    pattern: /\b(you|we|they|to|will|would|can|could|should|may|might|must|is|are|was|were|be|been)\s+loos(?:e|ing)\b/gi,
     category: "correctness",
     title: "Commonly confused word",
     message: 'Use the verb "lose" here, not the adjective "loose."',
     explanation: '"Loose" means not tight; "lose" means to misplace or forfeit.',
-    replacements: (m) => [m.replace(/\bloose$/i, "lose")],
+    replacements: (m) => [
+      m.replace(/loos(?:e|ing)$/i, (match) => {
+        const fixed = match.toLowerCase() === "loosing" ? "losing" : "lose";
+        return /^[A-Z]/.test(match) ? fixed[0].toUpperCase() + fixed.slice(1) : fixed;
+      }),
+    ],
   },
   {
     id: "PLURAL_NOUN_EFFECT",

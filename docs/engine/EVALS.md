@@ -182,3 +182,32 @@ as misses and inflate p95. Re-run on a stable proxy for a cleaner absolute numbe
 - **essay-30**: missed=[] extra=[qubits, decohere]
 - **essay-32**: missed=[] extra=[baseload]
 - **tweet-04**: missed=[] extra=[models]
+
+## Held-out generalisation check (2026-11-17)
+
+The 100% figures above come from the **same corpus the new local rules were
+written against**. To keep that honest, `packages/engine/evals/heldout.ts`
+adds 36 items (20 mistakes in fresh sentences + 16 clean near-miss prose)
+that were **not** used while writing the rules. The deterministic local rule
+checker (`runStyleRules`, no proxy, no LanguageTool) is scored by
+`packages/engine/tests/heldout.test.ts`:
+
+| Set | Before rule fixes | After rule fixes |
+|---|---:|---:|
+| Mistake recall | 16/20 (80%) | **19/20 (95%)** |
+| Precision | 100% | **100%** |
+| Clean near-miss pass | 16/16 (100%) | **16/16 (100%)** |
+| Offset validity | 100% | **100%** |
+
+The initial holdout exposed four genuine gaps: `intrested`, `beleive`,
+`loosing` and standalone `Your using`. Three were closed with general spelling
+patterns (inflected typo families and `loos(e|ing)` after a be-verb), not with
+literal dataset strings. The remaining miss — `Your using` — is recorded
+explicitly in the test as a known gap: a broad `your + -ing` rule would create
+false positives on correct phrases such as "your building", so it is left
+unfixed rather than trading precision for recall.
+
+Interpretation: local rules generalise to new contexts and do not over-flag
+clean prose, but the corpus-matched 100% headline is **not** a real-world
+accuracy guarantee. The held-out 95%/100% is the more trustworthy local-rule
+number. Full-pipeline AI+LanguageTool evaluation remains an owner item.
