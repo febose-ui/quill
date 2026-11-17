@@ -133,7 +133,10 @@ export function findComposeEditors(root: ParentNode = document): HTMLElement[] {
     candidates.unshift(root);
   }
 
-  const matched = candidates.filter(isGmailCompose);
+  // A compose marker (or a Message Body label) on a non-editable element is a
+  // read-only preview, not a compose editor. Registering it would make the
+  // controller check, underline and offer fixes for text the user cannot edit.
+  const matched = candidates.filter((el) => isGmailCompose(el) && isEditable(el));
 
   // A compose container can hold several editables (recipient chips, the body,
   // quick widgets). When that happens, keep only the ones carrying a real body

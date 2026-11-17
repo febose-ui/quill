@@ -61,6 +61,18 @@ function resolveRange(text: string, issue: ReplacementIssue): TextRange | null {
   return { start, end };
 }
 
+/**
+ * Move a selection/caret offset across the replacement of [start, end).
+ * Offsets before the fix stay put, offsets after it shift by the length delta,
+ * and an offset inside the replaced text lands just after the replacement.
+ */
+function shiftOffset(offset: number, range: TextRange, insertedLength: number): number {
+  const delta = insertedLength - (range.end - range.start);
+  if (offset <= range.start) return offset;
+  if (offset >= range.end) return offset + delta;
+  return range.start + insertedLength;
+}
+
 /** Write via the prototype's native setter so framework value tracking sees it. */
 function setNativeValue(field: HTMLTextAreaElement | HTMLInputElement, value: string): void {
   const prototype =
@@ -76,6 +88,46 @@ function setNativeValue(field: HTMLTextAreaElement | HTMLInputElement, value: st
   }
 }
 
+/**
+ * The browser-native, undoable edit path. `execCommand('insertText')` records
+ * the change on the native undo stack and leaves the caret after the inserted
+ * text. It is used whenever the browser exposes it; the direct-setter fallback
+ * below is only for environments (or embedded editors) that do not.
+ */
+function tryNativeInsertInControl(
+  field: HTMLTextAreaElement | HTMLInputElement,
+  range: TextRange,
+  value: string,
+  expected: string,
+): boolean {
+  const doc = field.ownerDocument;
+  const execCommand = doc.execCommand;
+  if (typeof execCommand !== 'function') return false;
+  try {
+    field.focus();
+    field.setSelectionRange(range.start, range.end);
+    return execCommand.call(doc, 'insertText', false, value) === true && field.value === expected;
+  } catch {
+    return false;
+  }
+}
+
+function restoreControlSelection(
+  field: HTMLTextAreaElement | HTMLInputElement,
+  selection: TextRange,
+  range: TextRange,
+  insertedLength: number,
+): void {
+  try {
+    field.setSelectionRange(
+      shiftOffset(selection.start, range, insertedLength),
+      shiftOffset(selection.end, range, insertedLength),
+    );
+  } catch {
+    /* some input types do not support selection ranges */
+  }
+}
+
 function applyToTextControl(
   field: HTMLTextAreaElement | HTMLInputElement,
   value: string,
@@ -85,27 +137,58 @@ function applyToTextControl(
   const range = resolveRange(text, issue);
   if (!range) return false;
 
-  setNativeValue(field, text.slice(0, range.start) + value + text.slice(range.end));
+  const selection = { start: field.selectionStart ?? 0, end: field.selectionEnd ?? 0 };
+  const next = text.slice(0, range.start) + value + text.slice(range.end);
+  if (tryNativeInsertInControl(field, range, value, next)) return true;
+
+  setNativeValue(field, next);
+  restoreControlSelection(field, selection, range, value.length);
+  // Native insert commands emit their own input event; only the fallback does.
   field.dispatchEvent(new Event('input', { bubbles: true }));
   return true;
 }
 
 /** Map an absolute character offset to a text node + offset within `root`. */
 function textPointAt(root: Node, target: number): TextPoint | null {
-  let consumed = 0;
-  let result: TextPoint | null = null;
+  const nodes: Text[] = [];
+  const collect = (node: Node): void => {
+    if (node.nodeType === TEXT_NODE) {
+      nodes.push(node as Text);
+      return;
+    }
+    node.childNodes.forEach(collect);
+  };
+  collect(root);
 
+  let consumed = 0;
+  for (const node of nodes) {
+    const length = node.textContent?.length ?? 0;
+    // Prefer the *start* of the node that contains the offset. Using >= here
+    // anchors a boundary offset to the END of the previous node, which made a
+    // one-word fix insert its text into the wrong (previous) DOM node.
+    if (consumed + length > target) {
+      return { node, offset: Math.max(0, target - consumed) };
+    }
+    consumed += length;
+  }
+  // target === total length: anchor at the end of the final text node.
+  const last = nodes[nodes.length - 1];
+  if (!last) return null;
+  const lastLength = last.textContent?.length ?? 0;
+  return { node: last, offset: Math.max(0, Math.min(lastLength, target - consumed + lastLength)) };
+}
+
+/** Absolute character offset of a DOM point inside `root`. */
+function absoluteTextOffset(root: HTMLElement, container: Node, offset: number): number {
+  let consumed = 0;
+  let found = false;
   const visit = (node: Node): boolean => {
     if (node.nodeType === TEXT_NODE) {
-      const text = node.textContent ?? '';
-      if (consumed + text.length >= target) {
-        result = {
-          node: node as Text,
-          offset: Math.max(0, Math.min(text.length, target - consumed)),
-        };
+      if (node === container) {
+        found = true;
         return true;
       }
-      consumed += text.length;
+      consumed += node.textContent?.length ?? 0;
       return false;
     }
     for (const child of Array.from(node.childNodes)) {
@@ -113,9 +196,111 @@ function textPointAt(root: Node, target: number): TextPoint | null {
     }
     return false;
   };
-
   visit(root);
-  return result;
+  return consumed + (found ? offset : 0);
+}
+
+interface DomSelection {
+  start: number;
+  end: number;
+}
+
+function currentSelection(doc: Document): Selection | null {
+  return doc.defaultView?.getSelection() ?? window.getSelection();
+}
+
+function captureDomSelection(field: HTMLElement): DomSelection | null {
+  const selection = currentSelection(field.ownerDocument);
+  if (!selection || selection.rangeCount === 0) return null;
+  const range = selection.getRangeAt(0);
+  if (!field.contains(range.startContainer) || !field.contains(range.endContainer)) return null;
+  return {
+    start: absoluteTextOffset(field, range.startContainer, range.startOffset),
+    end: absoluteTextOffset(field, range.endContainer, range.endOffset),
+  };
+}
+
+function restoreDomSelection(
+  field: HTMLElement,
+  captured: DomSelection | null,
+  range: TextRange,
+  insertedLength: number,
+): void {
+  if (!captured) return;
+  const from = textPointAt(field, shiftOffset(captured.start, range, insertedLength));
+  const to = textPointAt(field, shiftOffset(captured.end, range, insertedLength));
+  if (!from || !to) return;
+  const selection = currentSelection(field.ownerDocument);
+  if (!selection) return;
+  const domRange = field.ownerDocument.createRange();
+  try {
+    domRange.setStart(from.node, from.offset);
+    domRange.setEnd(to.node, to.offset);
+    selection.removeAllRanges();
+    selection.addRange(domRange);
+  } catch {
+    /* a detached/structured editor may reject the restored range */
+  }
+}
+
+/**
+ * Replace text inside the existing text nodes instead of deleting the DOM
+ * range and inserting a new node. deleteContents() + insertNode() re-parented
+ * the replacement into the editor root whenever the range crossed elements,
+ * which corrupts Notion-style / Outlook-style block editors and long documents.
+ */
+function replaceTextNodesInPlace(
+  field: HTMLElement,
+  start: TextPoint,
+  end: TextPoint,
+  value: string,
+): void {
+  if (start.node === end.node) {
+    const data = start.node.data;
+    start.node.data = data.slice(0, start.offset) + value + data.slice(end.offset);
+    return;
+  }
+
+  const nodes: Text[] = [];
+  const visit = (node: Node): void => {
+    if (node.nodeType === TEXT_NODE) {
+      nodes.push(node as Text);
+      return;
+    }
+    node.childNodes.forEach(visit);
+  };
+  visit(field);
+
+  const first = nodes.indexOf(start.node);
+  const last = nodes.indexOf(end.node);
+  if (first < 0 || last < first) return;
+  for (let i = first + 1; i < last; i += 1) nodes[i]!.data = '';
+  nodes[first]!.data = nodes[first]!.data.slice(0, start.offset) + value;
+  nodes[last]!.data = nodes[last]!.data.slice(end.offset);
+}
+
+function tryNativeInsertInDom(
+  field: HTMLElement,
+  domRange: Range,
+  value: string,
+  expected: string,
+): boolean {
+  const doc = field.ownerDocument;
+  const execCommand = doc.execCommand;
+  if (typeof execCommand !== 'function') return false;
+  try {
+    const selection = currentSelection(doc);
+    if (selection) {
+      selection.removeAllRanges();
+      selection.addRange(domRange);
+    }
+    return (
+      execCommand.call(doc, 'insertText', false, value) === true &&
+      (field.textContent ?? '') === expected
+    );
+  } catch {
+    return false;
+  }
 }
 
 function applyToContentEditable(
@@ -131,7 +316,7 @@ function applyToContentEditable(
   const end = textPointAt(field, range.end);
   if (!start || !end) return false;
 
-  const domRange = document.createRange();
+  const domRange = field.ownerDocument.createRange();
   try {
     domRange.setStart(start.node, start.offset);
     domRange.setEnd(end.node, end.offset);
@@ -140,8 +325,12 @@ function applyToContentEditable(
   }
   if (domRange.toString() !== issue.original) return false;
 
-  domRange.deleteContents();
-  domRange.insertNode(document.createTextNode(value));
+  const expected = text.slice(0, range.start) + value + text.slice(range.end);
+  const captured = captureDomSelection(field);
+  if (tryNativeInsertInDom(field, domRange, value, expected)) return true;
+
+  replaceTextNodesInPlace(field, start, end, value);
+  restoreDomSelection(field, captured, range, value.length);
   field.dispatchEvent(new Event('input', { bubbles: true }));
   return true;
 }
@@ -151,8 +340,8 @@ function applyToContentEditable(
  *
  * This is the single safe editor-edit implementation, shared by suggestion-card
  * Accept actions and by APPLY_REPLACEMENT messages from the side panel. It
- * refuses to touch text that has drifted from the checked issue and returns
- * true only when the edit was made (and an input event was fired).
+ * refuses to touch text that has drifted from the checked issue, keeps the
+ * caret/selection, and returns true only when the edit was made.
  */
 export function applyReplacement(
   field: HTMLElement,

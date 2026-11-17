@@ -52,6 +52,8 @@ const issuesByField = new Map<HTMLElement, Issue[]>();
 const knownFields = new Set<HTMLElement>();
 let observer: MutationObserver | null = null;
 let fieldResizeObserver: ResizeObserver | null = null;
+/** Desktop browser zoom resizes the visual viewport, not always `window`. */
+let visualViewportTarget: VisualViewport | null = null;
 let dismissSuggestion: (() => void) | null = null;
 
 /** Dismiss any suggestion card from a previous result / field. */
@@ -327,6 +329,13 @@ export function start(): void {
   document.addEventListener('input', onInput, true);
   window.addEventListener('scroll', onViewportChange, true);
   window.addEventListener('resize', onViewportChange);
+  // Browser zoom (and mobile pinch zoom) fires `resize` on visualViewport even
+  // when window.resize is not dispatched. Underline rects are in layout px, so
+  // they must be re-measured, not merely translated, when zoom changes.
+  if (typeof window !== 'undefined' && window.visualViewport) {
+    visualViewportTarget = window.visualViewport;
+    visualViewportTarget.addEventListener('resize', onViewportChange);
+  }
 
   const runtime = chromeRuntime();
   if (runtime) {
@@ -364,6 +373,8 @@ export function stop(): void {
   document.removeEventListener('input', onInput, true);
   window.removeEventListener('scroll', onViewportChange, true);
   window.removeEventListener('resize', onViewportChange);
+  visualViewportTarget?.removeEventListener('resize', onViewportChange);
+  visualViewportTarget = null;
 
   if (inputTimer !== null) {
     clearTimeout(inputTimer);
