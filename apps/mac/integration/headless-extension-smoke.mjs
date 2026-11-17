@@ -1,4 +1,4 @@
-/* global process, console, setTimeout */
+/* global process, console, setTimeout, clearTimeout */
 /**
  * DEV-ONLY verification tool — NOT shipped in the extension or webview bundle.
  *
@@ -29,9 +29,7 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.
 const EXT = path.join(REPO, 'apps/extension/dist');
 const BRAVE =
   process.env.QUILL_BROWSER || '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser';
-const TMP = mkdtempSync(
-  '/private/var/folders/k_/0_3mb7ts7g31838dcl5gz80m0000gn/T/opencode/quill-smoke-',
-);
+const TMP = mkdtempSync(path.join(REPO, '.agents', 'quill-headless-'));
 const HTTP_PORT = Number(process.env.QUILL_SMOKE_HTTP || 19333);
 const CDP_PORT = Number(process.env.QUILL_SMOKE_CDP || 19334);
 const PAGE = `http://127.0.0.1:${HTTP_PORT}/`;
@@ -158,6 +156,125 @@ try {
     overlays = snap.o;
     if (underlines > 0) break;
   }
+  if (!underlines) throw new Error('No initial underlines');
+  const waitFor = async (expression, label) => {
+    for (let i = 0; i < 40; i++) {
+      if (await evalJs(expression)) return;
+      await sleep(200);
+    }
+    throw new Error('Timed out: ' + label);
+  };
+  for (const [genre, text] of [
+    [
+      'essay',
+      'The student has has completed the research on public transport. The survey asked people how they travel to school and how long each trip takes. Most students walk or take the bus, while a smaller group travels by car. The results suggest that a reliable bus service could reduce traffic near the school. However, the survey covers only one week, so the findings may not reflect journeys during winter. A second survey would help test whether the same pattern holds in a different season. The school could also compare the cost of a bus pass with the cost of driving. These steps would give the council better evidence before it changes the timetable.',
+    ],
+    [
+      'email',
+      'Hi team, please please review the draft before our meeting on Friday. I have added the survey results and a short explanation of the method. Let me know if any part needs more detail. Thanks for your help.',
+    ],
+    [
+      'tweet',
+      'I really really like this app! Finished my school project before dinner, now I can relax.',
+    ],
+  ]) {
+    await evalJs(
+      `(() => { const t=document.getElementById('t'); t.focus(); t.value=${JSON.stringify(text)}; t.dispatchEvent(new Event('input',{bubbles:true})); })()`,
+    );
+    await sleep(1000);
+    await waitFor(
+      "document.querySelectorAll('[data-quill-underline]').length > 0",
+      genre + ' underlines',
+    );
+    await waitFor("!!document.querySelector('.quill-card-accept')", genre + ' suggestion card');
+    if (genre === 'email') {
+      await evalJs("document.querySelector('.quill-card-ignore').click()");
+      if (await evalJs(`document.getElementById('t').value !== ${JSON.stringify(text)}`))
+        throw new Error('Dismiss changed text');
+    } else {
+      await evalJs("document.querySelector('.quill-card-accept').click()");
+      await waitFor(
+        `document.getElementById('t').value !== ${JSON.stringify(text)}`,
+        genre + ' accept edits text',
+      );
+    }
+    log(genre, 'underlines and', genre === 'email' ? 'dismiss' : 'accept', 'passed');
+  }
+  // Exercise the extension panel as a real extension page, preserving the
+  // student's local editor as the active tab.
+  const targetList = await (await httpGet(`http://127.0.0.1:${CDP_PORT}/json`)).json();
+  const worker = targetList.find(
+    (t) => t.type === 'service_worker' && t.url.startsWith('chrome-extension://'),
+  );
+  if (!worker) throw new Error('Extension service worker unavailable');
+  const origin = worker.url.split('/').slice(0, 3).join('/');
+  const created = await send('Target.createTarget', {
+    url: origin + '/sidepanel/sidepanel.html',
+    background: true,
+  });
+  const panelTargets = await (await httpGet(`http://127.0.0.1:${CDP_PORT}/json`)).json();
+  const panel = panelTargets.find((t) => t.id === created.targetId);
+  const panelWs = new cdpSocket(panel.webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => {
+    panelWs.onopen = resolve;
+    panelWs.onerror = reject;
+  });
+  let panelId = 0;
+  const panelPending = new Map();
+  panelWs.onmessage = (ev) => {
+    const m = JSON.parse(ev.data);
+    if (m.id && panelPending.has(m.id)) {
+      const p = panelPending.get(m.id);
+      panelPending.delete(m.id);
+      if (m.error) p.reject(new Error(JSON.stringify(m.error)));
+      else p.resolve(m.result);
+    }
+  };
+  const panelEval = (expression) =>
+    new Promise((resolve, reject) => {
+      const n = ++panelId;
+      panelPending.set(n, {
+        resolve: (r) => {
+          if (r.exceptionDetails) reject(new Error(JSON.stringify(r.exceptionDetails)));
+          else resolve(r.result.value);
+        },
+        reject,
+      });
+      panelWs.send(
+        JSON.stringify({
+          id: n,
+          method: 'Runtime.evaluate',
+          params: { expression, returnByValue: true, awaitPromise: true },
+        }),
+      );
+    });
+  await sleep(1000);
+  await send('Target.activateTarget', { targetId: page.id });
+  const formulaic =
+    'Furthermore, it is important to note that we do not need to utilize this method in order to help our school. Moreover, it is essential to recognize that a comprehensive approach can facilitate meaningful improvements for every student. In conclusion, the findings underscore the importance of working together to achieve a positive outcome. Additionally, we should endeavor to leverage these valuable insights to foster a more inclusive environment. Ultimately, this multifaceted initiative can empower our community to navigate challenges and unlock its full potential.';
+  await evalJs(
+    `(() => { const t=document.getElementById('t'); t.focus(); t.value=${JSON.stringify(formulaic)}; t.dispatchEvent(new Event('input',{bubbles:true})); })()`,
+  );
+  await sleep(1500);
+  if (
+    !(await panelEval(
+      "document.body.textContent.includes('AI-written signal') && document.body.textContent.includes('Heuristic only')",
+    ))
+  )
+    throw new Error('AI signal or disclaimer missing');
+  await panelEval("document.getElementById('quill-humanize-run').click()");
+  await waitFor(
+    `document.getElementById('t').value !== ${JSON.stringify(formulaic)}`,
+    'humanize changes active document',
+  );
+  await panelEval("document.getElementById('quill-humanize-undo').click()");
+  await waitFor(
+    `document.getElementById('t').value === ${JSON.stringify(formulaic)}`,
+    'humanize Undo restores exact text',
+  );
+  log('AI signal, Make it sound human and Undo passed');
+  panelWs.close();
+  await send('Target.closeTarget', { targetId: created.targetId });
   let extCount = 0;
   try {
     const r = await httpGet(`http://127.0.0.1:${CDP_PORT}/json`);
@@ -184,16 +301,27 @@ try {
   result = { ok: false, reason: String(e?.message || e) };
   log('ERROR:', result.reason);
 } finally {
-  if (child && !child.killed) {
+  if (child && child.exitCode === null && child.signalCode === null) {
+    const stopped = new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        try {
+          process.kill(-child.pid, 'SIGKILL');
+        } catch {
+          child.kill('SIGKILL');
+        }
+        resolve();
+      }, 2000);
+      child.once('exit', () => {
+        clearTimeout(timer);
+        resolve();
+      });
+    });
     try {
       process.kill(-child.pid, 'SIGTERM');
     } catch {
-      try {
-        child.kill('SIGTERM');
-      } catch {
-        /* best effort */
-      }
+      child.kill('SIGTERM');
     }
+    await stopped;
   }
   server.close();
   try {

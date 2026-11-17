@@ -1,4 +1,4 @@
-/* global process, console, setTimeout */
+/* global process, console, setTimeout, clearTimeout */
 /**
  * DEV-ONLY verification tool — NOT shipped in the extension or webview bundle.
  *
@@ -28,9 +28,7 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.
 const DIST = path.join(REPO, 'apps/mac/webview/dist');
 const BRAVE =
   process.env.QUILL_BROWSER || '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser';
-const TMP = mkdtempSync(
-  '/private/var/folders/k_/0_3mb7ts7g31838dcl5gz80m0000gn/T/opencode/quill-webview-smoke-',
-);
+const TMP = mkdtempSync(path.join(REPO, '.agents', 'quill-headless-'));
 const HTTP_PORT = Number(process.env.QUILL_WEBVIEW_HTTP || 19433);
 const CDP_PORT = Number(process.env.QUILL_WEBVIEW_CDP || 19434);
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
@@ -151,16 +149,27 @@ try {
   result = { ok: false, reason: String(e?.message || e) };
   log('ERROR:', result.reason);
 } finally {
-  if (child && !child.killed) {
+  if (child && child.exitCode === null && child.signalCode === null) {
+    const stopped = new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        try {
+          process.kill(-child.pid, 'SIGKILL');
+        } catch {
+          child.kill('SIGKILL');
+        }
+        resolve();
+      }, 2000);
+      child.once('exit', () => {
+        clearTimeout(timer);
+        resolve();
+      });
+    });
     try {
       process.kill(-child.pid, 'SIGTERM');
     } catch {
-      try {
-        child.kill('SIGTERM');
-      } catch {
-        /* best effort */
-      }
+      child.kill('SIGTERM');
     }
+    await stopped;
   }
   server.close();
   try {

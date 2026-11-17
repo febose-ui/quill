@@ -139,6 +139,7 @@ export interface IgnoredIssue {
 
 /** The subset of Chrome's message sender the worker needs (the originating tab). */
 export interface MessageSenderLike {
+  url?: string;
   tab?: { id?: number };
 }
 
@@ -420,6 +421,8 @@ export function createBackground(options: BackgroundOptions): BackgroundControll
   const pendingByRequest = new Map<string, PendingCheck>();
 
   /** In-memory analytics dedupe: the last text seen and its word count. */
+  // Keep edits from extension pages tied to the document mirrored in the panel.
+  let lastEditorTabId: number | undefined;
   let lastRecordedText: string | undefined;
   let lastRecordedWords = 0;
 
@@ -644,6 +647,9 @@ export function createBackground(options: BackgroundOptions): BackgroundControll
         return runInsights(message);
 
       case 'EDITOR_TEXT':
+        if (typeof sender?.tab?.id === 'number' && !sender.url?.startsWith('chrome-extension://')) {
+          lastEditorTabId = sender.tab.id;
+        }
         // Mirror the active editor locally so the side panel can auto-check it.
         await forwardToExtensionPages(message);
         return undefined;
@@ -656,7 +662,12 @@ export function createBackground(options: BackgroundOptions): BackgroundControll
       case 'APPLY_REPLACEMENT':
       case 'UNDO_REPLACEMENT':
       case 'REPLACE_DOCUMENT':
-        await forwardToActiveTab(message, sender?.tab?.id);
+        // An extension page opened in a tab has its own sender.tab, which
+        // cannot host the content script. Use the mirrored editor's tab.
+        await forwardToActiveTab(
+          message,
+          sender?.url?.startsWith('chrome-extension://') ? lastEditorTabId : sender?.tab?.id,
+        );
         return undefined;
 
       case 'IGNORE_RULE': {

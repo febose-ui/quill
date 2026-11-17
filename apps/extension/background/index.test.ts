@@ -828,3 +828,30 @@ describe('chrome runtime wiring', () => {
     }
   });
 });
+
+describe('extension-page edit routing', () => {
+  const edits: Message[] = [
+    { type: 'REPLACE_DOCUMENT', expectedText: 'the the cat', text: 'the cat' },
+    { type: 'APPLY_REPLACEMENT', ruleId: 'repeat', start: 0, end: 7, value: 'the' },
+    { type: 'UNDO_REPLACEMENT', ruleId: 'repeat', start: 0, end: 3, value: 'the the' },
+  ];
+  for (const edit of edits)
+    it(`routes ${edit.type} to the mirrored editor rather than the panel tab`, async () => {
+      const query = vi.fn(() => Promise.resolve([{ id: 99 }]));
+      const sendMessage = vi.fn(() => Promise.resolve());
+      const background = createBackground({
+        storage: createMemoryStorage(),
+        tabs: { query, sendMessage },
+      });
+      await background.handle(
+        { type: 'EDITOR_TEXT', text: 'the the cat' },
+        { url: 'http://localhost/essay', tab: { id: 7 } },
+      );
+      await background.handle(edit, {
+        url: 'chrome-extension://quill/sidepanel/sidepanel.html',
+        tab: { id: 99 },
+      });
+      expect(sendMessage).toHaveBeenCalledWith(7, edit);
+      expect(query).not.toHaveBeenCalled();
+    });
+});
