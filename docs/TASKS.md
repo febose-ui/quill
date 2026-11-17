@@ -558,13 +558,13 @@ goes in the final report's Owner section.
 
 All five lanes delivered and were integrated into `quill-v2`:
 
-| Lane | Branch | Commit | Outcome |
-|---|---|---|---|
-| 1 Engine accuracy | `wt/engine-accuracy` | `8a8c718` | 204 → 274 eval items; offline harness P/R/F1 93.6/65.4/77.0 → 100/100/100 (SIMULATED, not full-pipeline) |
-| 2 Engine speed | `wt/engine-speed` | `bb37fb8` | 10k cold 205.7 → 128.7 ms; paragraph edit 17.2 → 14.3 ms (<150 ms target); bounded caches + cancellation |
-| 3 Extension UI | `wt/ui-cards` | `38b793b` | keyboard accept/dismiss, ignore-everywhere, undo, dark mode; 10 before/after screenshots |
-| 4 Site adapters | `wt/ui-adapters` | `eb28566` | 8 adapter defects fixed; 22/22 new e2e tests (16 failed before fixes) |
-| 5 Integration + Mac | `wt/integration-mac` | `0b44628` | full gate green; real headless-Brave extension + webview smoke tests pass |
+| Lane                | Branch               | Commit    | Outcome                                                                                                  |
+| ------------------- | -------------------- | --------- | -------------------------------------------------------------------------------------------------------- |
+| 1 Engine accuracy   | `wt/engine-accuracy` | `8a8c718` | 204 → 274 eval items; offline harness P/R/F1 93.6/65.4/77.0 → 100/100/100 (SIMULATED, not full-pipeline) |
+| 2 Engine speed      | `wt/engine-speed`    | `bb37fb8` | 10k cold 205.7 → 128.7 ms; paragraph edit 17.2 → 14.3 ms (<150 ms target); bounded caches + cancellation |
+| 3 Extension UI      | `wt/ui-cards`        | `38b793b` | keyboard accept/dismiss, ignore-everywhere, undo, dark mode; 10 before/after screenshots                 |
+| 4 Site adapters     | `wt/ui-adapters`     | `eb28566` | 8 adapter defects fixed; 22/22 new e2e tests (16 failed before fixes)                                    |
+| 5 Integration + Mac | `wt/integration-mac` | `0b44628` | full gate green; real headless-Brave extension + webview smoke tests pass                                |
 
 Engine work entered this repo via `git merge engine` (merge `7962d11`). Lead
 also wired `UNDO_REPLACEMENT` and persisted rule-wide `IGNORE_RULE` end to end
