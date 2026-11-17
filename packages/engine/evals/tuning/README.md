@@ -61,3 +61,23 @@ new rule fires on its tuning positive and that no clean near-miss is flagged.
 Honest expectation: `spelling` (75% recall on the frozen set) should improve
 the most, with `capitalization` (70%) a secondary gain. No broad wordiness
 phrases were reintroduced. The held-out harness was NOT run by this lane.
+
+### Continuation: rejected prompt compression (2026-11-17)
+
+A shorter shared prompt with fresh clause-boundary examples was rejected.
+Against the fresh frozen-v2 baseline, full precision rose 88.6 → 89.2% and
+clean flags fell 6.0 → 4.8%, but recall fell 86.3 → 84.6% (1.7 points,
+over the one-point budget) and run-on/fragment recall fell 55.6 → 44.4%.
+The prompt was restored in full. Raw results are preserved in
+`docs/engine/evals-history/continuation-rejected-short.json`.
+
+`clause-boundaries.ts` contains independently authored copular comma splices,
+subordinate-clause/dialogue controls and prompt examples. The narrow local
+rule passes all four positives and ten clean controls, but has no effect on
+frozen-v2 rules-only scores. Do not claim that tuning coverage is a measured
+held-out recall gain.
+
+An AI-only comparison on the existing 44 hard negatives scored 100% clean
+pass for both the baseline and rejected short prompt, with zero errors. This
+is not the combined pipeline's clean-pass rate; the final combined result is
+reported separately.

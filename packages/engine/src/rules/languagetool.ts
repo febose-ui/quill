@@ -17,6 +17,7 @@ import {
   splitParagraphs,
   type TextParagraph,
 } from "../utils/text.js";
+import { drainChildStdout } from "../utils/process-output.js";
 import { runStyleRules } from "./style-rules.js";
 
 const DISABLED_RULES = [
@@ -91,6 +92,8 @@ const BUILTIN_ALLOWED_SPELLING_WORDS = new Set([
   "macos",
   "cli",
   "sdk",
+  "ngl",
+  "repro",
 ]);
 
 type LtMatch = {
@@ -177,6 +180,27 @@ export function mapLanguageToolCategory(match: LtMatch): Category {
 
   // Everything else (typos, spelling, grammar, punctuation, casing, confused words)
   return "correctness";
+}
+
+/** Shared production/eval precision policy. Only clear corrections survive. */
+export function shouldIgnoreLanguageToolMatch(text: string, match: LtMatch): boolean {
+  const start = match.offset;
+  const end = start + match.length;
+  const original = text.slice(start, end).trim().toLowerCase();
+  for (const pattern of [/```[\s\S]*?```/g, /`[^`\n]+`/g, /https?:\/\/[^\s)>\]]+/g]) {
+    for (const span of text.matchAll(pattern)) {
+      if (start < span.index! + span[0].length && end > span.index!) return true;
+    }
+  }
+  const issueType = (match.rule?.issueType ?? "").toLowerCase();
+  if (issueType === "misspelling" && BUILTIN_ALLOWED_SPELLING_WORDS.has(original)) return true;
+  // This recommendation explicitly exempts short/closely connected clauses;
+  // it is optional house style, unlike missing clause-boundary punctuation.
+  if (match.message.includes("unless they are closely connected and short")) return true;
+  if (original === "gonna" && match.message.includes("informal")) return true;
+  // Both the musical noun and conversational idiom are valid without a hyphen.
+  if (original === "low key" && match.replacements?.some(r => r.value === "low-key")) return true;
+  return false;
 }
 
 function buildShortTitle(match: LtMatch, category: Category): string {
@@ -310,6 +334,7 @@ export class RulesChecker {
       },
     );
 
+    drainChildStdout(proc);
     this.proc = proc;
     let stderrTail = "";
     proc.stderr?.on("data", (chunk: Buffer) => {
@@ -396,6 +421,8 @@ export class RulesChecker {
           dispatcher: this.agent,
           signal: controller.signal,
         });
+        // Drain the body while the deadline is active so pooled sockets are reusable.
+        await res.arrayBuffer();
         return res.ok;
       } catch {
         // Retry once on transient stale keep-alive socket or wake-up
@@ -496,6 +523,7 @@ export class RulesChecker {
   ): RelativeSuggestion[] {
     const out: RelativeSuggestion[] = [];
     for (const match of matches) {
+      if (shouldIgnoreLanguageToolMatch(paragraphText, match)) continue;
       let start = match.offset;
       let end = match.offset + match.length;
 

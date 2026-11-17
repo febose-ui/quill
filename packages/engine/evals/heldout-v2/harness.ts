@@ -203,6 +203,7 @@ export async function scoreItems(
   const scores: ItemScore[] = new Array(items.length);
 
   for (let i = 0; i < items.length; i++) {
+    if (i % 20 === 0) console.log(`[${config}] scoring ${i}/${items.length}`);
     const item = items[i];
     const t0 = performance.now();
     try {

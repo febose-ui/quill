@@ -426,4 +426,20 @@ describe("Fake proxy fallback, SSE streaming, cancel-on-disconnect, and AI offse
     expect(data.tone[0].label).toBe("Friendly");
     expect(data.stats.words).toBeGreaterThan(10);
   });
+  it("keeps the check tone contract when the model leaves tone computation local", async () => {
+    proxyBehavior = (_model, _body, _req, res) => {
+      sendSseChunks(res, [JSON.stringify({ suggestions: [], tone: [] })]);
+    };
+    const res = await fetch(`${engineUrl}/check`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: "Please review the updated draft." }),
+    });
+    const body = await res.json() as { tone: Array<{label: string; confidence: number}> };
+    expect(res.status).toBe(200);
+    expect(body.tone.length).toBeGreaterThan(0);
+    expect(body.tone[0].label).toBe("Friendly");
+    expect(body.tone[0].confidence).toBeGreaterThan(0);
+  });
+
 });

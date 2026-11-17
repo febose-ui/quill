@@ -2,8 +2,9 @@ ENGINE DONE
 
 # Quill Engine Status
 
-Last update: 2026-11-17 (LANE 5 integration verification appended below; the
-2026-11-16 engine-lane detail is preserved for history)
+Last update: 2026-11-17. The final continuation section is authoritative;
+older measurements below are retained as history, including LANE 5 integration
+verification and the 2026-11-16 engine-lane detail.
 
 ## Integration verification — 2026-11-17 (LANE 5)
 
@@ -199,3 +200,53 @@ R44→56%, apostrophes 90→100%, punctuation 70→80%; spelling and agreement s
 at 100%. Engine build + 20 test files / 160 tests pass. A 100% claim is not
 honest: the AI path is nondeterministic, language is open-ended, and the
 frozen set is intentionally hard.
+
+## 2026-11-17 — serial precision-first continuation
+
+Fresh frozen v2 baseline → final (P/R/F1): rules 95.2/17.1/29.0 → unchanged;
+rules+LT 84.8/57.3/68.4 → **87.0/57.3/69.1**; full Haiku 5.5
+88.6/86.3/87.4 → **90.3/87.2/88.7**. Clean flags: 0→0%, 4.8→2.4%,
+6.0→3.6%. Full component-pipeline p95: 4989→4117 ms, still above 4 s.
+Zero upstream failed attempts, retries and exhausted requests in both quoted
+full runs; offsets 100% valid. Actual frozen denominator: 117 labelled
+mistakes and 83 clean items. Run-on/fragment recall remains 5/9 (55.6%).
+
+Changes: bounded eval retries with honest error counting; unavailable LT fails
+the config; narrow copular splice rule from fresh tuning; original precision
+prompt plus fresh boundary examples and locally computed tone; shared
+production/eval LT filtering for protected code/URLs, optional comma/slang
+advice and established technical terms. A larger prompt compression was
+rejected for losing 1.7 recall points. All intermediate results are retained.
+
+Final combined hard negatives: **43/44 clean (97.7%)**, one flag, zero errors
+or retries. Passes ≥95%. The raw pre-filter diagnostic was 36/44, but it
+bypassed production's old allowlist; do not call that a pure production gain.
+
+Engine suite: **25 files / 191 tests PASS**; build PASS. LaunchAgent restarted
+gracefully; new PID 83195 and `/health` has ok/rules/ai true. The separate
+200-item HTTP evaluation and main UI gate are recorded in the final handoff
+below. Full methodology and before/after table: `docs/engine/CONTINUATION.md`;
+raw JSON: `docs/engine/evals-history/continuation-*.json`.
+
+### Final real HTTP gate
+
+After draining LT stdout, all **200/200 `/check` requests completed**. On the
+same frozen texts, with default goals and the existing configured fast route:
+**P90.6/R90.6/F1 90.6**, clean flags **2.4%**, offset validity **100%**,
+**p95 3322 ms**, **zero HTTP errors**. The service still returned
+`{"ok":true,"version":"0.1.0","rules":true,"ai":true}` after the workload.
+The four-second HTTP target passes in this run. No model race or deadline
+truncation was added. Normal route fallback remains unchanged; the HTTP
+response does not identify fallback use, unlike the pinned Haiku benchmark.
+
+The component row (Haiku-only, 4117 ms) and HTTP row (configured fast route,
+3322 ms) are distinct measurements and must not be substituted for each other.
+The pinned benchmark reported zero upstream failures/retries; the HTTP route
+reports zero HTTP errors but cannot expose model failures hidden by its
+existing graceful fallback. Raw final HTTP data: `continuation-http.json`.
+
+Final engine gate: **25 files / 191 tests PASS**, TypeScript build PASS.
+The remaining owner-only items are `/rewrite` fast-fallback wording sign-off,
+macOS Accessibility permission, logged-in site checks, and signing/notarization.
+Run-on/fragment held-out recall remains 55.6%; this work does not establish a
+held-out improvement in that category.

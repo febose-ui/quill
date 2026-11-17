@@ -1,0 +1,22 @@
+[
+  {
+    "label": "before",
+    "count": 44,
+    "flagged": 0,
+    "errors": 0,
+    "cleanPassPct": 100,
+    "p95Ms": 3438.3153749999983,
+    "failures": 0,
+    "retries": 0
+  },
+  {
+    "label": "after",
+    "count": 44,
+    "flagged": 0,
+    "errors": 0,
+    "cleanPassPct": 100,
+    "p95Ms": 4246.585125000012,
+    "failures": 0,
+    "retries": 0
+  }
+]

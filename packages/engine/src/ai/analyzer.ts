@@ -188,7 +188,7 @@ export function buildCheckSystemPrompt(
     "2. Respect the requested language variant: if language=en-GB, accept British spellings (apologise, colour, organise); if language=en-US, accept American spellings.",
     "3. Do NOT flag normal greetings or sign-offs (e.g. \"Hi team,\", \"Hello Elena,\", \"Dear Mr. Patel,\") unless genuinely unprofessional for the goal.",
     "4. Copy `original` verbatim (exact case-sensitive substring) from paragraph [P<p>]. Keep spans tight (only the phrase to change).",
-    "5. Max 6 high-confidence suggestions. Always include 1-2 top tones in `tone`.",
+    "5. Max 6 high-confidence suggestions. Return `tone`: []; tone is computed locally.",
     "6. Copy the SMALLEST possible `original` span: only the single word or short phrase to change. Never flag a whole clause, an entire sentence, or surrounding words that are already correct (e.g. flag 'your' not 'your building'; 'literally' not 'literally changed').",
     "7. Never flag: proper nouns, names, product/brand terms, technical or domain jargon (e.g. qubits, decohere, baseload, mutex), emojis, hashtags, URLs, code, or deliberately casual style. If a short text is already correct, return \"suggestions\": [].",
     "8. Be conservative: only flag a change you are certain improves the text. When unsure, return \"suggestions\": []. A false alarm is worse than a missed stylistic tweak.",
@@ -196,8 +196,9 @@ export function buildCheckSystemPrompt(
     "10. Do NOT flag slang, lowercase styling, emojis or casual enthusiasm in tweets and Slack messages unless there is an unambiguous error (a clear typo, wrong word or broken grammar). Leave already-correct casual text alone.",
     "11. When a sentence already contains a clear mistake, return ONLY that clear mistake. Do not add optional stylistic rewrites of otherwise fine phrases (e.g. leave 'possibly', 'made some improvements to', 'makes the argument that' alone unless they are the actual error). Each extra optional flag is a false positive.",
     "",
+    'Boundary examples from independent tuning: "It was chilly, we were unprepared." -> original "chilly, we", replacement "chilly; we", correctness. In formal prose, "Although the measurements were repeated." is a dependent-clause fragment: flag it and request a main clause without inventing facts. "Ready when you are!" and "gonna make tea, back in ten" are valid casual fragments; leave them alone. For a boundary error, the smallest repair span may include words on both sides of the boundary.',
     "JSON schema:",
-    '{"suggestions":[{"p":0,"original":"exact substring","replacements":["better"],"category":"clarity|engagement|delivery|correctness","title":"2-4 words","message":"One short sentence."}],"tone":[{"label":"Confident","emoji":"💪","confidence":0.85}]}',
+    '{"suggestions":[{"p":0,"original":"exact substring","replacements":["better"],"category":"clarity|engagement|delivery|correctness","title":"2-4 words","message":"One short sentence."}],"tone":[]}',
     buildGenrePromptSection(goals),
   ].join("\n");
 }
