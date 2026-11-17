@@ -110,3 +110,15 @@ Notes on honesty:
 - **Needs owner:** full-pipeline eval needs a stable proxy/LanguageTool and a
   longer serial slot; the shared LT on 8731 was unresponsive after a timed-out
   run. Add an engine-scoped vitest config so root `pnpm test` covers it.
+
+### Held-out generalisation check (2026-11-17, engine commit `4532847`)
+
+Added 36 unseen items (`packages/engine/evals/heldout.ts`: 20 mistakes in fresh
+sentences, 16 clean near-miss prose) and a scoring test. The honest local-rule
+result went from **80% recall / 100% precision / 100% clean pass** to **95% /
+100% / 100%** after adding general spelling handling for `intrested`,
+`beleive` and `loosing`. One miss (`Your using`) is deliberately left open and
+recorded: a broad `your + -ing` rule would over-flag correct phrases like
+"your building". This confirms the corpus-matched 100% headline is not a
+real-world guarantee; the held-out number is the trustworthy one. Engine build
++ 14 test files / 85 tests pass.

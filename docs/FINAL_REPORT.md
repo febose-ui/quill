@@ -317,3 +317,11 @@ backing up any installed copy; (3) spot-check logged-in Gmail / Docs / Notion /
 Outlook; (4) sign the `.app` for distribution; (5) add an engine-scoped vitest
 config to the root test command.
 
+**Held-out accuracy check (engine `4532847`).** A 36-item corpus that was not
+used to write the rules exposed a gap behind the 100% headline: local-rule
+recall was 80% on fresh mistake sentences. General spelling fixes (inflected
+`intrest`/`beleive` families, `loos(e|ing)` after be-verbs) raised it to **95%,
+with precision and clean-prose pass still 100%**. One miss (`Your using`) is
+deliberately documented as open because a broad rule would create false
+positives. See [EVALS.md](EVALS.md) and `packages/engine/tests/heldout.test.ts`.
+

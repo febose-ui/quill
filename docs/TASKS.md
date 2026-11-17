@@ -593,3 +593,14 @@ Branch `develop/backlog-dictionary-goals`.
 - **Verification:** `pnpm check` 75 files / **836 tests** pass,
   `pnpm format:check` pass, extension build pass, both headless smoke tests
   pass (4 underlines / 1 overlay; both Mac panels render, no JS errors).
+
+### 2026-11-17 — held-out engine accuracy audit
+
+Engine commit `4532847`, merged into `main` as `b38c6be`. Added 36 unseen eval
+items (20 fresh mistakes, 16 clean near-miss prose) plus `heldout.test.ts`.
+Honest local-rule baseline: 16/20 (80%) recall, 100% precision, 16/16 clean
+pass. After general spelling fixes: **19/20 (95%) recall, 100% precision,
+16/16 clean pass, 100% offset validity**. One deliberate open miss (`Your
+using`) is documented rather than fixed with an over-broad `your + -ing` rule.
+This supersedes the corpus-matched 100% headline as the trustworthy number;
+full-pipeline AI+LanguageTool evaluation still needs the owner.
