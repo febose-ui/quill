@@ -2,7 +2,26 @@ ENGINE DONE
 
 # Quill Engine Status
 
-Last update: 2026-11-16 (Quill improvement run, tasks 1–6 + eval/tooling).
+Last update: 2026-11-17 (LANE 5 integration verification appended below; the
+2026-11-16 engine-lane detail is preserved for history)
+
+## Integration verification — 2026-11-17 (LANE 5)
+
+The `engine` branch is merged into `quill-v2` (`git merge engine` = `53c8841`,
+present in the verified tree `wt/integration-mac` @ `4600fca`). Verified in that
+merged tree, all commands serialized through `.wt/heavy.sh`:
+
+- `pnpm check`: **PASS** — typecheck + ESLint clean, **770 tests / 68 files**
+  across the merged tree (up from the engine lane's 37 engine tests; the engine
+  tests, contract tests, and real-offline-engine spell check all pass).
+- Engine real-offline check test: **PASS** (`packages/core/engine/engine.test.ts`
+  flags a real misspelling through the spell module, ~400 ms).
+- `pnpm format:check` and the compliance guardrail: **PASS**.
+- Both builds (extension + Mac webview) and the Rust checks: **PASS**.
+
+The engine's "Needs owner" items below (contract sign-off, eval re-run when the
+proxy is stable) are unchanged. Full integration matrix:
+`docs/extension/INTEGRATION.md`.
 
 ## Before / after (this run)
 

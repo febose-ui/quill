@@ -1,9 +1,18 @@
 # Manual verification checklist
 
-Everything automated is green (`pnpm check`: 652 tests; `cargo check --offline`,
-`cargo test --offline`, both offline builds). The four steps below are the only
-ones that need your machine, accounts and macOS permissions. They are not code
-gaps — the flows they exercise are covered by happy-dom end-to-end tests.
+Everything automated is green (`pnpm check`: **770 tests / 68 files**;
+`pnpm format:check`; the compliance guardrail; `cargo check --offline`,
+`cargo test --offline`, the release build, and both offline builds). The four
+steps below are the only ones that need your machine, accounts and macOS
+permissions. They are not code gaps — the flows they exercise are covered by
+happy-dom end-to-end tests and by a real headless-browser smoke test.
+
+A reproducible headless smoke test is included: after building the extension and
+webview, run `./verify-headless.sh` from the repo root. It loads the built MV3
+bundle in headless Brave over the DevTools Protocol and checks that underlines
+appear, then checks that the webview panel renders; it needs only Brave and Node
+(no Playwright/Puppeteer). It connects solely to loopback ports. Results and
+limitations are in `docs/extension/INTEGRATION.md`.
 
 ## 1. Build and load the Chrome extension (offline)
 
