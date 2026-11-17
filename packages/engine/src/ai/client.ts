@@ -1,5 +1,5 @@
 import { Agent, fetch as undiciFetch } from "undici";
-import { getModelSpec, getProxyApiKey, MODELS_CONFIG } from "../config.js";
+import { assertSanctionedModel, getModelSpec, getProxyApiKey, MODELS_CONFIG } from "../config.js";
 import type { Quality } from "../types.js";
 
 export type ChatMessage = {
@@ -247,6 +247,9 @@ export async function streamChatCompletion(
   const spec = getModelSpec(quality);
   const primaryModel = options.modelOverride ?? spec.primary;
   const fallbackModel = options.modelOverride ? null : spec.fallback;
+  // Never route to an unsanctioned model (Grok 4.20) at the client boundary.
+  assertSanctionedModel(primaryModel);
+  if (fallbackModel) assertSanctionedModel(fallbackModel);
   const temperature = options.temperature ?? 0.3;
   const maxTokens = options.maxTokens ?? 2048;
 
@@ -313,6 +316,7 @@ export async function streamChatCompletionFirstWins(
   if (models.length === 0) {
     throw new ProxyUpstreamError(502, "No models configured");
   }
+  for (const model of models) assertSanctionedModel(model);
 
   const controllers = models.map(() => new AbortController());
   const onParentAbort = () => controllers.forEach((c) => c.abort(options.signal?.reason));

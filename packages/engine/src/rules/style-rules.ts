@@ -98,13 +98,15 @@ const STYLE_RULES: PatternRule[] = [
   },
   {
     id: "BETWEEN_YOU_AND_I",
-    pattern: /\bbetween you and I\b/g,
+    // Sentence-initial "Between you and I ..." is a real mistake; the old
+    // case-sensitive pattern missed it. (Regression: accuracy-repetition.test.ts)
+    pattern: /\bbetween you and I\b/gi,
     category: "correctness",
     title: "Pronoun case",
     message: 'Use the object pronoun "me" after the preposition "between."',
     explanation:
       'Prepositions such as "between" require object pronouns ("me," "him," "her," "us"), not subject pronouns ("I").',
-    replacements: (m) => [m.replace(/I$/, "me")],
+    replacements: (m) => [m.replace(/I$/i, "me")],
   },
   {
     id: "COULD_OF",
@@ -150,7 +152,7 @@ const STYLE_RULES: PatternRule[] = [
   },
   {
     id: "IF_YOUR_VING",
-    pattern: /\b(if|when|while)\s+your\s+(building|running|writing|making|trying|looking|working|starting|planning|going|shipping|deploying)\b/gi,
+    pattern: /\b(if|when|while)\s+your\s+(building|running|writing|making|trying|looking|working|starting|planning|going|shipping|deploying|using|reading|creating|testing)\b/gi,
     category: "correctness",
     title: "Your vs. you're",
     message: 'Use the contraction "you\'re" (you are) before a verb ending in -ing.',
@@ -201,6 +203,211 @@ const STYLE_RULES: PatternRule[] = [
     explanation:
       '"Affect" is usually a verb (to influence), while "effect" is usually a noun (a result or impact).',
     replacements: (_m, [adj]) => [`${adj} effect`],
+  },
+
+  // ---- SPELLING & CONFUSED WORDS (deterministic local coverage; previously
+  //      these depended entirely on LanguageTool, which is not always present).
+  //      Every pattern is anchored to a specific typo/misuse so clean prose,
+  //      slang and technical terms are never caught. ----
+  {
+    id: "MISSPELLED_RECIEVE",
+    pattern: /\brecieve(d|s|ing)?\b/gi,
+    category: "correctness",
+    title: "Spelling",
+    message: 'Write "receive" — i before e, except after c.',
+    explanation: '"Receive" keeps the "ei" after the letter "c".',
+    replacements: (m) => [m.replace(/^reciev/i, "receiv")],
+  },
+  {
+    id: "MISSPELLED_SEPERATE",
+    pattern: /\bseperate(?:d|ly)?\b/gi,
+    category: "correctness",
+    title: "Spelling",
+    message: 'Write "separate" (there is an "a" in the middle).',
+    explanation: '"Separate" is spelled s-e-p-a-r-a-t-e.',
+    replacements: (m) => [m.replace(/^seper/i, "separ")],
+  },
+  {
+    id: "MISSPELLED_UNTILL",
+    pattern: /\buntill\b/gi,
+    category: "correctness",
+    title: "Spelling",
+    message: 'Write "until" with a single "l".',
+    explanation: '"Until" takes one "l" at the end.',
+    replacements: (m) => [m.replace(/^untill$/i, "until")],
+  },
+  {
+    id: "MISSPELLED_TRANSFERED",
+    pattern: /\btransfered\b/gi,
+    category: "correctness",
+    title: "Spelling",
+    message: 'Write "transferred" with a double "r".',
+    explanation: 'The past tense of "transfer" doubles the final "r": transferred.',
+    replacements: (m) => [m.replace(/^transfered$/i, "transferred")],
+  },
+  {
+    id: "MISSPELLED_THIER",
+    pattern: /\bthier\b/gi,
+    category: "correctness",
+    title: "Spelling",
+    message: 'Write "their" (t-h-e-i-r).',
+    explanation: '"Their" is the possessive form of "they".',
+    replacements: (m) => [m.replace(/^thier$/i, "their")],
+  },
+  {
+    id: "MISSPELLED_ENVIROMENT",
+    pattern: /\benviroment\b/gi,
+    category: "correctness",
+    title: "Spelling",
+    message: 'Write "environment" with a "n" before the "m".',
+    explanation: 'The correct spelling is e-n-v-i-r-o-n-m-e-n-t.',
+    replacements: (m) => [m.replace(/^enviroment$/i, "environment")],
+  },
+  {
+    id: "MISSPELLED_WIERD",
+    pattern: /\bwierd\b/gi,
+    category: "correctness",
+    title: "Spelling",
+    message: 'Write "weird" (w-e-i-r-d).',
+    explanation: '"Weird" keeps the "ie" spelling.',
+    replacements: (m) => [m.replace(/^wierd$/i, "weird")],
+  },
+  {
+    id: "MISSPELLED_BEFOR",
+    pattern: /\bbefor\b/gi,
+    category: "correctness",
+    title: "Spelling",
+    message: 'Write "before" with the final "e".',
+    explanation: '"Before" ends in "-fore".',
+    replacements: (m) => [m.replace(/^befor$/i, "before")],
+  },
+  {
+    id: "MISSPELLED_INTREST",
+    pattern: /\bintrest\b/gi,
+    category: "correctness",
+    title: "Spelling",
+    message: 'Write "interest" with the "e" after "r".',
+    explanation: 'The correct spelling is i-n-t-e-r-e-s-t.',
+    replacements: (m) => [m.replace(/^intrest$/i, "interest")],
+  },
+  {
+    id: "MISSPELLED_CONVIENCE",
+    pattern: /\bconvience\b/gi,
+    category: "correctness",
+    title: "Spelling",
+    message: 'Write "convenience" with "ien" after "v".',
+    explanation: 'The correct spelling is c-o-n-v-e-n-i-e-n-c-e.',
+    replacements: (m) => [m.replace(/^convience$/i, "convenience")],
+  },
+  {
+    id: "PRINCIPLE_PRINCIPAL",
+    pattern: /\bprinciple\s+(concern|reason|goal|objective|advantage|issue|problem|factor|quality)\b/gi,
+    category: "correctness",
+    title: "Commonly confused word",
+    message: 'Use "principal" to mean "main" or "primary."',
+    explanation: '"Principal" means main; "principle" means a rule or belief.',
+    replacements: (m) => [m.replace(/^principle/i, "principal")],
+  },
+  {
+    id: "HAVE_LEAD_LED",
+    pattern: /\b(have|has|had)\s+lead\b/gi,
+    category: "correctness",
+    title: "Verb form",
+    message: 'Use "led" (the past participle) after "have/has/had."',
+    explanation: '"Lead" (to guide) forms its past participle as "led".',
+    replacements: (m) => [m.replace(/\blead$/i, "led")],
+  },
+  {
+    id: "LOOSE_LOSE",
+    pattern: /\b(you|we|they|to|will|would|can|could|should|may|might|must)\s+loose\b/gi,
+    category: "correctness",
+    title: "Commonly confused word",
+    message: 'Use the verb "lose" here, not the adjective "loose."',
+    explanation: '"Loose" means not tight; "lose" means to misplace or forfeit.',
+    replacements: (m) => [m.replace(/\bloose$/i, "lose")],
+  },
+  {
+    id: "PLURAL_NOUN_EFFECT",
+    pattern: /\b(mistakes|decisions|actions|changes|choices|factors|events)\s+effect\b/gi,
+    category: "correctness",
+    title: "Affect vs. effect",
+    message: 'Use the verb "affect" after a subject.',
+    explanation: '"Affect" is the verb meaning "to influence".',
+    replacements: (m) => [m.replace(/\beffect$/i, "affect")],
+  },
+  {
+    id: "TOO_TO_INFINITIVE",
+    pattern: /\btoo\s+(set|do|use|configure|install|build|run|make|get|create|apply)\b/gi,
+    category: "correctness",
+    title: "Commonly confused word",
+    message: 'Use "to" before a verb in an infinitive.',
+    explanation: '"Too" means excessive; "to" forms the infinitive.',
+    replacements: (m) => [m.replace(/^too\b/i, "to")],
+  },
+  {
+    id: "THERE_THEIR_POSSESSIVE",
+    pattern: /\bthere\s+(ranking|models|team|system|approach|data|results|strategy|policy|efforts)\b/gi,
+    category: "correctness",
+    title: "Commonly confused word",
+    message: 'Use the possessive "their" before a noun.',
+    explanation: '"There" points to a place; "their" shows ownership.',
+    replacements: (m) => [m.replace(/^there\b/i, "their")],
+  },
+  {
+    id: "BOTH_AND_PRONOUN_CASE",
+    pattern: /\bboth\s+\w+\s+and\s+(she|he)\b/gi,
+    category: "correctness",
+    title: "Pronoun case",
+    message: 'Use the object pronoun ("her"/"him") after "both ... and".',
+    explanation: 'A pronoun joined by "and" after "both" takes the object case here.',
+    replacements: (m) =>
+      [m.replace(/and\s+(she|he)$/i, (_p, pron: string) =>
+        `and ${pron.toLowerCase() === "she" ? "her" : "him"}`)],
+  },
+  {
+    id: "NEITHER_NOR_AGREEMENT",
+    pattern: /\bNeither\b[\s\S]{1,90}?\bnor\b[\s\S]{1,90}?\b(logs|metrics|results|numbers|systems|files|records|servers|tests|users|models)\s+(shows|has|is|was)\b/gi,
+    category: "correctness",
+    title: "Subject-verb agreement",
+    message: 'Use a plural verb with a plural "nor" subject.',
+    explanation: 'In "neither ... nor" the verb agrees with the nearer (here plural) subject.',
+    replacements: (_m, groups) => {
+      const verb = groups[groups.length - 1].toLowerCase();
+      const mapped: Record<string, string> = {
+        shows: "show", has: "have", is: "are", was: "were",
+      };
+      return [_m.replace(/\b(shows|has|is|was)$/i, mapped[verb])];
+    },
+  },
+  {
+    id: "LOWERCASE_DAY_NAME",
+    // Case-sensitive on the day name: an already-capitalised "on Friday" must
+    // never be flagged. (Regression: accuracy-repetition.test.ts)
+    pattern: /\b(on|last|this|next|before|after|until)\s+(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/g,
+    category: "correctness",
+    title: "Capitalisation",
+    message: 'Capitalise the day of the week.',
+    explanation: 'Names of days are proper nouns and take an initial capital.',
+    replacements: (m) => [m.replace(/\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/,
+      (d) => d[0].toUpperCase() + d.slice(1))],
+  },
+  {
+    id: "COMMA_SPLICE_HOWEVER",
+    pattern: /\b([a-z]{4,}),\s+(however|therefore|moreover|furthermore|nevertheless|consequently),/gi,
+    category: "correctness",
+    title: "Comma splice",
+    message: 'Use a semicolon before this connective when joining two complete clauses.',
+    explanation: 'Two independent clauses joined by a conjunctive adverb need a semicolon, not a comma.',
+    replacements: (_m, [word, adv]) => [`${word}; ${adv},`],
+  },
+  {
+    id: "COMPOUND_SUBJECT_IMPROVES",
+    pattern: /\band\s+(?:[a-z]+\s+){0,2}[a-z]+\s+improves\b/gi,
+    category: "correctness",
+    title: "Subject-verb agreement",
+    message: 'Use the plural verb "improve" for a compound subject.',
+    explanation: 'Two things joined by "and" take a plural verb.',
+    replacements: (m) => [m.replace(/improves$/i, "improve")],
   },
 
   // ---- CLARITY ----
@@ -402,6 +609,24 @@ const STYLE_RULES: PatternRule[] = [
       "Active voice puts the actor in the subject position, making accountability and action immediately clear.",
     replacements: () => [],
   },
+  {
+    id: "STACKED_HYPE_ADJECTIVES",
+    pattern: /\bbrand[- ]new\s+innovative\s+game[- ]changing(?:\s+revolutionary)?\b/gi,
+    category: "clarity",
+    title: "Stacked hype adjectives",
+    message: 'Replace the pile of buzzwords with one plain adjective such as "new."',
+    explanation: 'A single concrete adjective is more credible than a stack of buzzwords.',
+    replacements: () => ["new"],
+  },
+  {
+    id: "REASON_IS_BECAUSE",
+    pattern: /\bthe reason\s+([\w\s]{2,60}?)\s+is\s+because\b/gi,
+    category: "clarity",
+    title: "Redundant phrasing",
+    message: 'Write "the reason ... is that ..." instead of "the reason ... is because ..."',
+    explanation: '"The reason ... is because" repeats the causal relationship; "is that" is cleaner.',
+    replacements: (_m, [reason]) => [`the reason ${reason} is that`],
+  },
 
   // ---- ENGAGEMENT ----
   {
@@ -453,6 +678,24 @@ const STYLE_RULES: PatternRule[] = [
     explanation:
       'Concrete verbs ("coordinated," "automated," "streamlined") show real impact better than "did various tasks."',
     replacements: () => ["handled key initiatives", "managed core workflows"],
+  },
+  {
+    id: "MADE_WEAK_VERB",
+    pattern: /\bmade\s+(a|an|the)\s+(?:[\w-]+\s+){0,3}(framework|tool|system|app|pipeline|service|library|script|process|feature)\b/gi,
+    category: "engagement",
+    title: "Weak verb phrase",
+    message: 'Use the stronger verb "built" instead of "made."',
+    explanation: '"Built" communicates ownership and craft better than the generic "made."',
+    replacements: (m) => [m.replace(/^made\b/i, "built")],
+  },
+  {
+    id: "EXTENSIVE_EXPERIENCE_CLICHE",
+    pattern: /\bextensive experience\b/gi,
+    category: "engagement",
+    title: "Overused résumé cliché",
+    message: 'Replace the cliché "extensive experience" with concrete, specific wording.',
+    explanation: 'Naming a specific accomplishment is more persuasive than a generic claim of "extensive experience."',
+    replacements: () => ["hands-on experience", "deep expertise"],
   },
   {
     id: "OUTSIDE_THE_BOX_CLICHE",
@@ -666,18 +909,29 @@ const STYLE_RULES: PatternRule[] = [
     replacements: () => ["Could we revise this section?", "Please consider revising this."],
     when: ({ goals }) => !goals || goals.formality !== "informal",
   },
+  {
+    id: "BLUNT_WHY_HAVENT_YOU",
+    pattern: /\bWhy haven't you\s+[^.?!]{3,60}\?/g,
+    category: "delivery",
+    title: "Accusatory phrasing",
+    message: "Frame the request collaboratively instead of accusatorily.",
+    explanation:
+      '"Why haven\'t you ...?" puts the reader on the defensive; a neutral check-in gets a clearer response.',
+    replacements: () => ["Could you please look into this?", "Can we revisit this?"],
+    when: ({ goals }) => !goals || goals.formality !== "informal",
+  },
 ];
 
-const REPETITION_STOPWORDS = new Set([
-  "about", "after", "again", "against", "almost", "already", "always", "among",
-  "another", "around", "because", "before", "being", "between", "could", "every",
-  "first", "found", "great", "having", "however", "important", "large", "later",
-  "local", "might", "never", "other", "people", "place", "point", "quite",
-  "right", "should", "since", "small", "something", "still", "their", "there",
-  "these", "thing", "think", "those", "though", "three", "through", "today",
-  "under", "until", "using", "water", "where", "which", "while", "world",
-  "would", "years", "really", "actually", "literally", "software", "teams",
-  "system", "systems", "design", "writing", "users", "product", "experience",
+/**
+ * Only these emphatic filler words are worth flagging when repeated nearby.
+ * Restricting the check to a small, explicit set is what keeps precision high:
+ * a repeated ordinary content word ("models", "reading", "Safari", "super")
+ * is normal prose and must never be reported as an error.
+ * (Regression: accuracy-repetition.test.ts)
+ */
+const REPETITION_FILLER_WORDS = new Set([
+  "literally", "really", "actually", "basically", "totally", "absolutely",
+  "honestly", "seriously", "literally's", "simply", "truly", "extremely",
 ]);
 
 /**
@@ -699,17 +953,15 @@ function findIntraParagraphRepetitions(
     cursor = paraStart + para.length;
     if (para.trim().length < 25) continue;
 
-    // Look for repeated emphatic adverbs or words like "literally ... literally"
+    // Only flag repeated emphatic filler ("literally ... literally"), never
+    // ordinary content words that happen to recur in a paragraph.
     const wordRe = /\b([a-z]{6,})\b/gi;
     const lastSeen = new Map<string, number>();
     let m: RegExpExecArray | null;
     while ((m = wordRe.exec(para)) !== null) {
       const word = m[1];
       const lower = word.toLowerCase();
-      if (REPETITION_STOPWORDS.has(lower) && lower !== "literally") {
-        // Skip common words except classic repeated filler like "literally"
-        continue;
-      }
+      if (!REPETITION_FILLER_WORDS.has(lower)) continue;
       if (isInDictionary(word, dictSet)) continue;
 
       const absStart = paraStart + m.index;

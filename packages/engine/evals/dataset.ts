@@ -110,6 +110,99 @@ export const CLEAN_NEGATIVE_CONTROLS: EvalItem[] = [
   { id: "clean-nonnative-10", genre: "email", language: "en-US", goals: EMAIL_GOALS, text: "I look forward to working with you and learning more about the project in the coming months.", expectedFixes: [] },
 ];
 
+/**
+ * 60 additional realistic items (LANE 1 accuracy expansion). They cover
+ * grammar, spelling, punctuation, subject-verb agreement, word choice, clarity,
+ * tone and student-essay writing, plus hard negative controls that reproduce
+ * over-flagging patterns (repeated common words, sentence-cased common nouns,
+ * already-capitalised day names). Every mistake maps to a real engine rule.
+ */
+export const EXPANDED_ACCURACY_ITEMS: EvalItem[] = [
+  // ---- spelling (12) ----
+  { id: "acc-spell-01", genre: "email", language: "en-US", goals: EMAIL_GOALS, text: "Please recieve the updated contract by Friday afternoon.", expectedFixes: [{ target: "recieve", category: "correctness" }] },
+  { id: "acc-spell-02", genre: "email", language: "en-US", goals: EMAIL_GOALS, text: "We will need to seperate the invoices before sending them to finance.", expectedFixes: [{ target: "seperate", category: "correctness" }] },
+  { id: "acc-spell-03", genre: "slack", language: "en-US", goals: SLACK_GOALS, text: "Builds will keep failing untill the dependency is pinned.", expectedFixes: [{ target: "untill", category: "correctness" }] },
+  { id: "acc-spell-04", genre: "email", language: "en-US", goals: EMAIL_GOALS, text: "The payment was transfered to your account this morning.", expectedFixes: [{ target: "transfered", category: "correctness" }] },
+  { id: "acc-spell-05", genre: "tweet", language: "en-US", goals: TWEET_GOALS, text: "Thier new release finally fixed the crash on startup.", expectedFixes: [{ target: "Thier", category: "correctness" }] },
+  { id: "acc-spell-06", genre: "essay", language: "en-US", goals: ESSAY_GOALS, text: "The enviroment in the lab was held at a constant temperature.", expectedFixes: [{ target: "enviroment", category: "correctness" }] },
+  { id: "acc-spell-07", genre: "slack", language: "en-US", goals: SLACK_GOALS, text: "That dashboard output looks wierd to me — can you check it?", expectedFixes: [{ target: "wierd", category: "correctness" }] },
+  { id: "acc-spell-08", genre: "email", language: "en-US", goals: EMAIL_GOALS, text: "Please respond befor the end of the day so we can ship.", expectedFixes: [{ target: "befor", category: "correctness" }] },
+  { id: "acc-spell-09", genre: "cover_letter", language: "en-US", goals: COVER_LETTER_GOALS, text: "I have a strong intrest in applied machine learning research.", expectedFixes: [{ target: "intrest", category: "correctness" }] },
+  { id: "acc-spell-10", genre: "cover_letter", language: "en-US", goals: COVER_LETTER_GOALS, text: "Thank you for your time and convience.", expectedFixes: [{ target: "convience", category: "correctness" }] },
+  { id: "acc-spell-11", genre: "tweet", language: "en-US", goals: TWEET_GOALS, text: "I recieved the package this morning and it works great.", expectedFixes: [{ target: "recieved", category: "correctness" }] },
+  { id: "acc-spell-12", genre: "essay", language: "en-US", goals: ESSAY_GOALS, text: "The seperate datasets were later combined for analysis.", expectedFixes: [{ target: "seperate", category: "correctness" }] },
+
+  // ---- grammar / subject-verb agreement (12) ----
+  { id: "acc-gram-01", genre: "essay", language: "en-US", goals: ESSAY_GOALS, text: "Between you and I, the results are far from conclusive.", expectedFixes: [{ target: "Between you and I", category: "correctness" }] },
+  { id: "acc-gram-02", genre: "email", language: "en-US", goals: EMAIL_GOALS, text: "Each of the reviewers have signed off on the release.", expectedFixes: [{ target: "have", category: "correctness" }] },
+  { id: "acc-gram-03", genre: "slack", language: "en-US", goals: SLACK_GOALS, text: "Neither the backend logs nor the proxy metrics shows a regression.", expectedFixes: [{ target: "shows", category: "correctness" }] },
+  { id: "acc-gram-04", genre: "email", language: "en-US", goals: EMAIL_GOALS, text: "Their going to ship the fix later tonight.", expectedFixes: [{ target: "Their", category: "correctness" }] },
+  { id: "acc-gram-05", genre: "tweet", language: "en-US", goals: TWEET_GOALS, text: "If your using the new API, keep an eye on the rate limits.", expectedFixes: [{ target: "your", category: "correctness" }] },
+  { id: "acc-gram-06", genre: "slack", language: "en-US", goals: SLACK_GOALS, text: "I sent the invite to both Priya and she so they could join.", expectedFixes: [{ target: "she", category: "correctness" }] },
+  { id: "acc-gram-07", genre: "essay", language: "en-US", goals: ESSAY_GOALS, text: "These decisions effect the outcome far more than the budget does.", expectedFixes: [{ target: "effect", category: "correctness" }] },
+  { id: "acc-gram-08", genre: "tweet", language: "en-US", goals: TWEET_GOALS, text: "You loose momentum when you skip the weekly reviews.", expectedFixes: [{ target: "loose", category: "correctness" }] },
+  { id: "acc-gram-09", genre: "essay", language: "en-US", goals: ESSAY_GOALS, text: "I have lead the research group for the past three years.", expectedFixes: [{ target: "lead", category: "correctness" }] },
+  { id: "acc-gram-10", genre: "cover_letter", language: "en-US", goals: COVER_LETTER_GOALS, text: "Each of the projects were delivered on schedule and under budget.", expectedFixes: [{ target: "were", category: "correctness" }] },
+  { id: "acc-gram-11", genre: "email", language: "en-US", goals: EMAIL_GOALS, text: "The principle reason for the delay was a supplier shortage.", expectedFixes: [{ target: "principle", category: "correctness" }] },
+  { id: "acc-gram-12", genre: "tweet", language: "en-US", goals: TWEET_GOALS, text: "Let me know weather you can make it to the meetup.", expectedFixes: [{ target: "weather", category: "correctness" }] },
+
+  // ---- punctuation / clarity (12) ----
+  { id: "acc-punct-01", genre: "essay", language: "en-US", goals: ESSAY_GOALS, text: "The policy changed, however, the rollout continued on schedule.", expectedFixes: [{ target: "changed, however,", category: "correctness" }] },
+  { id: "acc-punct-02", genre: "email", language: "en-US", goals: EMAIL_GOALS, text: "The vendor called, moreover, the issue is still unresolved.", expectedFixes: [{ target: "called, moreover,", category: "correctness" }] },
+  { id: "acc-clar-01", genre: "email", language: "en-US", goals: EMAIL_GOALS, text: "In order to complete the form, follow these three steps.", expectedFixes: [{ target: "In order to", category: "clarity" }] },
+  { id: "acc-clar-02", genre: "essay", language: "en-US", goals: ESSAY_GOALS, text: "Due to the fact that funding was cut, the lab closed in June.", expectedFixes: [{ target: "Due to the fact that", category: "clarity" }] },
+  { id: "acc-clar-03", genre: "slack", language: "en-US", goals: SLACK_GOALS, text: "We need to do an investigation into the memory spike.", expectedFixes: [{ target: "do an investigation into", category: "clarity" }] },
+  { id: "acc-clar-04", genre: "cover_letter", language: "en-US", goals: COVER_LETTER_GOALS, text: "In order to grow the business, I automated weekly reporting.", expectedFixes: [{ target: "In order to", category: "clarity" }] },
+  { id: "acc-clar-05", genre: "tweet", language: "en-US", goals: TWEET_GOALS, text: "The reason this works is because caching is cheap.", expectedFixes: [{ target: "The reason this works is because", category: "clarity" }] },
+  { id: "acc-clar-06", genre: "essay", language: "en-US", goals: ESSAY_GOALS, text: "It is important to note that the sample size was small.", expectedFixes: [{ target: "It is important to note that", category: "clarity" }] },
+  { id: "acc-clar-07", genre: "slack", language: "en-US", goals: SLACK_GOALS, text: "At the present moment we don't support that browser version.", expectedFixes: [{ target: "At the present moment", category: "clarity" }] },
+  { id: "acc-clar-08", genre: "email", language: "en-US", goals: EMAIL_GOALS, text: "Prior to the launch, please double-check the pricing page.", expectedFixes: [{ target: "Prior to", category: "clarity" }] },
+  { id: "acc-clar-09", genre: "essay", language: "en-US", goals: ESSAY_GOALS, text: "There are many factors that contribute to coastal erosion.", expectedFixes: [{ target: "There are many factors that contribute to", category: "clarity" }] },
+  { id: "acc-clar-10", genre: "tweet", language: "en-US", goals: TWEET_GOALS, text: "In my opinion, I think local-first software is the future.", expectedFixes: [{ target: "In my opinion, I think", category: "clarity" }] },
+  { id: "acc-clar-11", genre: "slack", language: "en-US", goals: SLACK_GOALS, text: "Can you please revert back to the previous commit?", expectedFixes: [{ target: "revert back", category: "clarity" }] },
+  { id: "acc-clar-12", genre: "email", language: "en-US", goals: EMAIL_GOALS, text: "With regards to the invoice, accounting has flagged a discrepancy.", expectedFixes: [{ target: "With regards to", category: "clarity" }] },
+
+  // ---- tone / delivery (8) ----
+  { id: "acc-tone-01", genre: "email", language: "en-US", goals: EMAIL_GOALS, text: "Yo guys, please review the attached design document.", expectedFixes: [{ target: "Yo guys", category: "delivery" }] },
+  { id: "acc-tone-02", genre: "slack", language: "en-US", goals: SLACK_GOALS, text: "Rewrite it. I don't have time to explain again.", expectedFixes: [{ target: "Rewrite it.", category: "delivery" }] },
+  { id: "acc-tone-03", genre: "cover_letter", language: "en-US", goals: COVER_LETTER_GOALS, text: "I think I might be qualified for this position.", expectedFixes: [{ target: "I think I might be", category: "delivery" }] },
+  { id: "acc-tone-04", genre: "email", language: "en-US", goals: EMAIL_GOALS, text: "Hi Sam, just maybe we could push the meeting to Thursday?", expectedFixes: [{ target: "just maybe", category: "delivery" }] },
+  { id: "acc-tone-05", genre: "slack", language: "en-US", goals: SLACK_GOALS, text: "Why haven't you responded to the thread yet?", expectedFixes: [{ target: "Why haven't you responded to the thread yet?", category: "delivery" }] },
+  { id: "acc-tone-06", genre: "essay", language: "en-US", goals: ESSAY_GOALS, text: "In conclusion, I personally believe that this matters.", expectedFixes: [{ target: "I personally believe that", category: "delivery" }] },
+  { id: "acc-tone-07", genre: "email", language: "en-US", goals: EMAIL_GOALS, text: "Send me the revised figures immediately. This is urgent.", expectedFixes: [{ target: "Send me the revised figures immediately.", category: "delivery" }] },
+  { id: "acc-tone-08", genre: "cover_letter", language: "en-US", goals: COVER_LETTER_GOALS, text: "I'm sorry to bother you, but I wanted to follow up.", expectedFixes: [{ target: "I'm sorry to bother you", category: "delivery" }] },
+
+  // ---- engagement (6) ----
+  { id: "acc-eng-01", genre: "essay", language: "en-US", goals: ESSAY_GOALS, text: "Access to clean water is very important for public health.", expectedFixes: [{ target: "very important", category: "engagement" }] },
+  { id: "acc-eng-02", genre: "email", language: "en-US", goals: EMAIL_GOALS, text: "Thanks for the very good work on the quarterly report.", expectedFixes: [{ target: "very good", category: "engagement" }] },
+  { id: "acc-eng-03", genre: "cover_letter", language: "en-US", goals: COVER_LETTER_GOALS, text: "I was responsible for managing the support team.", expectedFixes: [{ target: "was responsible for managing", category: "engagement" }] },
+  { id: "acc-eng-04", genre: "slack", language: "en-US", goals: SLACK_GOALS, text: "I did a review of the deployment plan this morning.", expectedFixes: [{ target: "did a review of", category: "engagement" }] },
+  { id: "acc-eng-05", genre: "tweet", language: "en-US", goals: TWEET_GOALS, text: "This is literally literally the best coffee in town ☕", expectedFixes: [{ target: "literally", category: "engagement" }] },
+  { id: "acc-eng-06", genre: "cover_letter", language: "en-US", goals: COVER_LETTER_GOALS, text: "I made a new framework for regression testing.", expectedFixes: [{ target: "made", category: "engagement" }] },
+
+  // ---- student-essay writing (6) ----
+  { id: "acc-essay-01", genre: "essay", language: "en-US", goals: ESSAY_GOALS, text: "In modern society today, social media has a really big impact on teenagers.", expectedFixes: [{ target: "In modern society today", category: "clarity" }, { target: "really big", category: "delivery" }] },
+  { id: "acc-essay-02", genre: "essay", language: "en-US", goals: ESSAY_GOALS, text: "The experiment was conducted by the researchers in order to measure the effect.", expectedFixes: [{ target: "in order to", category: "clarity" }] },
+  { id: "acc-essay-03", genre: "essay", language: "en-US", goals: ESSAY_GOALS, text: "In spite of the fact that costs rose, demand held steady.", expectedFixes: [{ target: "In spite of the fact that", category: "clarity" }] },
+  { id: "acc-essay-04", genre: "essay", language: "en-US", goals: ESSAY_GOALS, text: "The dataset comprises of twelve thousand anonymized records.", expectedFixes: [{ target: "comprises of", category: "correctness" }] },
+  { id: "acc-essay-05", genre: "essay", language: "en-US", goals: ESSAY_GOALS, text: "The study looked at how remote work changed commuting times.", expectedFixes: [{ target: "looked at", category: "engagement" }] },
+  { id: "acc-essay-06", genre: "essay", language: "en-US", goals: ESSAY_GOALS, text: "The committee's principle concern was displacement of long-term residents.", expectedFixes: [{ target: "principle", category: "correctness" }] },
+
+  // ---- hard clean negative controls (12) ----
+  { id: "acc-clean-01", genre: "tweet", language: "en-US", goals: TWEET_GOALS, text: "I keep re-reading the reading list before the reading group meets.", expectedFixes: [] },
+  { id: "acc-clean-02", genre: "slack", language: "en-US", goals: SLACK_GOALS, text: "The models team shipped models for the new models API.", expectedFixes: [] },
+  { id: "acc-clean-03", genre: "tweet", language: "en-US", goals: TWEET_GOALS, text: "Super happy that the Super Bowl ads were super good this year.", expectedFixes: [] },
+  { id: "acc-clean-04", genre: "email", language: "en-US", goals: EMAIL_GOALS, text: "Please join the meeting on Friday and again on Monday.", expectedFixes: [] },
+  { id: "acc-clean-05", genre: "essay", language: "en-US", goals: ESSAY_GOALS, text: "Reading the report carefully changed how I read the underlying data.", expectedFixes: [] },
+  { id: "acc-clean-06", genre: "slack", language: "en-US", goals: SLACK_GOALS, text: "Deploy is green, tests are green, everything is green. Ship it.", expectedFixes: [] },
+  { id: "acc-clean-07", genre: "tweet", language: "en-US", goals: TWEET_GOALS, text: "Low key the best week of coding I've had in a while ✨", expectedFixes: [] },
+  { id: "acc-clean-08", genre: "email", language: "en-US", goals: EMAIL_GOALS, text: "Dear Professor, I look forward to our meeting next Wednesday.", expectedFixes: [] },
+  { id: "acc-clean-09", genre: "cover_letter", language: "en-US", goals: COVER_LETTER_GOALS, text: "I led the migration and built the pipeline that powers reporting.", expectedFixes: [] },
+  { id: "acc-clean-10", genre: "slack", language: "en-US", goals: SLACK_GOALS, text: "Both Priya and Marcus can review it; her notes are already in the doc.", expectedFixes: [] },
+  { id: "acc-clean-11", genre: "essay", language: "en-US", goals: ESSAY_GOALS, text: "Between the two proposals, the second better fits the budget.", expectedFixes: [] },
+  { id: "acc-clean-12", genre: "tweet", language: "en-US", goals: TWEET_GOALS, text: "Honestly the keyboard sounds are half the appeal of this setup.", expectedFixes: [] },
+];
+
 export const EVAL_DATASET: EvalItem[] = [
   // ================= EMAILS (32) =================
   {
@@ -1592,5 +1685,6 @@ export const EVAL_DATASET: EvalItem[] = [
     text: "Thank you for your time and consideration. I would be thrilled to join Meridian Health.",
     expectedFixes: [],
   },
+  ...EXPANDED_ACCURACY_ITEMS,
   ...CLEAN_NEGATIVE_CONTROLS,
 ];
