@@ -7,6 +7,12 @@ import { mergeAndRankSuggestions } from "../engine/merge.js";
 import type { Category, Goals, LanguageOption, Suggestion } from "../types.js";
 import { sha256, suggestionId } from "../utils/hash.js";
 import {
+  IncrementalTracker,
+  hashParagraph,
+  type ParagraphDiff,
+} from "../utils/incremental-check.js";
+import { HealthGate, LruCache } from "../utils/perf-cache.js";
+import {
   isInDictionary,
   splitParagraphs,
   type TextParagraph,
@@ -212,9 +218,21 @@ export class RulesChecker {
   private paraCache = new Map<string, RelativeSuggestion[]>();
   private readonly maxParaCache = 3000;
 
-  // Full text cache: `${lang}:${sha256(fullText)}` -> Suggestion[]
+  // Full text cache: requestKey -> LT-only Suggestion[]
   private docCache = new Map<string, Suggestion[]>();
   private readonly maxDocCache = 200;
+
+  // Style-rule results are a pure function of text + goals + dictionary.
+  // Caching them alongside the LT results makes a warm unchanged check skip
+  // every regex/document-context pass, which dominates long-document checks.
+  private styleCache = new LruCache<string, Suggestion[]>(200);
+
+  // Short-lived health memo so we do not ping /v2/languages on every check.
+  private healthGate = new HealthGate(1500);
+
+  // Per-document paragraph snapshots drive incremental re-checking. Baselines
+  // are committed only for successful, non-cancelled checks.
+  private incremental = new IncrementalTracker(128);
 
   constructor(opts?: { ltHost?: string; ltPort?: number; ltDir?: string }) {
     this.ltHost = opts?.ltHost ?? SERVER_CONFIG.ltHost;
@@ -391,6 +409,8 @@ export class RulesChecker {
   clearCaches(): void {
     this.paraCache.clear();
     this.docCache.clear();
+    this.styleCache.clear();
+    this.incremental.reset();
   }
 
   private getParaCache(key: string): RelativeSuggestion[] | undefined {
@@ -430,6 +450,7 @@ export class RulesChecker {
   private async queryLanguageTool(
     text: string,
     language: LanguageOption,
+    signal?: AbortSignal,
   ): Promise<LtMatch[]> {
     const form = new URLSearchParams();
     form.set("text", text);
@@ -441,26 +462,24 @@ export class RulesChecker {
     form.set("disabledRules", DISABLED_RULES);
     form.set("disabledCategories", DISABLED_CATEGORIES);
 
+    const options = {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: form.toString(),
+      dispatcher: this.agent,
+      ...(signal ? { signal } : {}),
+    } as const;
+
     let res: Awaited<ReturnType<typeof undiciFetch>>;
     try {
-      res = await undiciFetch(`${this.ltUrl}/v2/check`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/x-www-form-urlencoded",
-        },
-        body: form.toString(),
-        dispatcher: this.agent,
-      });
-    } catch {
+      res = await undiciFetch(`${this.ltUrl}/v2/check`, options);
+    } catch (err) {
+      // An abort is intentional (stale/cancelled check) and must not be retried.
+      if (signal?.aborted) throw err;
       // Retry once in case a keep-alive socket was closed by LanguageTool
-      res = await undiciFetch(`${this.ltUrl}/v2/check`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/x-www-form-urlencoded",
-        },
-        body: form.toString(),
-        dispatcher: this.agent,
-      });
+      res = await undiciFetch(`${this.ltUrl}/v2/check`, options);
     }
 
     if (!res.ok) {
@@ -537,13 +556,14 @@ export class RulesChecker {
   private async checkUncachedBatch(
     batchParas: TextParagraph[],
     language: LanguageOption,
+    signal?: AbortSignal,
   ): Promise<Map<number, RelativeSuggestion[]>> {
     const result = new Map<number, RelativeSuggestion[]>();
     if (batchParas.length === 0) return result;
 
     if (batchParas.length === 1) {
       const p = batchParas[0];
-      const matches = await this.queryLanguageTool(p.text, language);
+      const matches = await this.queryLanguageTool(p.text, language, signal);
       const rel = this.toRelativeSuggestions(p.text, matches);
       this.setParaCache(`${language}:${sha256(p.text)}`, rel);
       result.set(p.index, rel);
@@ -567,7 +587,7 @@ export class RulesChecker {
       ranges.push({ para: p, relStart, relEnd });
     }
 
-    const matches = await this.queryLanguageTool(joined, language);
+    const matches = await this.queryLanguageTool(joined, language, signal);
 
     // Initialize empty arrays for every paragraph in the batch
     for (const r of ranges) {
@@ -600,13 +620,49 @@ export class RulesChecker {
     return result;
   }
 
+  /**
+   * Cache key covering every input that affects the merged result. Including
+   * goals and dictionary prevents a stale style result when a client changes
+   * goals without changing the text.
+   */
+  private requestKey(params: {
+    text: string;
+    language?: LanguageOption;
+    goals?: Goals;
+    dictionary?: string[];
+  }): string {
+    const goals = params.goals ? JSON.stringify(params.goals) : "";
+    const dict = [...(params.dictionary ?? [])].sort().join("\u0000");
+    return `${params.language ?? "auto"}:${sha256(
+      `${params.text}\u0000${goals}\u0000${dict}`,
+    )}`;
+  }
+
+  /** Internal counters exposed for the speed benchmark and tests. */
+  getCacheStats(): {
+    style: ReturnType<LruCache<string, Suggestion[]>["getStats"]>;
+    documents: number;
+  } {
+    return {
+      style: this.styleCache.getStats(),
+      documents: this.incremental.size,
+    };
+  }
+
   async check(params: {
     text: string;
     language?: LanguageOption;
     goals?: Goals;
     dictionary?: string[];
     visibleRange?: { start: number; end: number };
+    /** Enables per-document incremental diffing and stale-check cancellation. */
+    documentId?: string;
+    /** Aborts the work when the client disconnects or a newer check supersedes it. */
+    signal?: AbortSignal;
   }): Promise<Suggestion[]> {
+    const { signal } = params;
+    if (signal?.aborted) throw cancelledError();
+
     const text = params.text;
     const language = params.language ?? "auto";
     const dictSet = new Set(
@@ -619,14 +675,22 @@ export class RulesChecker {
       return [];
     }
 
-    const styleSuggestions = runStyleRules({
-      text,
-      goals: params.goals,
-      dictionary: params.dictionary,
-    });
+    const key = this.requestKey(params);
 
-    const docKey = `${language}:${sha256(text)}`;
-    const docHit = this.getDocCache(docKey);
+    // Style suggestions are pure for a given (text, goals, dictionary). Caching
+    // them next to the LT result lets a warm check skip every regex pass, which
+    // is the dominant local cost on a 10,000-word document.
+    let styleSuggestions = this.styleCache.get(key);
+    if (!styleSuggestions) {
+      styleSuggestions = runStyleRules({
+        text,
+        goals: params.goals,
+        dictionary: params.dictionary,
+      });
+      if (!signal?.aborted) this.styleCache.set(key, styleSuggestions);
+    }
+
+    const docHit = this.getDocCache(key);
     if (docHit) {
       const filteredLt = docHit.filter(
         (s) => !isInDictionary(s.original, dictSet),
@@ -634,21 +698,37 @@ export class RulesChecker {
       return mergeAndRankSuggestions(filteredLt, styleSuggestions);
     }
 
-    // Ensure LanguageTool is running (handles restart if needed)
-    if (!(await this.isHealthy())) {
+    // Ensure LanguageTool is running (handles restart if needed). The health
+    // gate avoids a /v2/languages round-trip on every single check.
+    const healthy = await this.healthGate.ensure(language, () =>
+      this.isHealthy(),
+    );
+    if (!healthy) {
       await this.start();
+      this.healthGate.markHealthy();
     }
+    if (signal?.aborted) throw cancelledError();
 
     const paragraphs = splitParagraphs(text);
     if (paragraphs.length === 0) {
       return styleSuggestions;
     }
 
+    // Incremental: with a documentId, compute exactly which paragraphs are new
+    // since the last successful check of that document. The content-addressed
+    // paragraph cache below still resolves unchanged paragraphs (it is shared
+    // across documents), but this diff is what decides whether a check is a
+    // cold long-document check that should use the visibleRange fast path.
+    let diff: ParagraphDiff | undefined;
+    if (params.documentId && this.incremental.has(params.documentId)) {
+      diff = this.incremental.diff(params.documentId, paragraphs);
+    }
+
     const resolvedByIndex = new Map<number, RelativeSuggestion[]>();
     const uncached: TextParagraph[] = [];
 
     for (const p of paragraphs) {
-      const pKey = `${language}:${sha256(p.text)}`;
+      const pKey = `${language}:${hashParagraph(p.text)}`;
       const cached = this.getParaCache(pKey);
       if (cached) {
         resolvedByIndex.set(p.index, cached);
@@ -657,10 +737,15 @@ export class RulesChecker {
       }
     }
 
+    // The number of genuinely new paragraphs (not merely cache misses) decides
+    // whether visibleRange prioritisation is worthwhile.
+    const newParagraphCount = diff ? diff.changed.length : uncached.length;
+
     let partialResult = false;
     if (uncached.length > 0) {
       const runBatches = async (paras: TextParagraph[]): Promise<void> => {
         if (paras.length === 0) return;
+        if (signal?.aborted) throw cancelledError();
         // LT runs a lean 8-thread pool; keep one batch per thread so a cold
         // 1,000-word document finishes in well under 300 ms.
         const workers = Math.min(8, paras.length);
@@ -670,7 +755,9 @@ export class RulesChecker {
           batches.push(paras.slice(i, i + batchSize));
         }
         const results = await Promise.all(
-          batches.map((b) => this.checkUncachedBatch(b, language)),
+          batches.map((b) =>
+            this.checkUncachedBatch(b, language, signal),
+          ),
         );
         for (const map of results) {
           for (const [idx, rels] of map.entries()) resolvedByIndex.set(idx, rels);
@@ -678,7 +765,7 @@ export class RulesChecker {
       };
 
       const range = params.visibleRange;
-      if (range && uncached.length > 6) {
+      if (range && newParagraphCount > 6) {
         // On a cold, long document the extension sends the visible character
         // range. Check those paragraphs (plus immediate neighbours) first and
         // return immediately; the rest warm the paragraph cache in the
@@ -704,6 +791,8 @@ export class RulesChecker {
         await runBatches(uncached);
       }
     }
+
+    if (signal?.aborted) throw cancelledError();
 
     const allSuggestions: Suggestion[] = [];
     for (const p of paragraphs) {
@@ -731,11 +820,26 @@ export class RulesChecker {
 
     // A visible-range response is intentionally partial; caching it as the full
     // document would hide the deferred suggestions on the next identical check.
-    if (!partialResult) this.setDocCache(docKey, allSuggestions);
+    if (!partialResult) this.setDocCache(key, allSuggestions);
+
+    // Commit the incremental baseline only for a completed, non-cancelled
+    // check so a stale request never marks un-checked text as "seen".
+    if (params.documentId) {
+      this.incremental.commit(
+        params.documentId,
+        diff ?? paragraphs.map((p) => hashParagraph(p.text)),
+      );
+    }
 
     const filteredLt = allSuggestions.filter(
       (s) => !isInDictionary(s.original, dictSet),
     );
     return mergeAndRankSuggestions(filteredLt, styleSuggestions);
   }
+}
+
+function cancelledError(): Error {
+  const err = new Error("Check cancelled");
+  err.name = "AbortError";
+  return err;
 }
