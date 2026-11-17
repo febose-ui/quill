@@ -518,3 +518,38 @@ style nits.
 - **R8 privacy/folder rules** — verify no network/AI/telemetry, no secrets, no
   out-of-repo access, no folder-rule violations in any shipped source.
   Report `docs/BUGS-privacy.md`.
+
+---
+
+## 2026-11-17 — five-lane "make it genuinely good" pass (lead plan)
+
+Owner: lead (this session). Branch: `quill-v2`. Engine work stays in
+`/Users/ops/quill-engine` (branch `engine`, HEAD `97853f3`); UI/app work stays
+in `/Users/ops/quill`. Engine enters this repo only via `git merge engine`.
+
+Five parallel lanes, disjoint files:
+
+1. **Engine accuracy** (engine repo): grow the eval corpus past 204 items
+   (grammar, spelling, punctuation, agreement, word choice, clarity, tone,
+   student essays); raise precision/recall on the weakest categories with no
+   regression; before/after table in `docs/engine/EVALS.md`.
+2. **Engine speed** (engine repo): instrument short/2k/10k-word latency,
+   time-to-first-underline and memory; ship incremental paragraph re-check,
+   caching and stale-check cancellation; first underline < 150 ms on a
+   paragraph edit; record numbers in `docs/engine/EVALS.md`.
+3. **Extension UI** (UI repo): calm, fast underlines / cards / side panel —
+   consistent spacing and type, keyboard accept/dismiss, ignore everywhere,
+   undo after accept, dark mode, no layout jumps; before/after screenshots.
+4. **Site adapters** (UI repo): Gmail, Docs, textarea, contenteditable
+   (Notion/Outlook style), long documents; fix underline drift, lost
+   cursor/selection and text corruption; an e2e test per fix.
+5. **Integration + Mac** (UI repo): verify the merged tree, full suite,
+   Mac shortcut/panels/permissions, both builds, Rust checks, headless
+   smoke test; merge `quill-v2` into `main`; update the STATUS docs and
+   `FINAL_REPORT.md`.
+
+Rules: one heavy command (build/typecheck/test) at a time across all lanes;
+`NODE_OPTIONS=--max-old-space-size=3072`; wait if free RAM < 20%. No force
+push, no history rewrite, no secrets. Fast model is Claude Haiku 5.5;
+hard rewrites use Opus 5.5; never Grok 4.20. Anything needing the owner
+goes in the final report's Owner section.
