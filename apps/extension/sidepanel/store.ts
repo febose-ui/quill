@@ -15,6 +15,7 @@ import type {
   WritingGoals,
 } from '@quill/core';
 import type { Message } from '@quill/extension/shared/messages';
+import { humanizeText, type HumanizeResult } from '@quill/core/humanize';
 import type { SendMessage } from './messages';
 
 /** Categories shown as issue filters, plus the "all" pseudo-category. */
@@ -31,6 +32,12 @@ export type CategoryFilter = Category | 'all';
 
 /** The single literal shown wherever an AI feature would appear. */
 export const AI_NOT_CONNECTED = 'AI not connected';
+
+/** Outcome of the most recent "Make it sound human" action, shown in the panel. */
+export interface HumanizeStatus {
+  changed: boolean;
+  changeCount: number;
+}
 
 export interface SidepanelState {
   /**
@@ -54,6 +61,8 @@ export interface SidepanelStoreOptions {
   editorDebounceMs?: number;
   /** Invoked when the user accepts a fix; the panel cannot edit the editor. */
   onAccept?: (issue: Issue, value: string | undefined) => void;
+  /** Injectable offline transformer; defaults to the core humanize function. */
+  humanizeText?: (text: string) => HumanizeResult;
 }
 
 export interface SidepanelStore {
@@ -78,6 +87,10 @@ export interface SidepanelStore {
   ignoreIssueEverywhere(issue: Issue): void;
   /** Restore an accepted issue locally and ask for the text to be reverted. */
   restoreIssue(issue: Issue, value: string, index: number): void;
+  /** Rewrite the whole document and report what the offline transformer did. */
+  humanizeDocument(): Promise<HumanizeStatus>;
+  /** Restore the document to the text from before the last humanize. */
+  undoHumanize(): Promise<void>;
   /** Cancel any queued automatic check (e.g. when the panel is torn down). */
   dispose(): void;
 }
@@ -125,6 +138,9 @@ function sameIssue(a: Issue, b: Issue): boolean {
  */
 export function createSidepanelStore(options: SidepanelStoreOptions): SidepanelStore {
   const { send, onAccept } = options;
+  const humanize = options.humanizeText ?? humanizeText;
+  /** Text before/after the last humanize, kept for a verified whole-doc undo. */
+  let humanizeSnapshot: { previousText: string; newText: string } | null = null;
   const editorDebounceMs =
     typeof options.editorDebounceMs === 'number' && options.editorDebounceMs >= 0
       ? options.editorDebounceMs
@@ -299,6 +315,8 @@ export function createSidepanelStore(options: SidepanelStoreOptions): SidepanelS
     // and cancels any queued automatic check.
     manualOverride = true;
     cancelEditorCheck();
+    // Taking manual control of the text invalidates any remembered rewrite.
+    humanizeSnapshot = null;
     state = { ...state, text };
     notify();
   }
@@ -395,6 +413,46 @@ export function createSidepanelStore(options: SidepanelStoreOptions): SidepanelS
     notify();
   }
 
+  /**
+   * Run the offline rule-based rewrite over the whole panel text. Nothing
+   * leaves the device. When the text changed we remember both versions so undo
+   * can ask the content script to restore the exact original, and dispatch one
+   * REPLACE_DOCUMENT carrying the expected text for a safe, verified apply.
+   */
+  async function humanizeDocument(): Promise<HumanizeStatus> {
+    const previousText = state.text;
+    let result: HumanizeResult;
+    try {
+      result = humanize(previousText);
+    } catch {
+      return { changed: false, changeCount: 0 };
+    }
+
+    const changeCount = Array.isArray(result?.changes) ? result.changes.length : 0;
+    const status: HumanizeStatus = { changed: result?.changed === true, changeCount };
+    if (status.changed && typeof result?.text === 'string') {
+      humanizeSnapshot = { previousText, newText: result.text };
+      await dispatch({
+        type: 'REPLACE_DOCUMENT',
+        expectedText: previousText,
+        text: result.text,
+      });
+    }
+    return status;
+  }
+
+  /** Dispatch the inverse REPLACE_DOCUMENT and forget the remembered rewrite. */
+  async function undoHumanize(): Promise<void> {
+    const snapshot = humanizeSnapshot;
+    if (!snapshot) return;
+    humanizeSnapshot = null;
+    await dispatch({
+      type: 'REPLACE_DOCUMENT',
+      expectedText: snapshot.newText,
+      text: snapshot.previousText,
+    });
+  }
+
   return {
     getState: () => state,
     subscribe(listener) {
@@ -413,9 +471,12 @@ export function createSidepanelStore(options: SidepanelStoreOptions): SidepanelS
     ignoreIssue,
     ignoreIssueEverywhere,
     restoreIssue,
+    humanizeDocument,
+    undoHumanize,
     dispose() {
       cancelEditorCheck();
       pendingChecks.clear();
+      humanizeSnapshot = null;
     },
   };
 }

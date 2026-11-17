@@ -22,7 +22,8 @@
     "./goals": "./goals/index.ts",
     "./insights": "./insights/index.ts",
     "./grammar/advanced": "./grammar/advanced/index.ts",
-    "./ai-detection": "./ai-detection/index.ts"
+    "./ai-detection": "./ai-detection/index.ts",
+    "./humanize": "./humanize/index.ts"
   },
   "scripts": {
     "test": "vitest run --config ../../vitest.config.ts"

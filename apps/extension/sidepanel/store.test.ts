@@ -12,12 +12,20 @@ import {
   weeklyWordTotal,
 } from './store';
 
+interface HumanizeFake {
+  text: string;
+  changed: boolean;
+  changes: Array<{ id: string; label: string; detail: string }>;
+}
+
 interface HarnessOptions {
   goals?: WritingGoals;
   insights?: InsightsPayload | null;
   issues?: Issue[];
   analytics?: AnalyticsSummary | null;
   editorDebounceMs?: number;
+  initialText?: string;
+  humanizeText?: (text: string) => HumanizeFake;
 }
 
 function setup(options: HarnessOptions = {}) {
@@ -53,7 +61,9 @@ function setup(options: HarnessOptions = {}) {
   const store = createSidepanelStore({
     send,
     initialGoals: options.goals ?? sampleGoals,
+    initialText: options.initialText,
     editorDebounceMs: options.editorDebounceMs,
+    humanizeText: options.humanizeText,
     onAccept: (issue, value) => accepted.push({ issue, value }),
   });
   return { store, sent, accepted };
@@ -367,6 +377,74 @@ describe('CHECK_RESULT correlation', () => {
     const { store } = setup();
     store.handleMessage({ type: 'CHECK_RESULT', requestId: 'r1', issues: sampleIssues });
     expect(store.getState().issues).toEqual(sampleIssues);
+  });
+});
+
+describe('humanize document', () => {
+  const change = { id: 'c1', label: 'Rewrite', detail: 'A rewrite' };
+
+  it('dispatches REPLACE_DOCUMENT with the expected text and remembers an undo', async () => {
+    const { store, sent } = setup({
+      initialText: 'old text',
+      humanizeText: () => ({ text: 'new text', changed: true, changes: [change] }),
+    });
+
+    await expect(store.humanizeDocument()).resolves.toEqual({ changed: true, changeCount: 1 });
+    expect(sent).toContainEqual({
+      type: 'REPLACE_DOCUMENT',
+      expectedText: 'old text',
+      text: 'new text',
+    });
+    // The panel text is not mutated locally; the content script owns the editor.
+    expect(store.getState().text).toBe('old text');
+
+    await store.undoHumanize();
+    expect(sent).toContainEqual({
+      type: 'REPLACE_DOCUMENT',
+      expectedText: 'new text',
+      text: 'old text',
+    });
+  });
+
+  it('reports a zero-change status without dispatching when nothing changed', async () => {
+    const { store, sent } = setup({
+      initialText: 'clean text',
+      humanizeText: (text) => ({ text, changed: false, changes: [] }),
+    });
+
+    await expect(store.humanizeDocument()).resolves.toEqual({ changed: false, changeCount: 0 });
+    expect(sent.filter((message) => message.type === 'REPLACE_DOCUMENT')).toHaveLength(0);
+  });
+
+  it('counts every reported change in the returned status', async () => {
+    const { store } = setup({
+      initialText: 'first',
+      humanizeText: () => ({
+        text: 'second',
+        changed: true,
+        changes: [change, { ...change, id: 'c2' }],
+      }),
+    });
+
+    await expect(store.humanizeDocument()).resolves.toEqual({ changed: true, changeCount: 2 });
+  });
+
+  it('does not dispatch for undo without a remembered rewrite', async () => {
+    const { store, sent } = setup();
+    await store.undoHumanize();
+    expect(sent.filter((message) => message.type === 'REPLACE_DOCUMENT')).toHaveLength(0);
+  });
+
+  it('a second undo is a no-op', async () => {
+    const { store, sent } = setup({
+      initialText: 'a',
+      humanizeText: () => ({ text: 'b', changed: true, changes: [change] }),
+    });
+    await store.humanizeDocument();
+    await store.undoHumanize();
+    await store.undoHumanize();
+
+    expect(sent.filter((message) => message.type === 'REPLACE_DOCUMENT')).toHaveLength(2);
   });
 });
 

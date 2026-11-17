@@ -409,6 +409,67 @@ describe('content controller', () => {
     expect(textarea.value).toBe('teh cat');
   });
 
+  it('applies REPLACE_DOCUMENT to the active textarea when its text matches', () => {
+    const textarea = makeTextarea('teh cat');
+    const inputEvents: Event[] = [];
+    textarea.addEventListener('input', (event) => inputEvents.push(event));
+    start();
+    textarea.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+
+    deliver({ type: 'REPLACE_DOCUMENT', expectedText: 'teh cat', text: 'the cat' });
+
+    expect(textarea.value).toBe('the cat');
+    expect(inputEvents).toHaveLength(1);
+  });
+
+  it('applies REPLACE_DOCUMENT to the active contenteditable when its text matches', () => {
+    const editor = makeContentEditable('teh cat');
+    const inputEvents: Event[] = [];
+    editor.addEventListener('input', (event) => inputEvents.push(event));
+    start();
+    editor.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+
+    deliver({ type: 'REPLACE_DOCUMENT', expectedText: 'teh cat', text: 'the cat' });
+
+    expect(editor.textContent).toBe('the cat');
+    expect(inputEvents).toHaveLength(1);
+  });
+
+  it('does nothing for REPLACE_DOCUMENT when the field text has drifted', () => {
+    const textarea = makeTextarea('teh cat');
+    const inputEvents: Event[] = [];
+    textarea.addEventListener('input', (event) => inputEvents.push(event));
+    start();
+    textarea.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+
+    deliver({ type: 'REPLACE_DOCUMENT', expectedText: 'stale text', text: 'the cat' });
+
+    expect(textarea.value).toBe('teh cat');
+    expect(inputEvents).toHaveLength(0);
+  });
+
+  it('does nothing for REPLACE_DOCUMENT when there is no active field', () => {
+    start();
+    expect(() =>
+      deliver({ type: 'REPLACE_DOCUMENT', expectedText: 'anything', text: 'new' }),
+    ).not.toThrow();
+  });
+
+  it('removes the REPLACE_DOCUMENT listener on stop()', () => {
+    const textarea = makeTextarea('teh cat');
+    start();
+    textarea.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    const captured = [...listeners];
+
+    stop();
+    expect(listeners).toHaveLength(0);
+
+    captured.forEach((listener) =>
+      listener({ type: 'REPLACE_DOCUMENT', expectedText: 'teh cat', text: 'the cat' }),
+    );
+    expect(textarea.value).toBe('teh cat');
+  });
+
   it('restores the original text for UNDO_REPLACEMENT when the replacement still matches', () => {
     const textarea = makeTextarea('teh cat');
     focusAndCache(textarea);

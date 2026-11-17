@@ -76,6 +76,11 @@ export type Message =
       end: number;
       value: string;
     }
+  /**
+   * Replace the active editor's entire text. The content script only applies it
+   * when the field still reads `expectedText`, so a stale rewrite is ignored.
+   */
+  | { type: 'REPLACE_DOCUMENT'; expectedText: string; text: string }
   | { type: 'AI_STATUS'; connected: false; label: 'AI not connected' };
 
 /** Narrowing helper that works across extension contexts. */

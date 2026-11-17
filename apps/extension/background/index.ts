@@ -15,6 +15,8 @@
  *   INSIGHTS_REQUEST -> INSIGHTS_RESULT (real offline engine + core modules,
  *                      with a finite persisted analytics summary attached)
  *   APPLY_REPLACEMENT -> forwarded to the sender's tab, or the active tab (no reply body)
+ *   UNDO_REPLACEMENT -> forwarded to the sender's tab, or the active tab (no reply body)
+ *   REPLACE_DOCUMENT -> forwarded to the sender's tab, or the active tab (no reply body)
  *   ADD_WORD         -> SETTINGS_RESULT (persisted to personalDictionary)
  *   IGNORE_ISSUE     -> no reply body   (ruleId + original text remembered in memory)
  *   EDITOR_TEXT      -> no reply body   (mirrored to all local extension pages)
@@ -653,6 +655,7 @@ export function createBackground(options: BackgroundOptions): BackgroundControll
 
       case 'APPLY_REPLACEMENT':
       case 'UNDO_REPLACEMENT':
+      case 'REPLACE_DOCUMENT':
         await forwardToActiveTab(message, sender?.tab?.id);
         return undefined;
 

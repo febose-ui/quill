@@ -359,6 +359,60 @@ describe('APPLY_REPLACEMENT', () => {
   });
 });
 
+describe('REPLACE_DOCUMENT', () => {
+  const replacement: Message = {
+    type: 'REPLACE_DOCUMENT',
+    expectedText: 'the the cat',
+    text: 'the cat',
+  };
+
+  it('forwards the message to the active tab through the injected tabs port', async () => {
+    const query = vi.fn(() => Promise.resolve([{ id: 42 }]));
+    const sendMessage = vi.fn(() => Promise.resolve());
+    const background = createBackground({
+      storage: createMemoryStorage(),
+      tabs: { query, sendMessage },
+    });
+
+    await expect(background.handle(replacement)).resolves.toBeUndefined();
+    expect(query).toHaveBeenCalledWith({ active: true, currentWindow: true });
+    expect(sendMessage).toHaveBeenCalledWith(42, replacement);
+  });
+
+  it('targets the originating sender tab and has no reply body', async () => {
+    const query = vi.fn(() => Promise.resolve([{ id: 99 }]));
+    const sendMessage = vi.fn(() => Promise.resolve());
+    const background = createBackground({
+      storage: createMemoryStorage(),
+      tabs: { query, sendMessage },
+    });
+
+    await expect(background.handle(replacement, { tab: { id: 7 } })).resolves.toBeUndefined();
+    expect(sendMessage).toHaveBeenCalledWith(7, replacement);
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it('does nothing when there is no tab and never throws on port errors', async () => {
+    const sendMessage = vi.fn(() => Promise.resolve());
+    const noTab = createBackground({
+      storage: createMemoryStorage(),
+      tabs: { query: () => Promise.resolve([]), sendMessage },
+    });
+    await expect(noTab.handle(replacement)).resolves.toBeUndefined();
+    expect(sendMessage).not.toHaveBeenCalled();
+
+    const broken = createBackground({
+      storage: createMemoryStorage(),
+      tabs: {
+        query: () => Promise.reject(new Error('no tabs permission')),
+        sendMessage,
+      },
+    });
+    await expect(broken.handle(replacement)).resolves.toBeUndefined();
+    expect(sendMessage).not.toHaveBeenCalled();
+  });
+});
+
 describe('ignored issues', () => {
   it('remembers a ruleId/range pair and filters that issue from checks', async () => {
     vi.useFakeTimers();

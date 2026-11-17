@@ -583,6 +583,37 @@ body {
   opacity: 0.6;
   cursor: default;
 }
+
+/* Whole-document humanize action: quiet, secondary treatment beside the
+   primary rewrite button. */
+.quill-humanize-run {
+  padding: 5px 10px;
+  border: 1px solid var(--quill-accent);
+  border-radius: var(--quill-radius-sm);
+  background: var(--quill-accent-soft);
+  color: var(--quill-accent);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--quill-text-sm);
+}
+.quill-humanize-undo-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+.quill-humanize-undo-row[hidden] {
+  display: none;
+}
+.quill-humanize-undo {
+  padding: var(--quill-space-1) var(--quill-space-2);
+  border: 1px solid var(--quill-border-strong);
+  border-radius: var(--quill-radius-sm);
+  background: var(--quill-surface);
+  color: var(--quill-text);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--quill-text-sm);
+}
 .quill-ai-note {
   min-height: 44px;
   padding: 10px;

@@ -8,12 +8,19 @@ import type {
   WritingGoals,
 } from '@quill/core';
 import type { Provider } from '@quill/core/ai/Provider';
+import { HUMANIZE_DISCLAIMER } from '@quill/core/humanize';
 import { DEFAULT_SETTINGS, type Message } from '@quill/extension/shared/messages';
 import { sampleAnalytics, sampleGoals, sampleInsights, sampleIssues } from './fixtures';
 import type { SendMessage } from './messages';
 import { prioritizeIssues } from './smart';
 import { createSidepanelStore } from './store';
 import { renderSidepanel } from './ui';
+
+interface HumanizeFake {
+  text: string;
+  changed: boolean;
+  changes: Array<{ id: string; label: string; detail: string }>;
+}
 
 interface HarnessOptions {
   goals?: WritingGoals;
@@ -23,6 +30,7 @@ interface HarnessOptions {
   editorDebounceMs?: number;
   rewriteProvider?: Provider;
   initialText?: string;
+  humanizeText?: (text: string) => HumanizeFake;
 }
 
 function setup(options: HarnessOptions = {}) {
@@ -59,6 +67,7 @@ function setup(options: HarnessOptions = {}) {
     initialGoals: options.goals ?? sampleGoals,
     initialText: options.initialText,
     editorDebounceMs: options.editorDebounceMs,
+    humanizeText: options.humanizeText,
   });
   const root = document.createElement('div');
   document.body.append(root);
@@ -763,6 +772,87 @@ describe('renderSidepanel', () => {
       must<HTMLTextAreaElement>(root, '#quill-text').dispatchEvent(new Event('input'));
       expect(must(root, '#quill-rewrite-result').textContent).toContain('Ready to suggest');
       expect(must(root, '#quill-rewrite-result').getAttribute('data-state')).toBe('idle');
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('renders the humanize action and an initially hidden undo button', () => {
+    const { root, cleanup } = setup();
+    try {
+      const button = must<HTMLButtonElement>(root, '#quill-humanize-run');
+      expect(button.textContent).toBe('Make it sound human');
+      expect(button.type).toBe('button');
+      const row = must<HTMLElement>(root, '#quill-humanize-undo-row');
+      expect(row.hidden).toBe(true);
+      expect(must(root, '#quill-humanize-undo').textContent).toBe('Undo');
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('shows the change count and exact disclaimer, and offers undo, after humanizing', async () => {
+    const change = { id: 'c1', label: 'Rewrite', detail: 'A rewrite' };
+    const { root, sent, cleanup } = setup({
+      initialText: 'old text',
+      humanizeText: () => ({ text: 'new text', changed: true, changes: [change] }),
+    });
+    try {
+      must<HTMLButtonElement>(root, '#quill-humanize-run').click();
+      await flush();
+
+      const result = must(root, '#quill-rewrite-result');
+      expect(result.textContent).toContain('1 change');
+      expect(result.textContent).toContain(HUMANIZE_DISCLAIMER);
+      expect(must<HTMLElement>(root, '#quill-humanize-undo-row').hidden).toBe(false);
+      expect(sent).toContainEqual({
+        type: 'REPLACE_DOCUMENT',
+        expectedText: 'old text',
+        text: 'new text',
+      });
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('dispatches the inverse REPLACE_DOCUMENT and hides undo when Undo is clicked', async () => {
+    const change = { id: 'c1', label: 'Rewrite', detail: 'A rewrite' };
+    const { root, sent, cleanup } = setup({
+      initialText: 'old text',
+      humanizeText: () => ({ text: 'new text', changed: true, changes: [change] }),
+    });
+    try {
+      must<HTMLButtonElement>(root, '#quill-humanize-run').click();
+      await flush();
+
+      must<HTMLButtonElement>(root, '#quill-humanize-undo').click();
+      await flush();
+
+      expect(sent).toContainEqual({
+        type: 'REPLACE_DOCUMENT',
+        expectedText: 'new text',
+        text: 'old text',
+      });
+      expect(must<HTMLElement>(root, '#quill-humanize-undo-row').hidden).toBe(true);
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('shows a zero-change status and no undo when the text is already human', async () => {
+    const { root, sent, cleanup } = setup({
+      initialText: 'clean text',
+      humanizeText: (text) => ({ text, changed: false, changes: [] }),
+    });
+    try {
+      must<HTMLButtonElement>(root, '#quill-humanize-run').click();
+      await flush();
+
+      const result = must(root, '#quill-rewrite-result');
+      expect(result.textContent).toContain('No changes needed');
+      expect(result.textContent).toContain(HUMANIZE_DISCLAIMER);
+      expect(must<HTMLElement>(root, '#quill-humanize-undo-row').hidden).toBe(true);
+      expect(sent.filter((message) => message.type === 'REPLACE_DOCUMENT')).toHaveLength(0);
     } finally {
       cleanup();
     }

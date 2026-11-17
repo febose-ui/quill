@@ -8,6 +8,7 @@
  * `Provider` is used, and it is injectable.
  */
 import type { Issue, ScoreSet, WritingGoals } from '@quill/core';
+import { HUMANIZE_DISCLAIMER } from '@quill/core/humanize';
 import type { Provider } from '@quill/core/ai/Provider';
 import { describeGoals } from '@quill/core/goals';
 import {
@@ -306,7 +307,10 @@ export function renderSidepanel(
   text.id = 'quill-text';
   text.placeholder = 'Paste the text you want Quill to check…';
   text.rows = 4;
-  text.addEventListener('input', () => store.setText(text.value));
+  text.addEventListener('input', () => {
+    clearHumanizeStatus();
+    store.setText(text.value);
+  });
   const checkButton = element('button', 'quill-check-button', 'Check text');
   checkButton.type = 'button';
   checkButton.id = 'quill-check-button';
@@ -658,7 +662,10 @@ export function renderSidepanel(
   const toneButton = element('button', 'quill-rewrite-tone', 'Describe tone');
   toneButton.type = 'button';
   toneButton.id = 'quill-rewrite-tone';
-  rewriteActions.append(runButton, toneButton);
+  const humanizeButton = element('button', 'quill-humanize-run', 'Make it sound human');
+  humanizeButton.type = 'button';
+  humanizeButton.id = 'quill-humanize-run';
+  rewriteActions.append(runButton, toneButton, humanizeButton);
   rewrite.append(rewriteActions);
 
   const rewriteResult = element('div', 'quill-ai-note', REWRITE_PLACEHOLDER);
@@ -666,15 +673,44 @@ export function renderSidepanel(
   rewriteResult.dataset.state = 'idle';
   rewriteResult.setAttribute('aria-live', 'polite');
   rewrite.append(rewriteResult);
+
+  // Undo row for the whole-document rewrite. Kept in the DOM and only toggled
+  // with `hidden` so showing it never shifts the sections below it.
+  const humanizeUndoRow = element('div', 'quill-humanize-undo-row');
+  humanizeUndoRow.id = 'quill-humanize-undo-row';
+  humanizeUndoRow.hidden = true;
+  const humanizeUndoButton = element('button', 'quill-humanize-undo', 'Undo');
+  humanizeUndoButton.type = 'button';
+  humanizeUndoButton.id = 'quill-humanize-undo';
+  humanizeUndoRow.append(humanizeUndoButton);
+  rewrite.append(humanizeUndoRow);
   panel.append(rewrite);
 
   let rewriteSeq = 0;
   let rewriteBusy = false;
   let lastRewriteText = store.getState().text;
+  /** True while the result area is showing the humanize status, not a provider rewrite. */
+  let humanizeShown = false;
 
   function setRewriteResult(state: string, message: string): void {
     rewriteResult.dataset.state = state;
     rewriteResult.textContent = message;
+  }
+
+  /** Render the humanize outcome in the shared result area; toggle its undo. */
+  function showHumanizeStatus(changed: boolean, changeCount: number): void {
+    const summary = changed
+      ? `Made ${changeCount} change${changeCount === 1 ? '' : 's'}.`
+      : 'No changes needed.';
+    setRewriteResult(changed ? 'success' : 'idle', `${summary} ${HUMANIZE_DISCLAIMER}`);
+    humanizeUndoRow.hidden = !changed;
+    humanizeShown = true;
+  }
+
+  function clearHumanizeStatus(): void {
+    humanizeShown = false;
+    humanizeUndoRow.hidden = true;
+    setRewriteResult('idle', REWRITE_PLACEHOLDER);
   }
 
   function setRewriteBusy(busy: boolean): void {
@@ -716,6 +752,15 @@ export function renderSidepanel(
   });
   toneButton.addEventListener('click', () => {
     void runRewrite('tone');
+  });
+  humanizeButton.addEventListener('click', () => {
+    void store.humanizeDocument().then((status) => {
+      showHumanizeStatus(status.changed, status.changeCount);
+    });
+  });
+  humanizeUndoButton.addEventListener('click', () => {
+    void store.undoHumanize();
+    clearHumanizeStatus();
   });
 
   function paint(state: SidepanelState): void {
@@ -821,12 +866,13 @@ export function renderSidepanel(
     currentIssues = shown;
     renderIssueList();
 
-    // A new text invalidates any in-flight or displayed rewrite result.
+    // A new text invalidates any in-flight or displayed rewrite result. A
+    // humanize-driven text change must keep its own status message visible.
     if (state.text !== lastRewriteText) {
       lastRewriteText = state.text;
       rewriteSeq += 1;
       setRewriteBusy(false);
-      setRewriteResult('idle', REWRITE_PLACEHOLDER);
+      if (!humanizeShown) setRewriteResult('idle', REWRITE_PLACEHOLDER);
     }
   }
 

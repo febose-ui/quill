@@ -256,6 +256,33 @@ function undoReplacementFromMessage(message: Extract<Message, { type: 'UNDO_REPL
   applyReplacement(field, issue.original, target);
 }
 
+/**
+ * Replace the active field's entire text through the same safe, undoable edit
+ * path used by suggestion cards. The whole field is covered by one synthetic
+ * issue, but we FIRST verify the field still reads exactly `expectedText` — if
+ * the user edited it since the rewrite was computed, nothing is touched.
+ */
+function replaceDocumentFromMessage(message: Extract<Message, { type: 'REPLACE_DOCUMENT' }>): void {
+  const field = activeField;
+  if (!field) return;
+
+  if (readFieldText(field) !== message.expectedText) return;
+
+  const issue: Issue = {
+    ruleId: 'humanize',
+    category: 'style',
+    severity: 'suggestion',
+    title: 'Rewrite',
+    message: 'Rewrite the whole document.',
+    start: 0,
+    end: message.expectedText.length,
+    original: message.expectedText,
+    replacements: [{ value: message.text }],
+  };
+
+  applyReplacement(field, message.text, issue);
+}
+
 function handleMessage(raw: unknown): void {
   if (!isMessage(raw)) return;
   const message = raw as Message;
@@ -265,6 +292,10 @@ function handleMessage(raw: unknown): void {
   }
   if (message.type === 'UNDO_REPLACEMENT') {
     undoReplacementFromMessage(message);
+    return;
+  }
+  if (message.type === 'REPLACE_DOCUMENT') {
+    replaceDocumentFromMessage(message);
     return;
   }
   if (message.type !== 'CHECK_RESULT') return;
