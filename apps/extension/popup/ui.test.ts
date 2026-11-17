@@ -3,13 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS, type Message, type Settings } from '@quill/extension/shared/messages';
 import type { SendMessage } from './messages';
 import { createSettingsStore, mergeSettings, normalizeWord } from './store';
-import { renderSettingsUI } from './ui';
+import { renderSettingsUI, type SettingsUIOptions } from './ui';
 
 function cloneSettings(settings: Settings): Settings {
   return { ...settings, personalDictionary: [...settings.personalDictionary] };
 }
 
-function setup(initial: Settings = DEFAULT_SETTINGS) {
+function setup(initial: Settings = DEFAULT_SETTINGS, options: SettingsUIOptions = {}) {
   let settings = cloneSettings(initial);
   const sent: Message[] = [];
   const sendMessage: SendMessage = async (message) => {
@@ -38,7 +38,7 @@ function setup(initial: Settings = DEFAULT_SETTINGS) {
   const root = document.createElement('main');
   document.body.append(root);
   const store = createSettingsStore(sendMessage, initial);
-  renderSettingsUI(root, store);
+  renderSettingsUI(root, store, options);
   return { root, store, sent, current: () => settings };
 }
 
@@ -177,5 +177,67 @@ describe('renderSettingsUI', () => {
 
     expect(sent.filter((message) => message.type === 'ADD_WORD')).toHaveLength(0);
     expect(root.querySelectorAll('#quill-dict-list li')).toHaveLength(1);
+  });
+});
+
+describe('personal dictionary import/export', () => {
+  it('renders the import/export controls', () => {
+    const { root } = setup();
+    expect(must(root, '#quill-dict-import')).toBeTruthy();
+    expect(must(root, '#quill-dict-file')).toBeTruthy();
+    expect(must(root, '#quill-dict-export')).toBeTruthy();
+    expect(must(root, '#quill-dict-status').textContent).toBe('');
+  });
+
+  it('exports a stable .txt snapshot through the injected downloader', async () => {
+    const downloads: Array<{ filename: string; text: string }> = [];
+    const { root, store } = setup(
+      { ...DEFAULT_SETTINGS, personalDictionary: ['theatre', 'colour'] },
+      {
+        downloadText: (filename, text) => {
+          downloads.push({ filename, text });
+        },
+      },
+    );
+    await store.load();
+
+    must<HTMLButtonElement>(root, '#quill-dict-export').click();
+
+    expect(downloads).toEqual([
+      { filename: 'quill-personal-dictionary.txt', text: 'colour\ntheatre\n' },
+    ]);
+    expect(must(root, '#quill-dict-status').textContent).toContain('Exported 2');
+  });
+
+  it('imports a chosen file locally and reports the outcome', async () => {
+    const file = { name: 'words.txt' } as File;
+    const { root, store } = setup(DEFAULT_SETTINGS, {
+      readFile: async () => 'Colour,\ntheatre\norganise',
+    });
+    const input = must<HTMLInputElement>(root, '#quill-dict-file');
+    Object.defineProperty(input, 'files', { configurable: true, value: [file] });
+
+    input.dispatchEvent(new Event('change'));
+    await flush();
+
+    expect(store.getSettings().personalDictionary).toEqual(['colour', 'theatre', 'organise']);
+    expect(must(root, '#quill-dict-status').textContent).toContain('Imported 3 word(s)');
+  });
+
+  it('reports a read failure without changing the dictionary', async () => {
+    const file = { name: 'bad.txt' } as File;
+    const { root, store } = setup(DEFAULT_SETTINGS, {
+      readFile: async () => {
+        throw new Error('unreadable');
+      },
+    });
+    const input = must<HTMLInputElement>(root, '#quill-dict-file');
+    Object.defineProperty(input, 'files', { configurable: true, value: [file] });
+
+    input.dispatchEvent(new Event('change'));
+    await flush();
+
+    expect(store.getSettings().personalDictionary).toEqual([]);
+    expect(must(root, '#quill-dict-status').textContent).toBe('Could not read that file.');
   });
 });

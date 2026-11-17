@@ -176,4 +176,45 @@ describe('createSettingsStore - personal dictionary', () => {
 
     expect(transport.sent).toEqual([]);
   });
+
+  it('imports a dictionary in one write and reports added/skipped counts', async () => {
+    const transport = fakeTransport({
+      ...DEFAULT_SETTINGS,
+      personalDictionary: ['colour'],
+    });
+    const store = createSettingsStore(transport.sendMessage);
+    await store.load();
+
+    const result = await store.importDictionary('Colour,\ntheatre\nTHEATRE\norganise');
+
+    expect(result).toEqual({ added: 2, skipped: 1 });
+    expect(store.getSettings().personalDictionary).toEqual(['colour', 'theatre', 'organise']);
+    expect(transport.current().personalDictionary).toEqual(['colour', 'theatre', 'organise']);
+    expect(transport.sent.filter((message) => message.type === 'SET_SETTINGS')).toHaveLength(1);
+  });
+
+  it('does not write when an import has no new words', async () => {
+    const transport = fakeTransport({
+      ...DEFAULT_SETTINGS,
+      personalDictionary: ['colour'],
+    });
+    const store = createSettingsStore(transport.sendMessage);
+    await store.load();
+
+    const result = await store.importDictionary('COLOUR\ncolour');
+
+    expect(result).toEqual({ added: 0, skipped: 1 });
+    expect(transport.sent.filter((message) => message.type === 'SET_SETTINGS')).toHaveLength(0);
+  });
+
+  it('exports a stable sorted snapshot', async () => {
+    const transport = fakeTransport({
+      ...DEFAULT_SETTINGS,
+      personalDictionary: ['theatre', 'colour'],
+    });
+    const store = createSettingsStore(transport.sendMessage);
+    await store.load();
+
+    expect(store.exportDictionary()).toBe('colour\ntheatre\n');
+  });
 });

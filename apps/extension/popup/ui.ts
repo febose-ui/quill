@@ -14,6 +14,36 @@ import {
 } from '@quill/extension/cards/theme';
 import { isLocale, type SettingsStore } from './store';
 
+/** Injectable local file helpers, so the import/export flow is testable. */
+export interface SettingsUIOptions {
+  /** Default creates a Blob and a temporary local download link. */
+  downloadText?: (filename: string, text: string) => void;
+  /** Default reads the chosen File locally via `text()` / FileReader. */
+  readFile?: (file: File) => Promise<string>;
+}
+
+function defaultDownloadText(filename: string, text: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.hidden = true;
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function defaultReadFile(file: File): Promise<string> {
+  if (typeof file.text === 'function') return file.text();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result ?? ''));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsText(file);
+  });
+}
+
 interface CheckboxRow {
   row: HTMLElement;
   input: HTMLInputElement;
@@ -56,7 +86,13 @@ function localeSelect(): HTMLSelectElement {
  * current state. Returns an unsubscribe function that detaches the store
  * listener (useful when a page is torn down).
  */
-export function renderSettingsUI(root: HTMLElement, store: SettingsStore): () => void {
+export function renderSettingsUI(
+  root: HTMLElement,
+  store: SettingsStore,
+  options: SettingsUIOptions = {},
+): () => void {
+  const downloadText = options.downloadText ?? defaultDownloadText;
+  const readFile = options.readFile ?? defaultReadFile;
   root.replaceChildren();
 
   const title = document.createElement('h1');
@@ -119,7 +155,28 @@ export function renderSettingsUI(root: HTMLElement, store: SettingsStore): () =>
   addButton.id = 'quill-dict-add';
   addButton.textContent = 'Add word';
   dictControls.append(dictInput, addButton);
-  root.append(dictList, dictControls);
+
+  const dictActions = document.createElement('div');
+  dictActions.className = 'quill-dict-actions';
+  const importButton = document.createElement('button');
+  importButton.type = 'button';
+  importButton.id = 'quill-dict-import';
+  importButton.textContent = 'Import .txt';
+  const importFile = document.createElement('input');
+  importFile.type = 'file';
+  importFile.accept = '.txt,text/plain';
+  importFile.id = 'quill-dict-file';
+  importFile.hidden = true;
+  const exportButton = document.createElement('button');
+  exportButton.type = 'button';
+  exportButton.id = 'quill-dict-export';
+  exportButton.textContent = 'Export .txt';
+  const dictStatus = document.createElement('p');
+  dictStatus.id = 'quill-dict-status';
+  dictStatus.className = 'quill-dict-status';
+  dictStatus.setAttribute('role', 'status');
+  dictActions.append(importButton, importFile, exportButton, dictStatus);
+  root.append(dictList, dictControls, dictActions);
 
   const aiNote = document.createElement('p');
   aiNote.id = 'quill-ai-note';
@@ -154,6 +211,27 @@ export function renderSettingsUI(root: HTMLElement, store: SettingsStore): () =>
   });
   dictInput.addEventListener('keydown', (event) => {
     if (event.key === 'Enter') addButton.click();
+  });
+
+  importButton.addEventListener('click', () => importFile.click());
+  importFile.addEventListener('change', () => {
+    const file = importFile.files?.[0];
+    if (!file) return;
+    void readFile(file)
+      .then(async (text) => {
+        const result = await store.importDictionary(text);
+        dictStatus.textContent = `Imported ${result.added} word(s); ${result.skipped} skipped.`;
+        importFile.value = '';
+      })
+      .catch(() => {
+        dictStatus.textContent = 'Could not read that file.';
+        importFile.value = '';
+      });
+  });
+  exportButton.addEventListener('click', () => {
+    const text = store.exportDictionary();
+    downloadText('quill-personal-dictionary.txt', text);
+    dictStatus.textContent = `Exported ${store.getSettings().personalDictionary.length} word(s).`;
   });
 
   function paint(settings: Settings): void {

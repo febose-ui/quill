@@ -118,3 +118,16 @@ Skipped tests remain deliberate: opt-in perf measurements and real-engine-only c
   macOS Accessibility permission. The Mac app is built (webview + Rust release
   + Swift helper) but not installed or launched; back up any installed copy
   before replacing it.
+
+## 2026-11-17 — backlog completed
+
+- [x] Personal dictionary **import/export** in the options page: local .txt
+  import with de-duplication and a stable sorted export, one settings write,
+  injectable file helpers, and a status message. 7 new pure-helper tests plus
+  store/UI regression tests.
+- [x] Writing **goals now affect suggestions end to end**: the background
+  applies `applyGoals()` to every check result (presentation issues only;
+  correctness never weakened), with a regression test, and the side panel
+  explains the active goals in plain language.
+- [x] Final gate: `pnpm check` 75 files / 836 tests, `format:check`, extension
+  build and both headless smoke tests PASS.

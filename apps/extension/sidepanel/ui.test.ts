@@ -288,6 +288,18 @@ describe('renderSidepanel', () => {
     }
   });
 
+  it('explains the active goals in the side panel', () => {
+    const { root, cleanup } = setup();
+    try {
+      const summary = must(root, '#quill-goals-summary').textContent ?? '';
+      expect(summary).toContain('Neutral writing');
+      expect(summary).toContain('general audience');
+      expect(summary).toContain('Correctness checks are never weakened');
+    } finally {
+      cleanup();
+    }
+  });
+
   it('emits SET_GOALS when a goal selector changes', async () => {
     const { root, sent, cleanup } = setup();
     try {

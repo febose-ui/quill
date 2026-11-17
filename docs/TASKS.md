@@ -572,3 +572,24 @@ also wired `UNDO_REPLACEMENT` and persisted rule-wide `IGNORE_RULE` end to end
 `pnpm format:check`, both builds, `cargo check`/`cargo test` (7), compliance
 guardrail (6), and `./verify-headless.sh` all PASS. Dated details are in
 `STATUS-extension.md`, `STATUS-engine.md` and `FINAL_REPORT.md`.
+
+### 2026-11-17 — backlog: dictionary import/export + goals end to end
+
+Branch `develop/backlog-dictionary-goals`.
+
+- **Personal dictionary import/export.** Added pure helpers
+  (`apps/extension/popup/dictionary.ts`) that parse one-word-per-line .txt
+  files (also commas/semicolons/spaces), de-duplicate case-insensitively, cap
+  size, and export a stable sorted snapshot. The settings store gained
+  `importDictionary()` (one `SET_SETTINGS` write, added/skipped counts) and
+  `exportDictionary()`. The options UI now has Import .txt / Export .txt
+  buttons, a status line, and injectable local file helpers for deterministic
+  tests. No network; export uses a local Blob/anchor download.
+- **Goals actually change suggestions.** The background now runs
+  `@quill/core/goals` `applyGoals()` on every check result, so audience,
+  formality, domain, intent and tone filter or down-rank presentation issues
+  end to end; correctness is never weakened. The side panel shows a plain
+  language summary of the active goals and that guarantee.
+- **Verification:** `pnpm check` 75 files / **836 tests** pass,
+  `pnpm format:check` pass, extension build pass, both headless smoke tests
+  pass (4 underlines / 1 overlay; both Mac panels render, no JS errors).

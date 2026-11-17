@@ -156,10 +156,14 @@ body {
 
 .quill-text-help,
 .quill-rewrite-help,
-.quill-empty {
+.quill-empty,
+.quill-goals-summary {
   margin: 0;
   font-size: var(--quill-text-sm);
   color: var(--quill-text-muted);
+}
+.quill-goals-summary {
+  line-height: 1.45;
 }
 .quill-text {
   width: 100%;

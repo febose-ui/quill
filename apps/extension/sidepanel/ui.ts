@@ -9,6 +9,7 @@
  */
 import type { Issue, ScoreSet, WritingGoals } from '@quill/core';
 import type { Provider } from '@quill/core/ai/Provider';
+import { describeGoals } from '@quill/core/goals';
 import {
   CATEGORIES,
   clampPercent,
@@ -406,6 +407,9 @@ export function renderSidepanel(
 
   // Goals.
   const goalsSection = section('Goals', 'quill-goals');
+  const goalsSummary = element('p', 'quill-goals-summary', '');
+  goalsSummary.id = 'quill-goals-summary';
+  goalsSection.append(goalsSummary);
   const goalSelects: Record<SelectGoal, HTMLSelectElement> = {
     formality: selectFor('formality'),
     audience: selectFor('audience'),
@@ -689,6 +693,7 @@ export function renderSidepanel(
     summaryHeadline.textContent = summaryData.headline;
     summaryDetail.textContent = summaryData.detail;
     summary.dataset.band = summaryData.band;
+    goalsSummary.textContent = `${describeGoals(goals)} Correctness checks are never weakened.`;
 
     for (const key of SCORE_KEYS) {
       const raw = insights?.scores[key];

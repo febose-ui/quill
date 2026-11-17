@@ -50,6 +50,7 @@ import {
   textStats,
   weeklyStats,
 } from '@quill/core/analytics';
+import { applyGoals } from '@quill/core/goals';
 import { computeInsights, emptyInsights } from '@quill/extension/engine/insights';
 import { check as localCheck } from './checker';
 
@@ -497,9 +498,13 @@ export function createBackground(options: BackgroundOptions): BackgroundControll
       // offending text even for an issue that was already filtered out.
       lastCheckIssues = issues;
       const suppressedRules = settings.ignoredRules ?? [];
-      return issues.filter(
+      const visible = issues.filter(
         (issue) => !suppressedRules.includes(issue.ruleId) && !isIgnored(issue, ignored),
       );
+      // Goals tune presentation categories (style, readability, punctuation)
+      // but never weaken correctness. This is the single point where the
+      // selected audience/formality actually changes the suggestions shown.
+      return applyGoals(visible, settings.goals ?? DEFAULT_GOALS);
     } catch {
       // Checkers must not break the worker; an unusual input yields no issues.
       lastCheckIssues = [];

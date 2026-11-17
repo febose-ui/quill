@@ -165,6 +165,20 @@ button {
   background: var(--quill-accent);
   color: var(--quill-accent-contrast);
 }
+.quill-dict-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: var(--quill-space-2);
+}
+.quill-dict-status {
+  flex-basis: 100%;
+  margin: 0;
+  min-height: 1em;
+  font-size: var(--quill-text-sm);
+  color: var(--quill-text-muted);
+}
 
 .quill-ai-note {
   margin: var(--quill-space-4) 0 0;

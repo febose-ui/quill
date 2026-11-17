@@ -8,6 +8,7 @@
  */
 import type { Locale } from '@quill/core';
 import { DEFAULT_SETTINGS, type Message, type Settings } from '@quill/extension/shared/messages';
+import { mergeDictionaryWords, parseDictionaryText, serializeDictionary } from './dictionary';
 import type { SendMessage } from './messages';
 
 export type SettingsListener = (settings: Settings) => void;
@@ -59,6 +60,10 @@ export interface SettingsStore {
   update(patch: Partial<Settings>): Promise<Settings>;
   addWord(word: string): Promise<Settings>;
   removeWord(word: string): Promise<Settings>;
+  /** Add every valid word from a pasted/imported .txt file in one write. */
+  importDictionary(raw: string): Promise<{ added: number; skipped: number }>;
+  /** A stable, newline-delimited snapshot of the current dictionary. */
+  exportDictionary(): string;
 }
 
 export function createSettingsStore(
@@ -117,6 +122,20 @@ export function createSettingsStore(
     return update({ personalDictionary: next });
   }
 
+  async function importDictionary(raw: string): Promise<{ added: number; skipped: number }> {
+    const parsed = parseDictionaryText(raw);
+    const before = settings.personalDictionary.length;
+    const merged = mergeDictionaryWords(settings.personalDictionary, parsed);
+    if (merged.length !== before) {
+      await update({ personalDictionary: merged });
+    }
+    return { added: merged.length - before, skipped: parsed.length - (merged.length - before) };
+  }
+
+  function exportDictionary(): string {
+    return serializeDictionary(settings.personalDictionary);
+  }
+
   function subscribe(listener: SettingsListener): () => void {
     listeners.add(listener);
     return () => {
@@ -124,5 +143,14 @@ export function createSettingsStore(
     };
   }
 
-  return { getSettings, subscribe, load, update, addWord, removeWord };
+  return {
+    getSettings,
+    subscribe,
+    load,
+    update,
+    addWord,
+    removeWord,
+    importDictionary,
+    exportDictionary,
+  };
 }

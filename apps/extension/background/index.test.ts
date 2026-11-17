@@ -536,6 +536,44 @@ describe('rule-wide suppression and undo', () => {
   });
 });
 
+describe('goals affect check results', () => {
+  const styleIssue: Issue = {
+    ...sampleIssue,
+    ruleId: 'long-sentence',
+    category: 'style',
+    severity: 'suggestion',
+    title: 'Long sentence',
+  };
+
+  it('removes style suggestions for casual writing but keeps grammar errors', async () => {
+    vi.useFakeTimers();
+    const check = vi.fn((context: CheckContext) => ({
+      text: context.text,
+      issues: [styleIssue, sampleIssue],
+    }));
+    const background = createBackground({
+      storage: createMemoryStorage({
+        settings: {
+          ...DEFAULT_SETTINGS,
+          goals: { ...DEFAULT_GOALS, formality: 'casual' },
+        },
+      }),
+      check,
+      debounceMs: 0,
+    });
+
+    const pending = background.handle({ type: 'CHECK_REQUEST', requestId: 'casual', text: 'abc' });
+    await vi.advanceTimersByTimeAsync(0);
+    const result = await pending;
+
+    expect(result).toEqual({
+      type: 'CHECK_RESULT',
+      requestId: 'casual',
+      issues: [sampleIssue],
+    });
+  });
+});
+
 describe('debounced checks', () => {
   it('checks each independent requestId and echoes each requestId', async () => {
     vi.useFakeTimers();
