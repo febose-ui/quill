@@ -66,6 +66,16 @@ export const defaultDocsInputDriver: DocsInputDriver = (plan, doc): boolean => {
     }
   ).execCommand;
   if (typeof execCommand !== 'function') return false;
+
+  // Never type blindly into the sink: if the user's selection is not the exact
+  // query this plan was built for, the insert would land at whatever caret the
+  // sink happens to hold and could corrupt unrelated document text. Returning
+  // false sends the caller to the copy-and-paste safety net instead.
+  const selection = frameDoc.defaultView?.getSelection();
+  const selected = (selection?.toString() ?? '').trim().toLowerCase();
+  const expected = plan.query.trim().toLowerCase();
+  if (!expected || selected !== expected) return false;
+
   const before = el.textContent ?? '';
   let inserted = false;
   try {

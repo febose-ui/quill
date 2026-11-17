@@ -53,7 +53,10 @@ function getOrCreateOverlay(field: HTMLElement): HTMLElement {
   overlay.style.left = '0';
   overlay.style.zIndex = '2147483647';
   overlay.style.background = 'transparent';
-  overlay.style.overflow = 'visible';
+  // Underlines for text scrolled out of a long field must not paint over the
+  // rest of the page. Measurement still re-runs on every viewport change; this
+  // clip is the final safety net for partially visible lines.
+  overlay.style.overflow = 'hidden';
 
   positionOverlay(overlay, field);
   document.body.appendChild(overlay);
@@ -161,11 +164,17 @@ function measureContentEditable(field: HTMLElement, range: DecorationRange): Rec
 function measureTextarea(field: HTMLTextAreaElement, range: DecorationRange): Rect[] {
   const value = field.value;
   const computed = window.getComputedStyle(field);
+  const fieldRect = field.getBoundingClientRect();
   const mirror = document.createElement('div');
   mirror.setAttribute('aria-hidden', 'true');
   mirror.style.position = 'absolute';
-  mirror.style.left = '-9999px';
-  mirror.style.top = '0';
+  // The mirror's layout origin must coincide with the field's document origin:
+  // toLocalRect() subtracts the field's viewport rect from the mark's client
+  // rect, which only yields field-local coordinates when both share an origin.
+  // An off-screen mirror (left:-9999px) made every textarea underline drift by
+  // ~10000px plus the field's document-y.
+  mirror.style.left = `${fieldRect.left + window.scrollX}px`;
+  mirror.style.top = `${fieldRect.top + window.scrollY}px`;
   mirror.style.visibility = 'hidden';
   mirror.style.boxSizing = 'border-box';
   mirror.style.width = `${field.clientWidth || field.offsetWidth || 300}px`;
@@ -192,7 +201,6 @@ function measureTextarea(field: HTMLTextAreaElement, range: DecorationRange): Re
 
   document.body.appendChild(mirror);
   const clientRects = mark.getClientRects();
-  const fieldRect = field.getBoundingClientRect();
   // The mirror renders the *whole* value from its top, but a scrolled textarea
   // shows only a slice of that layout. Shift the measured rect by the field's
   // internal scroll so underlines follow the visible text. (contenteditable
