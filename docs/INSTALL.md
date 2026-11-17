@@ -36,14 +36,20 @@ global shortcut **Cmd+Shift+.** to check the current selection.
 
 1. Install the Rust toolchain and Xcode command-line tools.
 
-2. From the repository root:
+2. From the repository root, install dependencies and build the local webview
+   bundle (the Swift helper needs only the Xcode command-line tools):
 
    ```sh
    pnpm install --offline
-   pnpm --filter @quill/mac build
+   node apps/mac/webview/build.mjs
+   cd apps/mac/shell/src-tauri
+   cargo check --offline
+   cargo build --release
    ```
 
-3. Build and run the Tauri app from `apps/mac/shell`.
+3. Run the Tauri app from `apps/mac/shell` (`cargo tauri dev` for development, or
+   bundle a `.app` with `cargo tauri build`). It is a menu-bar app with no main
+   window.
 
 4. Grant **Accessibility** permission to Quill in
    System Settings → Privacy & Security → Accessibility so the helper can read

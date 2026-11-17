@@ -2,7 +2,33 @@ EXTENSION DONE
 
 # STATUS — EXTENSION
 
-Last update: 2026-11-13 20:39
+Last update: 2026-11-17 (LANE 5 integration verification appended below; the
+2026-11-13 extension-lane detail is preserved for history)
+
+## Integration verification — 2026-11-17 (LANE 5)
+
+Verified in the merged tree `wt/integration-mac` (`quill-v2` @ `4600fca`, already
+containing `git merge engine`). All commands were serialized through
+`.wt/heavy.sh`:
+
+- `pnpm check`: **PASS** — typecheck clean, ESLint clean, **770 tests / 68 files**
+  (up from 247 when this file was first written; includes the merged engine and
+  UI lanes).
+- `pnpm format:check`: **PASS**.
+- `pnpm --filter @quill/extension build`: **PASS** — `apps/extension/dist` loads
+  `content/entry.js` + `background/index.js`, `host_permissions: []`, no network
+  tokens in shipped JS.
+- Privacy/compliance guardrail (`packages/core/audit/compliance.test.ts`):
+  **PASS** (6 tests).
+- Headless e2e smoke: **PASS** — the built MV3 extension loaded in headless
+  Brave over CDP and painted 4 underlines for known mistakes; the webview bundle
+  rendered both panels with "AI not connected" and no JS errors. No Playwright/
+  Puppeteer is installed, so CDP via Node built-ins was used. Reproducible with
+  `./verify-headless.sh`.
+
+Full matrix, build output, and risks: `docs/extension/INTEGRATION.md`.
+Note: the paths below reflect the extension lane's original `packages/extension`
+layout; the authoritative layout in this tree is `apps/extension`.
 
 Load it: `brave://extensions` → Developer mode → Load unpacked → `/Users/ops/quill/packages/extension/dist`
 (details in `docs/extension/INSTALL.md`).

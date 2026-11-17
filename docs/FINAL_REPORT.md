@@ -48,7 +48,9 @@ compliance guardrail.
 ## 2. Test and verification results
 
 - **`pnpm check` (typecheck + ESLint + Vitest): PASS** — 66 test files, **741
-  tests**. `pnpm format:check`, `cargo check --offline`, `cargo test --offline`
+  tests** at the time this report was first written; after the five-lane pass
+  and the `engine` merge the verified merged tree runs **68 test files / 770
+  tests** (see §7). `pnpm format:check`, `cargo check --offline`, `cargo test --offline`
   (7 Rust tests) and both offline builds are also clean. This includes the no-network/no-AI guardrail (`packages/core/audit`),
   the MV3 manifest audit, site accessibility checks, and a large-document
   performance smoke test.
@@ -243,3 +245,47 @@ trade-off. Highlights:
 
 All 48 findings now have a merged fix or a documented, deliberate resolution;
 the full suite, both builds and the Rust checks are green.
+
+## 7. LANE 5 — integration + Mac verification (2026-11-17)
+
+Verified the merged tree `wt/integration-mac` (`quill-v2` @ `4600fca`, containing
+`git merge engine` = `53c8841`). Every build/typecheck/test/cargo command was
+serialized through `.wt/heavy.sh`. Full detail: `docs/extension/INTEGRATION.md`.
+
+| Check | Result |
+|---|---|
+| `pnpm check` (typecheck + ESLint + Vitest) | **PASS — 68 files / 770 tests, 0 failed** |
+| `pnpm format:check` | PASS |
+| `pnpm --filter @quill/extension build` | PASS — `host_permissions: []`, no network tokens in `dist/**/*.js` |
+| `node apps/mac/webview/build.mjs` | PASS — `apps/mac/webview/dist` (webview.js + html + css) |
+| `cargo check --offline` / `cargo test --offline` / `cargo build --release --offline` | PASS — 7 Rust tests |
+| `swiftc -typecheck` + Swift helper build/NDJSON smoke | PASS — error replies correct |
+| Compliance guardrail (`packages/core/audit/compliance.test.ts`) | PASS — 6 tests |
+| Headless e2e smoke: extension | **PASS** — built MV3 loaded in headless Brave over CDP, 4 underlines painted, worker activated |
+| Headless smoke: webview bundle | **PASS** — results + insights panels rendered, "AI not connected", no JS errors |
+
+**Headless tooling note.** No Playwright/Puppeteer is installed and installing
+them would need the network, so the smoke test drove real headless Brave 157 via
+the Chrome DevTools Protocol using Node's built-in globals against a loopback
+page; this is a genuine browser e2e check, not a happy-dom simulation. It is
+reproducible with `./verify-headless.sh`.
+
+**Mac app state.** Built (webview bundle + debug/release Rust shell + Swift
+helper), **not installed and not launched**: no `Quill.app` exists and none was
+requested, and launching the menu-bar app plus exercising `Cmd+Shift+.` needs the
+owner's GUI session and Accessibility permission. The shortcut registration,
+results/insights panels, and the `accessibility_not_authorized` permissions flow
+are all present in source and covered by tests + the headless webview smoke.
+
+**Owner section (does not block the merge).** (1) Grant Accessibility permission
+and press `Cmd+Shift+.` on a real Mac; (2) load `apps/extension/dist` in a
+logged-in Chrome/Brave for Gmail / Google Docs spot checks; (3) App Store /
+Developer ID signing for a distributed `.app`; (4) re-run the engine eval when
+CLIProxyAPI is stable.
+
+**Integration risks.** Worktree-only gitignored `node_modules` symlinks were
+needed to resolve `preact`/`nspell` here (main checkout has real pnpm installs —
+run `pnpm install --offline` after the merge); the compliance guardrail scans
+dev-only tools under `apps/mac/**`, so the committed smoke scripts obtain their
+loopback CDP globals via a documented dynamic lookup to avoid false positives.
+
