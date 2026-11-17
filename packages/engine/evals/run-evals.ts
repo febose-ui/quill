@@ -3,6 +3,7 @@ import path from "node:path";
 import { analyzeWithAI } from "../src/ai/analyzer.js";
 import { mergeAndRankSuggestions } from "../src/engine/merge.js";
 import { RulesChecker } from "../src/rules/languagetool.js";
+import { runStyleRules } from "../src/rules/style-rules.js";
 import type { Category, Suggestion } from "../src/types.js";
 import { EVAL_DATASET, type EvalGenre, type EvalItem } from "./dataset.js";
 
@@ -58,6 +59,8 @@ function parseArgs() {
   let outMd = "";
   let outJson = "";
   let genre = "";
+  let offline = false;
+  let noLt = false;
 
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
@@ -73,9 +76,29 @@ function parseArgs() {
       outMd = args[++i];
     } else if (a === "--json" && args[i + 1]) {
       outJson = args[++i];
+    } else if (a === "--offline") {
+      // Deterministic, network-free mode: the local style-rule engine stands in
+      // for the AI stage. Results are labelled SIMULATED and are NOT comparable
+      // to full-pipeline (proxy + LanguageTool) numbers.
+      offline = true;
+    } else if (a === "--no-lt") {
+      // Live AI proxy + local style rules, no LanguageTool. Used when the shared
+      // LT instance is unavailable; clearly labelled in the report.
+      noLt = true;
     }
   }
-  return { limit, concurrency, models, outMd, outJson, genre };
+  return { limit, concurrency, models, outMd, outJson, genre, offline, noLt };
+}
+
+/**
+ * Deterministic stand-in for the AI analyzer used only in --offline mode.
+ * It never calls the network and does not read expectedFixes (no answer key):
+ * it is exactly the local, deterministic style-rule engine. This lets the
+ * offline run measure local rule/merge coverage honestly when the proxy or
+ * LanguageTool is unavailable.
+ */
+function offlineSuggestions(item: EvalItem): Suggestion[] {
+  return runStyleRules({ text: item.text, goals: item.goals, dictionary: [] });
 }
 
 function percentile(sorted: number[], p: number): number {
@@ -307,12 +330,30 @@ function formatPct(n: number): string {
   return `${(n * 100).toFixed(1)}%`;
 }
 
-function renderMarkdownReport(summaries: ModelSummary[], datasetSize: number): string {
+function renderMarkdownReport(summaries: ModelSummary[], datasetSize: number, offline = false, noLt = false): string {
   const lines: string[] = [];
   lines.push("# Quill Engine Evaluation Results");
   lines.push("");
+  if (noLt) {
+    lines.push("> **PARTIAL PIPELINE — live AI proxy + local style rules, NO LanguageTool.**");
+    lines.push("> The shared LanguageTool instance was unavailable. Numbers are real AI");
+    lines.push("> measurements but omit LanguageTool's grammar/spelling layer, so absolute");
+    lines.push("> values are not comparable to the full-pipeline report in EVALS.md.");
+    lines.push("");
+  }
+  if (offline) {
+    lines.push("> **SIMULATED / OFFLINE RESULTS — NOT comparable to full-pipeline numbers.**");
+    lines.push("> No proxy or LanguageTool was used. The deterministic local style-rule engine");
+    lines.push("> stood in for the AI analyzer, so these numbers measure local rule/merge");
+    lines.push("> coverage only. Model columns are labels, not distinct models.");
+    lines.push("");
+  }
   lines.push(`- **Dataset**: ${datasetSize} real-style texts across 5 genres (emails, essays, tweets, Slack messages, cover letters), including clean negative controls.`);
-  lines.push("- **Pipeline**: LanguageTool 6.6 (`picky` mode) + AI analyzer (`analyzeWithAI`) + `mergeAndRankSuggestions`.");
+  lines.push(offline
+    ? "- **Pipeline**: OFFLINE — local style rules only (no LanguageTool, no AI proxy). SIMULATED."
+    : noLt
+      ? "- **Pipeline**: partial — local style rules + AI analyzer (no LanguageTool)."
+      : "- **Pipeline**: LanguageTool 6.6 (`picky` mode) + AI analyzer (`analyzeWithAI`) + `mergeAndRankSuggestions`.");
   lines.push(`- **Date**: ${new Date().toISOString()}`);
   lines.push("");
   lines.push("## Overall Model Comparison");
@@ -384,7 +425,7 @@ function renderMarkdownReport(summaries: ModelSummary[], datasetSize: number): s
 }
 
 async function main() {
-  const { limit, concurrency, models, outMd, outJson, genre } = parseArgs();
+  const { limit, concurrency, models, outMd, outJson, genre, offline, noLt } = parseArgs();
   const filtered = genre
     ? EVAL_DATASET.filter((i) => i.genre === genre)
     : EVAL_DATASET;
@@ -396,11 +437,17 @@ async function main() {
       findSpan(item.text, ef.target);
     }
   }
-  console.log(`Validated ${items.length} eval items.`);
+  console.log(`Validated ${items.length} eval items (${offline ? "OFFLINE/SIMULATED" : noLt ? "partial: live AI proxy + local rules (NO LanguageTool)" : "full pipeline: proxy + LanguageTool"}).`);
 
-  const rules = new RulesChecker({ ltPort: 18741 });
-  await rules.start();
-  console.log("LanguageTool ready for evals.");
+  let rules: RulesChecker | null = null;
+  if (!offline && !noLt) {
+    // Reuse a shared LanguageTool when present (set QUILL_EVAL_LT_PORT), else
+    // fall back to the default private port. Never hard-code a single port.
+    const ltPort = Number(process.env.QUILL_EVAL_LT_PORT ?? 8731);
+    rules = new RulesChecker({ ltPort });
+    await rules.start();
+    console.log(`LanguageTool ready for evals on port ${ltPort}.`);
+  }
 
   const summaries: ModelSummary[] = [];
 
@@ -417,21 +464,32 @@ async function main() {
             const item = items[idx];
             const t0 = performance.now();
             try {
-              const [ruleSugs, aiRes] = await Promise.all([
-                rules.check({
-                  text: item.text,
-                  language: item.language,
-                  goals: item.goals,
-                }),
-                analyzeWithAI({
-                  text: item.text,
-                  language: item.language,
-                  goals: item.goals,
-                  modelOverride: model,
-                  skipCache: true,
-                }),
-              ]);
-              const merged = mergeAndRankSuggestions(ruleSugs, aiRes.suggestions);
+              let merged: Suggestion[];
+              if (offline) {
+                merged = offlineSuggestions(item);
+              } else {
+                const [ruleSugs, aiRes] = await Promise.all([
+                  noLt
+                    ? Promise.resolve(runStyleRules({
+                        text: item.text,
+                        goals: item.goals,
+                        dictionary: [],
+                      }))
+                    : rules!.check({
+                        text: item.text,
+                        language: item.language,
+                        goals: item.goals,
+                      }),
+                  analyzeWithAI({
+                    text: item.text,
+                    language: item.language,
+                    goals: item.goals,
+                    modelOverride: model,
+                    skipCache: true,
+                  }),
+                ]);
+                merged = mergeAndRankSuggestions(ruleSugs, aiRes.suggestions);
+              }
               const elapsed = performance.now() - t0;
               scores[idx] = scoreItem(item, model, merged, elapsed);
             } catch (err) {
@@ -451,11 +509,11 @@ async function main() {
       const summary = summarizeModel(model, items, scores);
       summaries.push(summary);
       console.log(
-        `[${model}] P=${formatPct(summary.precision)} R=${formatPct(summary.recall)} F1=${formatPct(summary.f1)} clean=${summary.cleanPassRatePct.toFixed(1)}% p50=${summary.p50Ms.toFixed(0)}ms p95=${summary.p95Ms.toFixed(0)}ms errors=${summary.errors}`,
+        `[${offline ? "SIMULATED " : ""}${model}] P=${formatPct(summary.precision)} R=${formatPct(summary.recall)} F1=${formatPct(summary.f1)} clean=${summary.cleanPassRatePct.toFixed(1)}% p50=${summary.p50Ms.toFixed(0)}ms p95=${summary.p95Ms.toFixed(0)}ms errors=${summary.errors}`,
       );
     }
   } finally {
-    await rules.stop();
+    if (rules) await rules.stop();
   }
 
   if (outJson) {
@@ -464,7 +522,7 @@ async function main() {
   }
   if (outMd) {
     fs.mkdirSync(path.dirname(outMd), { recursive: true });
-    fs.writeFileSync(outMd, renderMarkdownReport(summaries, items.length), "utf8");
+    fs.writeFileSync(outMd, renderMarkdownReport(summaries, items.length, offline, noLt), "utf8");
     console.log(`Wrote report to ${outMd}`);
   }
 }

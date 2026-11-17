@@ -52,4 +52,15 @@ describe("genre-aware check prompts", () => {
     expect(MODELS_CONFIG.think.primary).toBe("gemini-4-hydrogen-xhigh");
     expect(JSON.stringify(MODELS_CONFIG).toLowerCase()).not.toContain("grok");
   });
+
+  it("tells the model not to flag ordinary repeated words, mixed case or correct casual prose", () => {
+    const sys = buildCheckSystemPrompt(G({ domain: "casual", formality: "informal" }), "en-US");
+    expect(sys).toContain("false alarm is worse than a missed stylistic tweak");
+    expect(sys).toContain("A repeated ordinary noun");
+    const tweet = buildGenrePromptSection(G({ domain: "casual", formality: "informal" }));
+    expect(tweet).toContain("DO NOT FLAG");
+    expect(tweet).toContain("models team shipped models");
+    const slack = buildGenrePromptSection(G({ domain: "business", formality: "neutral" }));
+    expect(slack).toContain("DO NOT FLAG");
+  });
 });

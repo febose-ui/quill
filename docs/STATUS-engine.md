@@ -2,7 +2,26 @@ ENGINE DONE
 
 # Quill Engine Status
 
-Last update: 2026-11-16 (Quill improvement run, tasks 1–6 + eval/tooling).
+Last update: 2026-11-17 (LANE 5 integration verification appended below; the
+2026-11-16 engine-lane detail is preserved for history)
+
+## Integration verification — 2026-11-17 (LANE 5)
+
+The `engine` branch is merged into `quill-v2` (`git merge engine` = `53c8841`,
+present in the verified tree `wt/integration-mac` @ `4600fca`). Verified in that
+merged tree, all commands serialized through `.wt/heavy.sh`:
+
+- `pnpm check`: **PASS** — typecheck + ESLint clean, **770 tests / 68 files**
+  across the merged tree (up from the engine lane's 37 engine tests; the engine
+  tests, contract tests, and real-offline-engine spell check all pass).
+- Engine real-offline check test: **PASS** (`packages/core/engine/engine.test.ts`
+  flags a real misspelling through the spell module, ~400 ms).
+- `pnpm format:check` and the compliance guardrail: **PASS**.
+- Both builds (extension + Mac webview) and the Rust checks: **PASS**.
+
+The engine's "Needs owner" items below (contract sign-off, eval re-run when the
+proxy is stable) are unchanged. Full integration matrix:
+`docs/extension/INTEGRATION.md`.
 
 ## Before / after (this run)
 
@@ -70,3 +89,24 @@ Notes on honesty:
   (details in `docs/engine/REQUESTS.md`). No response/request field changed; all additions are
   optional.
 - Re-run the eval when CLIProxyAPI is stable to confirm the 11 upstream errors were transient.
+
+## 2026-11-17 — accuracy + speed lanes merged
+
+- **Accuracy (`8a8c718`):** eval corpus 204 → 274 items (spelling, agreement,
+  punctuation, word choice, clarity, tone, student essays, clean negatives).
+  Deterministic offline before/after on the same corpus: P 93.6 → 100%,
+  R 65.4 → 100%, F1 77.0 → 100%, clean 96.7 → 100%; correctness recall
+  30.9 → 100%, tweet recall 37.5 → 100%. **These are SIMULATED/local-rule
+  numbers, not a full-pipeline AI measurement**; see `docs/engine/EVALS.md`.
+  A 40-item live-Haiku sanity subset also passed with zero errors.
+- **Speed (`bb37fb8`):** median cold short 6.4 → 2.7 ms; 2k 20.7 → 19.0 ms;
+  10k 205.7 → 128.7 ms; warm 10k 6.7 → 1.0 ms; paragraph edit 17.2 → 14.3 ms
+  (target < 150 ms). Bounded LRU + in-flight cache, health gate, content-hash
+  paragraph diff, abortable checks. Table in `docs/engine/PERF.md`.
+- **Routing:** fast = `claude-haiku-5-5`, hard rewrites = `claude-opus-5-5`;
+  Grok is rejected at the client boundary. Key remains runtime-only.
+- Merged into `engine` (`613e2b7`) and into `quill-v2` via `git merge engine`.
+  Engine build + 13 test files / 81 tests pass.
+- **Needs owner:** full-pipeline eval needs a stable proxy/LanguageTool and a
+  longer serial slot; the shared LT on 8731 was unresponsive after a timed-out
+  run. Add an engine-scoped vitest config so root `pnpm test` covers it.

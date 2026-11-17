@@ -1,0 +1,31 @@
+{
+  "package": {
+    "productName": "Quill",
+    "version": "0.1.0"
+  },
+  "build": {
+    "distDir": "../../webview/dist"
+  },
+  "tauri": {
+    "bundle": {
+      "active": true,
+      "targets": "app",
+      "identifier": "app.quill.desktop",
+      "icon": ["icons/icon.png"]
+    },
+    "systemTray": {
+      "iconPath": "icons/icon.png",
+      "iconAsTemplate": true
+    },
+    "windows": [
+      {
+        "label": "main",
+        "title": "Quill",
+        "visible": false,
+        "width": 360,
+        "height": 480,
+        "resizable": false
+      }
+    ]
+  }
+}

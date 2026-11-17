@@ -1,10 +1,35 @@
 {
   "name": "quill",
+  "version": "0.1.0",
   "private": true,
+  "type": "module",
   "packageManager": "pnpm@10.0.0",
+  "description": "Quill - a free, private, open-source, offline, rule-based writing assistant",
   "scripts": {
-    "build": "pnpm -r build",
-    "test": "pnpm -r test",
-    "dev": "pnpm -r --parallel dev"
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "eslint . --max-warnings=0",
+    "format:check": "prettier --check \"packages/core/**/*.{ts,tsx,js,mjs,json,md}\" \"apps/**/*.{ts,tsx,js,mjs,json,md,css,html}\" docs/SPEC.md docs/TASKS.md docs/README.md docs/INSTALL.md docs/PRIVACY.md docs/DECISIONS.md package.json tsconfig.json tsconfig.base.json eslint.config.js vitest.config.ts .prettierrc.json",
+    "format": "prettier --write \"packages/core/**/*.{ts,tsx,js,mjs,json,md}\" \"apps/**/*.{ts,tsx,js,mjs,json,md,css,html}\" docs/SPEC.md docs/TASKS.md docs/README.md docs/INSTALL.md docs/PRIVACY.md docs/DECISIONS.md package.json tsconfig.json tsconfig.base.json eslint.config.js vitest.config.ts .prettierrc.json",
+    "test": "vitest run",
+    "check": "pnpm run typecheck && pnpm run lint && pnpm run test"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.17.0",
+    "@types/chrome": "^0.0.287",
+    "@types/node": "^22.10.0",
+    "eslint": "^9.17.0",
+    "esbuild": "^0.21.5",
+    "eslint-config-prettier": "^10.0.1",
+    "globals": "^15.14.0",
+    "happy-dom": "^16.7.0",
+    "prettier": "^3.4.2",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.18.0",
+    "vitest": "^2.1.8"
   }
 }

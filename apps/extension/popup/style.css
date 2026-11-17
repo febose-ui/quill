@@ -1,0 +1,176 @@
+/*
+ * Quill popup / options — shared token scale with the card and side panel.
+ * System theme is the default; data-quill-theme is an explicit override.
+ */
+:root {
+  color-scheme: light;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
+
+  --quill-space-1: 4px;
+  --quill-space-2: 8px;
+  --quill-space-3: 12px;
+  --quill-space-4: 16px;
+  --quill-space-5: 24px;
+  --quill-text-xs: 11px;
+  --quill-text-sm: 12px;
+  --quill-text-md: 13px;
+  --quill-text-lg: 15px;
+  --quill-text-xl: 20px;
+  --quill-line-height: 1.45;
+  --quill-radius-sm: 4px;
+  --quill-radius-md: 8px;
+  --quill-radius-pill: 999px;
+
+  --quill-surface: #ffffff;
+  --quill-surface-alt: #f9fafb;
+  --quill-surface-sunken: #f2f4f7;
+  --quill-text: #1f2933;
+  --quill-text-muted: #667085;
+  --quill-border: #e4e7eb;
+  --quill-border-strong: #cbd2d9;
+  --quill-accent: #2563eb;
+  --quill-accent-contrast: #ffffff;
+  --quill-accent-soft: #eff4ff;
+  --quill-focus: #2563eb;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-quill-theme='light']) {
+    color-scheme: dark;
+    --quill-surface: #141922;
+    --quill-surface-alt: #1b2230;
+    --quill-surface-sunken: #232c3b;
+    --quill-text: #e6edf6;
+    --quill-text-muted: #9aa8bd;
+    --quill-border: #2d3a4d;
+    --quill-border-strong: #3d4e66;
+    --quill-accent: #7aa2ff;
+    --quill-accent-contrast: #0b1220;
+    --quill-accent-soft: #1c2a45;
+    --quill-focus: #9dbaff;
+  }
+}
+:root[data-quill-theme='dark'] {
+  color-scheme: dark;
+  --quill-surface: #141922;
+  --quill-surface-alt: #1b2230;
+  --quill-surface-sunken: #232c3b;
+  --quill-text: #e6edf6;
+  --quill-text-muted: #9aa8bd;
+  --quill-border: #2d3a4d;
+  --quill-border-strong: #3d4e66;
+  --quill-accent: #7aa2ff;
+  --quill-accent-contrast: #0b1220;
+  --quill-accent-soft: #1c2a45;
+  --quill-focus: #9dbaff;
+}
+
+body.quill-popup {
+  width: 300px;
+  margin: 0;
+  padding: var(--quill-space-3);
+  color: var(--quill-text);
+  background: var(--quill-surface);
+}
+body.quill-options {
+  max-width: 520px;
+  margin: var(--quill-space-5) auto;
+  padding: 0 var(--quill-space-4);
+  color: var(--quill-text);
+  background: var(--quill-surface);
+}
+
+:focus-visible {
+  outline: 2px solid var(--quill-focus);
+  outline-offset: 2px;
+}
+
+#quill-root h1 {
+  font-size: var(--quill-text-xl);
+  margin: 0 0 var(--quill-space-2);
+}
+#quill-root h2 {
+  font-size: var(--quill-text-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin: var(--quill-space-4) 0 var(--quill-space-1);
+  color: var(--quill-text-muted);
+}
+
+.quill-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 0;
+  font-size: var(--quill-text-md);
+}
+.quill-row input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--quill-accent);
+}
+
+#quill-locale,
+#quill-dict-input,
+#quill-theme {
+  font: inherit;
+  font-size: var(--quill-text-md);
+  padding: var(--quill-space-1) 6px;
+  border: 1px solid var(--quill-border-strong);
+  border-radius: var(--quill-radius-sm);
+  background: var(--quill-surface);
+  color: var(--quill-text);
+}
+.quill-theme-select {
+  margin-top: var(--quill-space-2);
+}
+
+#quill-dict-list {
+  list-style: none;
+  margin: 0 0 var(--quill-space-2);
+  padding: 0;
+}
+.quill-dict-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--quill-space-2);
+  padding: 2px 0;
+}
+.quill-dict-controls {
+  display: flex;
+  gap: 6px;
+}
+.quill-dict-controls #quill-dict-input {
+  flex: 1;
+  min-width: 0;
+}
+
+button {
+  font: inherit;
+  font-size: var(--quill-text-md);
+  cursor: pointer;
+  padding: var(--quill-space-1) var(--quill-space-2);
+  border: 1px solid var(--quill-border-strong);
+  border-radius: var(--quill-radius-sm);
+  background: var(--quill-surface);
+  color: var(--quill-text);
+}
+#quill-dict-add {
+  border-color: var(--quill-accent);
+  background: var(--quill-accent);
+  color: var(--quill-accent-contrast);
+}
+
+.quill-ai-note {
+  margin: var(--quill-space-4) 0 0;
+  padding: var(--quill-space-2);
+  border-radius: var(--quill-radius-sm);
+  background: var(--quill-surface-sunken);
+  color: var(--quill-text-muted);
+  font-size: var(--quill-text-sm);
+}

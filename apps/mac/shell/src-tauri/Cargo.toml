@@ -1,0 +1,19 @@
+[package]
+name = "quill-shell"
+version = "0.1.0"
+description = "Quill macOS menu-bar shell (offline, rule-based writing assistant)"
+authors = ["Quill contributors"]
+license = "MIT"
+edition = "2021"
+rust-version = "1.70"
+
+[build-dependencies]
+tauri-build = { version = "1", features = [] }
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "1", features = ["global-shortcut", "system-tray"] }
+
+# No HTTP / networking crates are declared. The shell only talks to the local
+# Swift accessibility helper over stdin/stdout and to the webview via Tauri IPC.

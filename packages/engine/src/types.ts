@@ -49,6 +49,12 @@ export type CheckFastRequest = {
   language?: LanguageOption;
   dictionary?: string[];
   visibleRange?: VisibleRange;
+  /**
+   * Optional stable id for the editor document. Lets the engine re-check only
+   * changed paragraphs and cancel superseded checks for the same document.
+   * Additive: clients that omit it keep the existing behaviour.
+   */
+  documentId?: string;
 };
 
 export type CheckFastResponse = {
@@ -60,6 +66,8 @@ export type CheckRequest = {
   language?: LanguageOption;
   goals?: Goals;
   dictionary?: string[];
+  /** Optional stable document id; see CheckFastRequest. */
+  documentId?: string;
 };
 
 export type CheckStats = {

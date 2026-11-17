@@ -1,0 +1,10 @@
+{
+  "name": "@quill/site",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Quill landing page, install guide, privacy page and docs",
+  "scripts": {
+    "test": "vitest run --config ../../vitest.config.ts"
+  }
+}

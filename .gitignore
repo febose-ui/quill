@@ -5,3 +5,4 @@ dist/
 .DS_Store
 packages/engine/vendor/
 packages/engine/data/
+apps/mac/shell/src-tauri/target/

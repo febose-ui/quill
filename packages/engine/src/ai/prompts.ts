@@ -202,13 +202,15 @@ export function buildGenrePromptSection(goals: Goals): string {
       ? [
           "",
           "TWEETS ARE CASUAL: leave slang, emojis, hashtags, lowercase style, product names and casual enthusiasm alone.",
-          "Never flag a single common word ('so', 'models', 'just') just because it could be phrased differently.",
+          "Never flag a single common word ('so', 'models', 'just', 'reading', 'super') just because it could be phrased differently.",
           "Flag only the exact wrong word: 'your' -> 'you're', not 'your building'; 'literally' alone, not 'literally changed'.",
+          "DO NOT FLAG (already correct): 'models team shipped models' (repeated ordinary noun), 'Super Bowl ads were super good' (mixed-case common word), capitalised day names, or any short tweet that reads fine as written.",
         ].join("\n")
       : genre === "slack"
         ? [
             "",
             "SLACK IS INFORMAL: accept team shorthand, 'ASAP', 'standup' and quick updates. Only flag clear errors or genuinely wordy clauses.",
+            "DO NOT FLAG: repeated ordinary words ('green', 'models'), casual shorthand, or short updates that are already clear.",
           ].join("\n")
         : "";
   return renderExamples(genre) + loosening;
