@@ -131,3 +131,16 @@ Skipped tests remain deliberate: opt-in perf measurements and real-engine-only c
   explains the active goals in plain language.
 - [x] Final gate: `pnpm check` 75 files / 836 tests, `format:check`, extension
   build and both headless smoke tests PASS.
+
+## 2026-11-17 — AI-written signal in the side panel
+
+- [x] Added a deterministic, local-only `@quill/core/ai-detection` detector:
+      low / medium / high label, 0–1 likelihood, named evidence and the exact
+      disclaimer "Heuristic only — not proof of AI authorship." 17 tests.
+- [x] The insights payload now carries `aiWriting` (additive optional), and
+      the side panel renders an "AI-written signal" section with a likelihood
+      bar, evidence rows and a visible disclaimer; 3 new UI tests.
+- [x] This is a surface-style heuristic, **not** an authorship proof. No model,
+      SDK, network or telemetry; no model names appear in the feature.
+- [x] Gate: `pnpm check` 76 files / **856 tests**, `format:check`, extension +
+      webview builds and both headless smoke tests PASS.

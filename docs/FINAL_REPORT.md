@@ -356,3 +356,37 @@ a loaded host; re-run for tighter numbers. Full tables and JSON history are in
 release; optionally re-run the eval on a quieter machine. Nothing else blocks
 the quoted number.
 
+## 10. AI-written signal + further accuracy (2026-11-17)
+
+**AI-written signal (ships locally).** A deterministic, explainable detector
+lives in `packages/core/ai-detection/` (shipped extension + Mac) with an
+equivalent local module in the engine (`packages/engine/src/ai-detection/`).
+It reports a low / medium / high label, a clamped 0–1 likelihood, and the
+named observations behind it (sentence uniformity, lexical repetition,
+formulaic connectives, hedging versus contractions, personal wording and
+slang). It always displays the exact disclaimer
+"Heuristic only — not proof of AI authorship." In the engine it is an
+additive optional `aiWriting` field on `/check` and `/check/fast`; in the
+extension it appears in the side panel's "AI-written signal" section.
+**It cannot determine authorship** — humans can write formulaically, models
+can be prompted to write casually, and short text is deliberately neutral.
+
+**Further accuracy (engine `d2afebe`).** Using only fresh tuning-set items
+(zero exact overlap with the held-out set), 12 narrow rules were kept: exact
+misspellings, closed-list proper-noun capitalization, and one narrow
+comma-splice. Frozen v2 results:
+
+| Config | P before → after | R before → after | F1 before → after | Clean flags |
+|---|---:|---:|---:|---:|
+| Rules | 91.7 → **95.2%** | 9.4 → **17.1%** | 17.1 → **29.0%** | 0 → **0%** |
+| Rules+LT | 84.8% | 57.3% | 68.4% | 4.8% |
+| Full (Haiku 5.5) | 87.6 → **88.3%** | 84.6 → 83.8% | 86.1 → 86.0% | 6 → **6%** |
+
+Spelling 75 → 100%, capitalization 70 → 80%, articles 80 → 90%. The 0.8 pp
+recall dip is one item moving between nondeterministic AI/LT merge variants;
+precision and clean-flag rate improved or held, so the fix stays. A previous
+broad wordiness fix was rejected for raising clean flags (see §9). Weakest
+remaining category: run-on fragments (R44%). Gate: engine 19 files / 158
+tests, UI 76 files / 856 tests, both builds and both headless smoke tests
+PASS.See `docs/engine/AI_DETECTION.md` and the tuning README.
+

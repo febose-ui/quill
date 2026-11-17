@@ -154,3 +154,30 @@ Markdown and JSON history: `docs/engine/EVALS.md`,
 **Needs owner:** nothing blocks the quoted number. Optional: re-run
 `--config=all` on a quieter machine for tighter latency figures, and decide
 whether the 6% clean false-flag rate is acceptable for release.
+
+### AI-written signal + precision-first accuracy (2026-11-17, engine `d2afebe`)
+
+Added a local, deterministic `detectAiWriting(text)` to the engine: low /
+medium / high label, 0–1 likelihood, named evidence and the exact disclaimer
+"Heuristic only — not proof of AI authorship." It is an additive optional
+`aiWriting` field on `/check` and `/check/fast`; no required field changed, no
+new endpoint, no model/network. See `docs/engine/AI_DETECTION.md`.
+
+Accuracy work used only fresh `evals/tuning/` items; no held-out text was copied
+(verified: zero exact overlaps). Twelve narrow rules were kept: seven exact
+misspellings, four closed-list proper-noun capitalization rules, one narrow
+comma-splice. All passed the tuning precision gate (zero clean near-miss flags).
+
+Frozen v2 before → after (final):
+
+| Config | Precision | Recall | F1 | Clean flags |
+|---|---:|---:|---:|---:|
+| Rules | 91.7 → **95.2%** | 9.4 → **17.1%** | 17.1 → **29.0%** | 0 → **0%** |
+| Rules+LT | 84.8% | 57.3% | 68.4% | 4.8% |
+| Full (Haiku) | 87.6 → **88.3%** | 84.6 → 83.8% | 86.1 → 86.0% | 6 → **6%** |
+
+Spelling recall 75 → **100%**, capitalization 70 → **80%**, articles 80 →
+**90%**. The 0.8 pp full-recall dip comes from one item that moved between
+AI/LT merge variants; precision and clean-flag rate did not regress, so the
+fix stays. Weakest remaining full-pipeline category: run-on fragments (R44%).
+Engine build + 19 test files / 158 tests pass.

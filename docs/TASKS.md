@@ -637,3 +637,15 @@ Lanes (disjoint files):
 One build/test at a time via the shared lock. Final gate: engine build + tests,
 frozen-v2 harness (accept only if clean false flags do not rise), UI check,
 format, builds, smoke tests, then merge into `main`.
+
+#### Result (2026-11-17)
+
+Delivered and merged into `main`: UI `559997b`, engine `d2afebe`. Local
+AI-written detector in core + engine with an exact non-proof disclaimer and a
+side-panel section; 12 tuning-only accuracy rules. Frozen v2: rules
+P91.7→95.2 / R9.4→17.1 / F1 17.1→29.0 at 0% clean flags; full
+P87.6→88.3 / R84.6→83.8 / F1 86.1→86.0 at 6% clean flags (unchanged);
+spelling R75→100, capitalization R70→80. Verified: engine 158 tests, UI 856
+tests, format, both builds, both headless smoke tests — all PASS. Weakest
+remaining category: run-on fragments (R44%). See STATUS-engine.md,
+STATUS-extension.md and FINAL_REPORT.md §10.
