@@ -6,6 +6,9 @@
  * supplied and asserts the model is sanctioned, so this module can never route
  * to Grok. Opus is the hard-rewrite model and is never referenced here.
  */
+import { retryUpstream } from "./retry.js";
+export const upstreamStats = { failures: 0, retries: 0 };
+
 import { execFileSync } from "node:child_process";
 import { analyzeWithAI } from "../../src/ai/analyzer.js";
 import { checkProxyHealth } from "../../src/ai/client.js";
@@ -69,8 +72,8 @@ function tcpProbe(host: string, port: number, timeoutMs = 800): boolean {
 /**
  * Run the existing fast analyzer with ONLY claude-haiku-5-5, then normalise and
  * validate its suggestions against the original text using UTF-16 offsets.
- * Invalid spans are dropped. A failed request yields an empty array with a
- * key-free, clearly reported reason on stderr.
+ * Invalid spans are dropped. Failed requests get at most two retries;
+ * exhausted requests throw a sanitized error for the harness to count.
  */
 export async function runFastAI(
   text: string,
@@ -78,23 +81,13 @@ export async function runFastAI(
 ): Promise<SuggestionLike[]> {
   if (!text || text.length === 0) return [];
 
-  let raw: Suggestion[];
-  try {
-    const result = await analyzeWithAI({
-      text,
-      language: normalizeLanguage(language),
-      modelOverride: FAST_MODEL,
-      skipCache: true,
-    });
-    raw = result.suggestions;
-  } catch (err) {
-    // Log only the error class name: raw error text can echo request details.
-    const kind = err instanceof Error && err.name ? err.name : "Error";
-    console.warn(
-      `[heldout-v2/ai] fast model ${FAST_MODEL} request failed (${kind}); returning empty suggestions.`,
-    );
-    return [];
-  }
+  const result = await retryUpstream(() => analyzeWithAI({
+    text,
+    language: normalizeLanguage(language),
+    modelOverride: FAST_MODEL,
+    skipCache: true,
+  }), upstreamStats);
+  const raw = result.suggestions;
 
   const out: SuggestionLike[] = [];
   const seen = new Set<string>();

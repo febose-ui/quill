@@ -1,0 +1,30 @@
+{
+  "config": "rules + local LanguageTool + claude-haiku-5-5 (register goals)",
+  "flaggedItems": [
+    {
+      "id": "clean-code-02",
+      "suggestions": [
+        {
+          "id": "fab14b9311d15bd6",
+          "start": 77,
+          "end": 84,
+          "original": "backoff",
+          "replacements": [
+            "back off"
+          ],
+          "category": "correctness",
+          "title": "Spelling",
+          "message": "Possible spelling mistake found.",
+          "explanation": "Possible spelling mistake",
+          "source": "rules"
+        }
+      ]
+    }
+  ],
+  "count": 44,
+  "flagged": 1,
+  "errors": 0,
+  "cleanPassPct": 97.72727272727273,
+  "failures": 0,
+  "retries": 0
+}

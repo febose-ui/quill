@@ -38,7 +38,7 @@ import {
 //   runFastAI(text: string, language: string): Promise<Suggestion[]>
 // runFastAI is pinned internally to claude-haiku-5-5; no model argument needed.
 import { withLocalLanguageTool } from "./lt.js";
-import { runFastAI } from "./ai.js";
+import { runFastAI, upstreamStats } from "./ai.js";
 
 const FULL_MODEL = "claude-haiku-5-5";
 const CONFIGS = ["rules", "rules-lt", "full", "all"] as const;
@@ -188,7 +188,8 @@ async function runFull(items: readonly V2Item[]): Promise<ConfigScore> {
         aiSuggestions,
       );
     };
-    return scoreItems(items, suggestFn, "full", FULL_MODEL);
+    const score = await scoreItems(items, suggestFn, "full", FULL_MODEL);
+    return Object.assign(score, { upstreamFailures: upstreamStats.failures, upstreamRetries: upstreamStats.retries });
   });
 }
 
@@ -215,6 +216,7 @@ async function main(): Promise<void> {
     ...(config === "full" || config === "all" ? { fullModel: FULL_MODEL } : {}),
   };
 
+  console.log(`Upstream failed attempts=${upstreamStats.failures}; retries=${upstreamStats.retries}`);
   const section = renderHeldoutV2Markdown(results, meta);
   upsertMarkdownSection(outMd, section, HELDOUT_V2_HEADING);
 

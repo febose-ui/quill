@@ -583,6 +583,18 @@ const STYLE_RULES: PatternRule[] = [
       "Two independent clauses joined by a conjunctive adverb need a semicolon, not a comma.",
     replacements: (_m, [word, adv, nextWord]) => [`${word}; ${adv}, ${nextWord}`],
   },
+  // Sentence-initial copular clauses only: subordinate clauses and dialogue
+  // cannot match. Keep the vocabulary narrow instead of guessing verb syntax.
+  {
+    id: "COPULAR_COMMA_SPLICE",
+    pattern: /(?<=(?:^|[.!?]\s+))(?:I|[Hh]e|[Ss]he|[Ii]t|[Ww]e|[Tt]hey)\s+(?:am|is|are|was|were)\s+(?:very\s+)?(?:late|early|ready|tired|exhausted|restless|chilly|nervous|impatient|unprepared),\s+(?=(?:I|he|she|it|we|they)\s+(?:am|is|are|was|were)\b)/g,
+    category: "correctness",
+    title: "Comma splice",
+    message: "Separate these complete clauses with a semicolon.",
+    explanation: "A comma alone cannot join two independent clauses in formal prose.",
+    replacements: (m) => [m.replace(/,\s+$/, "; ")],
+    when: ({ goals }) => goals?.domain !== "casual" && goals?.formality !== "informal",
+  },
   {
     id: "COMPOUND_SUBJECT_IMPROVES",
     pattern: /\band\s+(?:[a-z]+\s+){0,2}[a-z]+\s+improves\b/gi,

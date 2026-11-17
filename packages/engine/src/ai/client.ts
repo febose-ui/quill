@@ -65,6 +65,8 @@ export async function checkProxyHealth(timeoutMs = 1500): Promise<boolean> {
       dispatcher: proxyAgent,
       signal: controller.signal,
     });
+    // Drain the body while the deadline is active so pooled sockets are reusable.
+    await res.arrayBuffer();
     return res.ok;
   } catch {
     return false;

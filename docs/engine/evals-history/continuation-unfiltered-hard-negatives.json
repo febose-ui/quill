@@ -1,0 +1,186 @@
+{
+  "config": "rules + local LanguageTool + claude-haiku-5-5 (register goals)",
+  "flaggedItems": [
+    {
+      "id": "clean-slang-02",
+      "suggestions": [
+        {
+          "id": "3bfa15bc6a46fa8d",
+          "start": 0,
+          "end": 7,
+          "original": "low key",
+          "replacements": [
+            "low-key"
+          ],
+          "category": "correctness",
+          "title": "Spelling",
+          "message": "This word is normally spelled with a hyphen.",
+          "explanation": "Hyphenated words: low key",
+          "source": "rules"
+        }
+      ]
+    },
+    {
+      "id": "clean-slang-04",
+      "suggestions": [
+        {
+          "id": "3ebfaebc45d42bc3",
+          "start": 17,
+          "end": 22,
+          "original": "gonna",
+          "replacements": [
+            "going to"
+          ],
+          "category": "clarity",
+          "title": "Style",
+          "message": "The word ‘gonna’ is informal.",
+          "explanation": "gonna (going to)",
+          "source": "rules"
+        }
+      ]
+    },
+    {
+      "id": "clean-slang-05",
+      "suggestions": [
+        {
+          "id": "44fa480f5e60bee5",
+          "start": 20,
+          "end": 24,
+          "original": " and",
+          "replacements": [
+            ", and"
+          ],
+          "category": "correctness",
+          "title": "Punctuation",
+          "message": "Use a comma before ‘and’ if it connects two independent clauses (unless they are closely connected and short).",
+          "explanation": "comma between independent clauses",
+          "source": "rules"
+        }
+      ]
+    },
+    {
+      "id": "clean-slang-06",
+      "suggestions": [
+        {
+          "id": "1cc93f2ae375ae62",
+          "start": 19,
+          "end": 22,
+          "original": "ngl",
+          "replacements": [
+            "NFL",
+            "NGO",
+            "NRL",
+            "NBL",
+            "NGC"
+          ],
+          "category": "correctness",
+          "title": "Spelling",
+          "message": "Possible spelling mistake found.",
+          "explanation": "Possible spelling mistake",
+          "source": "rules"
+        },
+        {
+          "id": "3bbbe870729180e7",
+          "start": 41,
+          "end": 46,
+          "original": "repro",
+          "replacements": [
+            "retro",
+            "repo"
+          ],
+          "category": "correctness",
+          "title": "Spelling",
+          "message": "Possible spelling mistake found.",
+          "explanation": "Possible spelling mistake",
+          "source": "rules"
+        }
+      ]
+    },
+    {
+      "id": "clean-code-01",
+      "suggestions": [
+        {
+          "id": "8ddb9eca179714da",
+          "start": 42,
+          "end": 46,
+          "original": "pnpm",
+          "replacements": [
+            "ppm",
+            "PNP",
+            "PNM",
+            "NPM",
+            "PPM"
+          ],
+          "category": "correctness",
+          "title": "Spelling",
+          "message": "Possible spelling mistake found.",
+          "explanation": "Possible spelling mistake",
+          "source": "rules"
+        }
+      ]
+    },
+    {
+      "id": "clean-code-02",
+      "suggestions": [
+        {
+          "id": "fab14b9311d15bd6",
+          "start": 77,
+          "end": 84,
+          "original": "backoff",
+          "replacements": [
+            "back off"
+          ],
+          "category": "correctness",
+          "title": "Spelling",
+          "message": "Possible spelling mistake found.",
+          "explanation": "Possible spelling mistake",
+          "source": "rules"
+        }
+      ]
+    },
+    {
+      "id": "clean-code-05",
+      "suggestions": [
+        {
+          "id": "d493e82493755660",
+          "start": 5,
+          "end": 12,
+          "original": "useMemo",
+          "replacements": [
+            "use Memo"
+          ],
+          "category": "correctness",
+          "title": "Spelling",
+          "message": "Possible spelling mistake found.",
+          "explanation": "Possible spelling mistake",
+          "source": "rules"
+        }
+      ]
+    },
+    {
+      "id": "clean-nonnative-05",
+      "suggestions": [
+        {
+          "id": "ce625a13f82f16b1",
+          "start": 36,
+          "end": 40,
+          "original": " and",
+          "replacements": [
+            ", and"
+          ],
+          "category": "correctness",
+          "title": "Punctuation",
+          "message": "Use a comma before ‘and’ if it connects two independent clauses (unless they are closely connected and short).",
+          "explanation": "comma between independent clauses",
+          "source": "rules"
+        }
+      ]
+    }
+  ],
+  "count": 44,
+  "flagged": 8,
+  "errors": 0,
+  "cleanPassPct": 81.81818181818181,
+  "failures": 0,
+  "retries": 0
+}

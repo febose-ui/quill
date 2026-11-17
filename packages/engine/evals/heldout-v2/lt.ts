@@ -17,8 +17,9 @@ import {
   SERVER_CONFIG,
   resolveJavaBinary,
 } from "../../src/config.js";
-import { mapLanguageToolCategory } from "../../src/rules/languagetool.js";
+import { mapLanguageToolCategory, shouldIgnoreLanguageToolMatch } from "../../src/rules/languagetool.js";
 import type { Suggestion } from "../../src/types.js";
+import { drainChildStdout } from "../../src/utils/process-output.js";
 import { suggestionId } from "../../src/utils/hash.js";
 
 /** Engine-compatible suggestion shape (kept local to avoid touching src/types.ts). */
@@ -119,6 +120,8 @@ async function isHealthy(
         dispatcher: agent,
         signal: controller.signal,
       });
+      // Drain the body while the deadline is active so pooled sockets are reusable.
+      await res.arrayBuffer();
       return res.ok;
     } catch {
       // Retry once on a transient socket error.
@@ -249,6 +252,7 @@ async function acquire(agent: Agent): Promise<Acquired> {
     { cwd: SERVER_CONFIG.ltDir, stdio: ["ignore", "pipe", "pipe"] },
   );
 
+  drainChildStdout(proc);
   let stderrTail = "";
   // A holder object avoids TS narrowing a closure-assigned `let` to `never`.
   const spawnState: { error: Error | null } = { error: null };
@@ -300,6 +304,7 @@ async function acquire(agent: Agent): Promise<Acquired> {
 function toSuggestions(text: string, matches: LtMatch[]): SuggestionLike[] {
   const out: SuggestionLike[] = [];
   for (const match of matches) {
+    if (shouldIgnoreLanguageToolMatch(text, match)) continue;
     let start = match.offset;
     let end = match.offset + match.length;
     if (!Number.isInteger(start) || !Number.isInteger(end)) continue;
@@ -409,8 +414,8 @@ function makeCheck(url: string, agent: Agent): LtCheck {
 /**
  * Run `fn` with a `check(text, language)` backed by a local LanguageTool.
  *
- * If no local LT is available the callback receives a check that resolves to
- * an empty array; a clearly reported reason is written to stderr. Any process
+ * If no local LT is available the run fails rather than silently scoring a
+ * different configuration; a reason is written to stderr. Any process
  * we spawn is always terminated before this function returns.
  */
 export async function withLocalLanguageTool<T>(
@@ -432,7 +437,7 @@ export async function withLocalLanguageTool<T>(
       `[heldout-v2/lt] Could not initialise local LanguageTool: ${reason}. Returning empty suggestions.`,
     );
     try {
-      return await fn(async () => []);
+      throw new Error("Local LanguageTool unavailable; evaluation cannot run this config");
     } finally {
       await agent.close();
     }
@@ -443,7 +448,7 @@ export async function withLocalLanguageTool<T>(
       `[heldout-v2/lt] Local LanguageTool unavailable: ${acquired.reason}. Returning empty suggestions.`,
     );
     try {
-      return await fn(async () => []);
+      throw new Error("Local LanguageTool unavailable; evaluation cannot run this config");
     } finally {
       await agent.close();
     }
