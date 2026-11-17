@@ -285,3 +285,193 @@ body {
   color: #475467;
   text-align: center;
 }
+
+/* At-a-glance summary */
+.quill-summary {
+  border: 1px solid #d0d5dd;
+  border-left: 4px solid #98a2b3;
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: #f9fafb;
+}
+
+.quill-summary[data-band='excellent'] {
+  border-left-color: #12b76a;
+}
+.quill-summary[data-band='good'] {
+  border-left-color: #2e90fa;
+}
+.quill-summary[data-band='fair'] {
+  border-left-color: #f79009;
+}
+.quill-summary[data-band='poor'] {
+  border-left-color: #f04438;
+}
+
+.quill-summary-headline {
+  font-size: 15px;
+  font-weight: 700;
+  color: #101828;
+}
+
+.quill-summary-detail {
+  font-size: 12px;
+  color: #475467;
+  margin-top: 2px;
+}
+
+/* Score band labels */
+.quill-dial-band {
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #667085;
+}
+
+.quill-dial[data-band='excellent'] {
+  border-color: #12b76a;
+}
+.quill-dial[data-band='good'] {
+  border-color: #2e90fa;
+}
+.quill-dial[data-band='fair'] {
+  border-color: #f79009;
+}
+.quill-dial[data-band='poor'] {
+  border-color: #f04438;
+}
+
+/* Issue cards: severity + why */
+.quill-issue-severity {
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: #f2f4f7;
+  color: #475467;
+}
+
+.quill-issue-severity--error {
+  background: #fee4e2;
+  color: #b42318;
+}
+.quill-issue-severity--warning {
+  background: #fef0c7;
+  color: #b54708;
+}
+.quill-issue-severity--suggestion {
+  background: #d1e9ff;
+  color: #175cd3;
+}
+.quill-issue-severity--info {
+  background: #f2f4f7;
+  color: #475467;
+}
+
+.quill-issue-why {
+  margin: 0;
+  font-size: 11px;
+  font-style: italic;
+  color: #667085;
+}
+
+.quill-issue-card.is-active {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+}
+
+/* Issue navigation */
+.quill-issue-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.quill-issue-nav-button {
+  padding: 3px 8px;
+  border: 1px solid #cbd2d9;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #344054;
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.quill-issue-nav-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.quill-issue-position {
+  font-weight: 600;
+  color: #475467;
+}
+
+/* Interactive rewrite area */
+.quill-rewrite-styles,
+.quill-rewrite-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.quill-rewrite-style {
+  padding: 3px 8px;
+  border: 1px solid #cbd2d9;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #344054;
+  font-size: 11px;
+  text-transform: capitalize;
+  cursor: pointer;
+}
+
+.quill-rewrite-style[aria-pressed='true'] {
+  background: #eff4ff;
+  border-color: #2563eb;
+  color: #2563eb;
+}
+
+.quill-rewrite-run,
+.quill-rewrite-tone {
+  padding: 5px 10px;
+  border-radius: 4px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.quill-rewrite-run {
+  border: 0;
+  background: #2563eb;
+  color: #ffffff;
+}
+
+.quill-rewrite-tone {
+  border: 1px solid #cbd2d9;
+  background: #ffffff;
+  color: #344054;
+}
+
+.quill-rewrite-run:disabled,
+.quill-rewrite-tone:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.quill-ai-note[data-state='success'] {
+  border-style: solid;
+  border-color: #a6f4c5;
+  background: #ecfdf3;
+  color: #027a48;
+  text-align: left;
+}
+
+.quill-ai-note[data-state='error'] {
+  border-style: solid;
+  border-color: #fecdca;
+  background: #fef3f2;
+  color: #b42318;
+}

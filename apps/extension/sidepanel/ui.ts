@@ -2,13 +2,14 @@
  * DOM rendering for the Quill side panel.
  *
  * Plain DOM is used deliberately: it is deterministic, needs no JSX transform,
- * and is straightforward to exercise in happy-dom. The panel never imports a
- * model or makes a network call; its rewrite area shows the literal
- * "AI not connected" defined by the store.
+ * and is straightforward to exercise in happy-dom. The "smarter" additions
+ * (prioritised issues, score bands, a summary, navigation and deterministic
+ * rewrites) are all pure/local helpers; the rewrite area is the only place a
+ * `Provider` is used, and it is injectable.
  */
 import type { Issue, ScoreSet, WritingGoals } from '@quill/core';
+import type { Provider } from '@quill/core/ai/Provider';
 import {
-  AI_NOT_CONNECTED,
   CATEGORIES,
   clampPercent,
   dailyWordProgress,
@@ -19,9 +20,32 @@ import {
   type SidepanelState,
   type SidepanelStore,
 } from './store';
+import {
+  buildSummary,
+  formatIssuePosition,
+  prioritizeIssues,
+  scoreBand,
+  scoreLabel,
+  whyItMatters,
+} from './smart';
+import {
+  createSmartRewriteProvider,
+  REWRITE_ERROR,
+  REWRITE_NO_CHANGE,
+  REWRITE_PLACEHOLDER,
+} from './smartRewriteProvider';
 
 type SelectGoal = Exclude<keyof WritingGoals, 'dailyWordGoal'>;
 type ScoreKey = keyof ScoreSet;
+type RewriteKind = 'rewrite' | 'tone';
+
+/** Styles offered by the side-panel rewrite area. */
+const REWRITE_STYLES = ['concise', 'formal', 'friendly'] as const;
+
+/** Optional dependencies, kept injectable so tests can supply a Provider. */
+export interface SidepanelOptions {
+  rewriteProvider?: Provider;
+}
 
 interface GoalOption {
   value: string;
@@ -118,10 +142,12 @@ function buildIssueCard(issue: Issue, store: SidepanelStore): HTMLElement {
   const head = element('div', 'quill-issue-head');
   head.append(
     element('span', 'quill-issue-title', issue.title),
+    element('span', `quill-issue-severity quill-issue-severity--${issue.severity}`, issue.severity),
     element('span', 'quill-issue-category', issue.category),
   );
 
   const message = element('p', 'quill-issue-message', issue.message);
+  const why = element('p', 'quill-issue-why', whyItMatters(issue));
   const original = element('code', 'quill-issue-original', issue.original);
 
   let suggestions: HTMLElement | undefined;
@@ -153,7 +179,7 @@ function buildIssueCard(issue: Issue, store: SidepanelStore): HTMLElement {
   ignore.addEventListener('click', () => store.ignoreIssue(issue));
   actions.append(accept, ignore);
 
-  card.append(head, message, original);
+  card.append(head, message, why, original);
   if (suggestions) card.append(suggestions);
   card.append(actions);
   return card;
@@ -163,8 +189,21 @@ function buildIssueCard(issue: Issue, store: SidepanelStore): HTMLElement {
  * Build the side-panel DOM inside `root`, bind it to `store`, and subscribe to
  * state changes. Returns an unsubscribe function that detaches the listener.
  */
-export function renderSidepanel(root: HTMLElement, store: SidepanelStore): () => void {
+export function renderSidepanel(
+  root: HTMLElement,
+  store: SidepanelStore,
+  options: SidepanelOptions = {},
+): () => void {
   root.replaceChildren();
+
+  const rewriteProvider =
+    options.rewriteProvider ??
+    createSmartRewriteProvider({
+      getContext: () => {
+        const state = store.getState();
+        return { issues: state.issues, insights: state.insights, goals: state.goals };
+      },
+    });
 
   const panel = element('div', 'quill-panel');
   root.append(panel);
@@ -175,6 +214,16 @@ export function renderSidepanel(root: HTMLElement, store: SidepanelStore): () =>
     element('p', 'quill-subtitle', 'Private, offline writing insights'),
   );
   panel.append(header);
+
+  // At-a-glance verdict. This is the first thing a reader sees.
+  const summary = element('section', 'quill-section quill-summary');
+  summary.id = 'quill-summary';
+  const summaryHeadline = element('div', 'quill-summary-headline', 'Waiting for text');
+  summaryHeadline.id = 'quill-summary-headline';
+  const summaryDetail = element('div', 'quill-summary-detail', '');
+  summaryDetail.id = 'quill-summary-detail';
+  summary.append(summaryHeadline, summaryDetail);
+  panel.append(summary);
 
   // Text used for checks and insights. It follows the active editor by default;
   // typing here turns this box into an explicit override.
@@ -200,10 +249,16 @@ export function renderSidepanel(root: HTMLElement, store: SidepanelStore): () =>
   textSection.append(text, checkButton);
   panel.append(textSection);
 
-  // Score dials.
+  // Score dials with a plain-language band under each number.
   const scoreSection = section('Scores', 'quill-scores');
   const dials = element('div', 'quill-dials');
   const dialValues: Record<ScoreKey, HTMLElement> = {
+    clarity: element('span'),
+    engagement: element('span'),
+    delivery: element('span'),
+    overall: element('span'),
+  };
+  const dialBands: Record<ScoreKey, HTMLElement> = {
     clarity: element('span'),
     engagement: element('span'),
     delivery: element('span'),
@@ -216,7 +271,11 @@ export function renderSidepanel(root: HTMLElement, store: SidepanelStore): () =>
     value.className = 'quill-dial-value';
     value.id = `quill-score-${key}`;
     value.textContent = '—';
-    dial.append(element('span', 'quill-dial-label', key), value);
+    const band = dialBands[key];
+    band.className = 'quill-dial-band';
+    band.id = `quill-score-${key}-label`;
+    band.textContent = '—';
+    dial.append(element('span', 'quill-dial-label', key), value, band);
     dials.append(dial);
   }
   scoreSection.append(dials);
@@ -310,7 +369,8 @@ export function renderSidepanel(root: HTMLElement, store: SidepanelStore): () =>
   goalsSection.append(labelRow('Daily word goal', dailyGoal));
   panel.append(goalsSection);
 
-  // Category filters + issue cards.
+  // Category filters + issue cards, now shown most-important first with
+  // next/previous navigation over the visible list.
   const issuesSection = section('Issues', 'quill-issues');
   const issueCount = element('span', 'quill-issue-count', '0');
   issueCount.id = 'quill-issue-count';
@@ -332,32 +392,191 @@ export function renderSidepanel(root: HTMLElement, store: SidepanelStore): () =>
     filterButtons.push({ category, button });
   }
 
+  const issueNav = element('div', 'quill-issue-nav');
+  issueNav.id = 'quill-issue-nav';
+  const prevButton = element('button', 'quill-issue-nav-button', '‹ Previous');
+  prevButton.type = 'button';
+  prevButton.dataset.action = 'prev-issue';
+  prevButton.setAttribute('aria-label', 'Previous issue');
+  const issuePosition = element('span', 'quill-issue-position', '0 of 0');
+  issuePosition.id = 'quill-issue-position';
+  const nextButton = element('button', 'quill-issue-nav-button', 'Next ›');
+  nextButton.type = 'button';
+  nextButton.dataset.action = 'next-issue';
+  nextButton.setAttribute('aria-label', 'Next issue');
+  issueNav.append(prevButton, issuePosition, nextButton);
+
   const issueList = element('div', 'quill-issue-list');
   issueList.id = 'quill-issue-list';
-  issuesSection.append(filters, issueList);
+  issuesSection.append(filters, issueNav, issueList);
   panel.append(issuesSection);
 
-  // Full rewrite (the only AI seam; offline by design).
+  let currentIssues: Issue[] = [];
+  let activeIndex = 0;
+  let lastIssueSignature = '';
+
+  function renderIssueList(): void {
+    issuePosition.textContent = formatIssuePosition(activeIndex, currentIssues.length);
+    prevButton.disabled = currentIssues.length === 0;
+    nextButton.disabled = currentIssues.length === 0;
+    issueList.replaceChildren();
+    if (currentIssues.length === 0) {
+      issueList.append(element('p', 'quill-empty', 'No issues to show.'));
+      return;
+    }
+    for (const [index, issue] of currentIssues.entries()) {
+      const card = buildIssueCard(issue, store);
+      if (index === activeIndex) {
+        card.classList.add('is-active');
+        card.setAttribute('aria-current', 'true');
+      }
+      issueList.append(card);
+    }
+  }
+
+  function move(step: number): void {
+    if (currentIssues.length === 0) return;
+    activeIndex = (activeIndex + step + currentIssues.length) % currentIssues.length;
+    renderIssueList();
+  }
+
+  prevButton.addEventListener('click', () => move(-1));
+  nextButton.addEventListener('click', () => move(1));
+  panel.addEventListener('keydown', (event) => {
+    const target = event.target;
+    if (
+      target instanceof HTMLInputElement ||
+      target instanceof HTMLTextAreaElement ||
+      target instanceof HTMLSelectElement
+    ) {
+      return;
+    }
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      move(-1);
+    } else if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      move(1);
+    }
+  });
+
+  // Full rewrite. Deterministic and offline by default; a caller can inject
+  // any Provider. Nothing leaves the device.
   const rewrite = section('Full rewrite', 'quill-rewrite');
-  const rewriteResult = element('div', 'quill-ai-note', AI_NOT_CONNECTED);
-  rewriteResult.id = 'quill-rewrite-result';
   rewrite.append(
-    element('p', 'quill-rewrite-help', 'Full-sentence rewriting is unavailable offline.'),
+    element(
+      'p',
+      'quill-rewrite-help',
+      'Get a cleaner version using local rules — your text never leaves this device.',
+    ),
   );
+  const styleRow = element('div', 'quill-rewrite-styles');
+  styleRow.setAttribute('role', 'group');
+  styleRow.setAttribute('aria-label', 'Rewrite style');
+  let rewriteStyle: string = REWRITE_STYLES[0];
+  const styleButtons: HTMLButtonElement[] = [];
+  for (const style of REWRITE_STYLES) {
+    const button = element('button', 'quill-rewrite-style', style);
+    button.type = 'button';
+    button.dataset.style = style;
+    button.setAttribute('aria-pressed', String(style === rewriteStyle));
+    button.addEventListener('click', () => {
+      rewriteStyle = style;
+      for (const candidate of styleButtons) {
+        candidate.setAttribute('aria-pressed', String(candidate.dataset.style === style));
+      }
+    });
+    styleButtons.push(button);
+    styleRow.append(button);
+  }
+  rewrite.append(styleRow);
+
+  const rewriteActions = element('div', 'quill-rewrite-actions');
+  const runButton = element('button', 'quill-rewrite-run', 'Suggest rewrite');
+  runButton.type = 'button';
+  runButton.id = 'quill-rewrite-run';
+  const toneButton = element('button', 'quill-rewrite-tone', 'Describe tone');
+  toneButton.type = 'button';
+  toneButton.id = 'quill-rewrite-tone';
+  rewriteActions.append(runButton, toneButton);
+  rewrite.append(rewriteActions);
+
+  const rewriteResult = element('div', 'quill-ai-note', REWRITE_PLACEHOLDER);
+  rewriteResult.id = 'quill-rewrite-result';
+  rewriteResult.dataset.state = 'idle';
+  rewriteResult.setAttribute('aria-live', 'polite');
   rewrite.append(rewriteResult);
   panel.append(rewrite);
 
+  let rewriteSeq = 0;
+  let rewriteBusy = false;
+  let lastRewriteText = store.getState().text;
+
+  function setRewriteResult(state: string, message: string): void {
+    rewriteResult.dataset.state = state;
+    rewriteResult.textContent = message;
+  }
+
+  function setRewriteBusy(busy: boolean): void {
+    rewriteBusy = busy;
+    runButton.disabled = busy;
+    toneButton.disabled = busy;
+  }
+
+  async function runRewrite(kind: RewriteKind): Promise<void> {
+    if (rewriteBusy) return;
+    const id = ++rewriteSeq;
+    const rewriteText = store.getState().text;
+    setRewriteBusy(true);
+    setRewriteResult(
+      'loading',
+      kind === 'rewrite' ? 'Suggesting a cleaner version…' : 'Describing tone…',
+    );
+    try {
+      const output =
+        kind === 'rewrite'
+          ? await rewriteProvider.rewrite(rewriteText, rewriteStyle)
+          : await rewriteProvider.tone(rewriteText);
+      if (id !== rewriteSeq) return;
+      if (kind === 'rewrite' && output.trim() === rewriteText.trim()) {
+        setRewriteResult('success', REWRITE_NO_CHANGE);
+      } else {
+        setRewriteResult('success', output);
+      }
+    } catch {
+      if (id !== rewriteSeq) return;
+      setRewriteResult('error', REWRITE_ERROR);
+    } finally {
+      if (id === rewriteSeq) setRewriteBusy(false);
+    }
+  }
+
+  runButton.addEventListener('click', () => {
+    void runRewrite('rewrite');
+  });
+  toneButton.addEventListener('click', () => {
+    void runRewrite('tone');
+  });
+
   function paint(state: SidepanelState): void {
     const { insights, goals } = state;
+    const summaryData = buildSummary(state.issues, insights?.scores ?? null);
+    summaryHeadline.textContent = summaryData.headline;
+    summaryDetail.textContent = summaryData.detail;
+    summary.dataset.band = summaryData.band;
 
     for (const key of SCORE_KEYS) {
       const raw = insights?.scores[key];
       const value = raw === undefined ? '—' : String(Math.round(raw));
       dialValues[key].textContent = value;
       const dial = dialValues[key].closest('.quill-dial');
-      if (dial instanceof HTMLElement && raw !== undefined) {
-        dial.style.setProperty('--score', String(Math.max(0, Math.min(100, raw))));
+      if (dial instanceof HTMLElement) {
+        dial.dataset.band = raw === undefined ? 'poor' : scoreBand(raw);
+        if (raw !== undefined) {
+          dial.style.setProperty('--score', String(Math.max(0, Math.min(100, raw))));
+        }
       }
+      dialBands[key].textContent = raw === undefined ? '—' : scoreLabel(raw ?? 0);
     }
 
     toneLabel.textContent = insights?.tone.label ?? '—';
@@ -408,15 +627,23 @@ export function renderSidepanel(root: HTMLElement, store: SidepanelStore): () =>
     }
 
     issueCount.textContent = String(state.issues.length);
-    issueList.replaceChildren();
-    const shown = visibleIssues(state);
-    if (shown.length === 0) {
-      issueList.append(element('p', 'quill-empty', 'No issues to show.'));
-    } else {
-      for (const issue of shown) issueList.append(buildIssueCard(issue, store));
+    const shown = prioritizeIssues(visibleIssues(state));
+    const signature = shown.map((issue) => `${issue.ruleId}:${issue.start}:${issue.end}`).join('|');
+    if (signature !== lastIssueSignature) {
+      lastIssueSignature = signature;
+      activeIndex = 0;
     }
+    if (activeIndex >= shown.length) activeIndex = 0;
+    currentIssues = shown;
+    renderIssueList();
 
-    rewriteResult.textContent = AI_NOT_CONNECTED;
+    // A new text invalidates any in-flight or displayed rewrite result.
+    if (state.text !== lastRewriteText) {
+      lastRewriteText = state.text;
+      rewriteSeq += 1;
+      setRewriteBusy(false);
+      setRewriteResult('idle', REWRITE_PLACEHOLDER);
+    }
   }
 
   const unsubscribe = store.subscribe(paint);

@@ -1,9 +1,11 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
 import type { AnalyticsSummary, InsightsPayload, Issue, WritingGoals } from '@quill/core';
+import type { Provider } from '@quill/core/ai/Provider';
 import { DEFAULT_SETTINGS, type Message } from '@quill/extension/shared/messages';
 import { sampleAnalytics, sampleGoals, sampleInsights, sampleIssues } from './fixtures';
 import type { SendMessage } from './messages';
+import { prioritizeIssues } from './smart';
 import { createSidepanelStore } from './store';
 import { renderSidepanel } from './ui';
 
@@ -13,6 +15,8 @@ interface HarnessOptions {
   issues?: Issue[];
   analytics?: AnalyticsSummary | null;
   editorDebounceMs?: number;
+  rewriteProvider?: Provider;
+  initialText?: string;
 }
 
 function setup(options: HarnessOptions = {}) {
@@ -47,11 +51,12 @@ function setup(options: HarnessOptions = {}) {
   const store = createSidepanelStore({
     send,
     initialGoals: options.goals ?? sampleGoals,
+    initialText: options.initialText,
     editorDebounceMs: options.editorDebounceMs,
   });
   const root = document.createElement('div');
   document.body.append(root);
-  const unsubscribe = renderSidepanel(root, store);
+  const unsubscribe = renderSidepanel(root, store, { rewriteProvider: options.rewriteProvider });
   return {
     root,
     store,
@@ -77,6 +82,12 @@ function mustAll<T extends Element>(root: ParentNode, selector: string): T[] {
 function mustIn<T extends Element>(node: Element | undefined, selector: string): T {
   if (!node) throw new Error(`Missing node for: ${selector}`);
   return must<T>(node, selector);
+}
+
+function mustAt<T>(items: readonly T[], index: number): T {
+  const value = items[index];
+  if (value === undefined) throw new Error(`Missing item at ${index}`);
+  return value;
 }
 
 async function flush(): Promise<void> {
@@ -221,10 +232,11 @@ describe('renderSidepanel', () => {
 
       const cards = mustAll(root, '.quill-issue-card');
       expect(cards).toHaveLength(3);
+      // The most important issue (the spelling error) is now first.
       const first = mustIn(cards[0], '.quill-issue-title');
-      expect(first.textContent).toBe('Repeated word');
-      expect(mustIn(cards[0], '.quill-issue-message').textContent).toContain('repeated');
-      expect(mustIn(cards[0], '.quill-issue-original').textContent).toBe('the the');
+      expect(first.textContent).toBe('Possible spelling mistake');
+      expect(mustIn(cards[0], '.quill-issue-message').textContent).toContain('recieve');
+      expect(mustIn(cards[0], '.quill-issue-original').textContent).toBe('recieve');
       expect(mustIn(cards[0], '[data-action="accept"]')).toBeTruthy();
       expect(mustIn(cards[0], '[data-action="ignore"]')).toBeTruthy();
     } finally {
@@ -294,8 +306,7 @@ describe('renderSidepanel', () => {
     const { root, store, sent, cleanup } = setup();
     try {
       store.handleMessage({ type: 'CHECK_RESULT', requestId: 'r1', issues: sampleIssues });
-      const first = sampleIssues[0];
-      if (!first) throw new Error('Missing fixture');
+      const first = mustAt(prioritizeIssues(sampleIssues), 0);
 
       must<HTMLButtonElement>(root, '.quill-issue-card [data-action="ignore"]').click();
       await flush();
@@ -316,8 +327,7 @@ describe('renderSidepanel', () => {
     const { root, store, sent, cleanup } = setup();
     try {
       store.handleMessage({ type: 'CHECK_RESULT', requestId: 'r1', issues: sampleIssues });
-      const first = sampleIssues[0];
-      if (!first) throw new Error('Missing fixture');
+      const first = mustAt(prioritizeIssues(sampleIssues), 0);
 
       must<HTMLButtonElement>(root, '.quill-issue-card [data-action="accept"]').click();
 
@@ -326,7 +336,7 @@ describe('renderSidepanel', () => {
         ruleId: first.ruleId,
         start: first.start,
         end: first.end,
-        value: 'the',
+        value: first.replacements[0]?.value,
       });
       expect(mustAll(root, '.quill-issue-card')).toHaveLength(2);
       expect(sent.filter((message) => message.type === 'IGNORE_ISSUE')).toHaveLength(0);
@@ -339,8 +349,7 @@ describe('renderSidepanel', () => {
     const { root, store, sent, cleanup } = setup();
     try {
       store.handleMessage({ type: 'CHECK_RESULT', requestId: 'r1', issues: sampleIssues });
-      const first = sampleIssues[0];
-      if (!first) throw new Error('Missing fixture');
+      const first = mustAt(prioritizeIssues(sampleIssues), 0);
 
       must<HTMLButtonElement>(root, '.quill-issue-card .quill-issue-suggestion').click();
 
@@ -349,7 +358,7 @@ describe('renderSidepanel', () => {
         ruleId: first.ruleId,
         start: first.start,
         end: first.end,
-        value: 'the',
+        value: first.replacements[0]?.value,
       });
       expect(mustAll(root, '.quill-issue-card')).toHaveLength(2);
     } finally {
@@ -357,11 +366,12 @@ describe('renderSidepanel', () => {
     }
   });
 
-  it('shows the literal AI-not-connected note in the rewrite area', () => {
+  it('shows a ready placeholder in the rewrite area by default', () => {
     const { root, cleanup } = setup();
     try {
-      expect(must(root, '#quill-rewrite').textContent).toContain('AI not connected');
-      expect(must(root, '#quill-rewrite-result').textContent).toBe('AI not connected');
+      expect(must(root, '#quill-rewrite').textContent).toContain('local rules');
+      expect(must(root, '#quill-rewrite-result').textContent).toContain('Ready to suggest');
+      expect(must(root, '#quill-rewrite-result').getAttribute('data-state')).toBe('idle');
     } finally {
       cleanup();
     }
@@ -468,6 +478,185 @@ describe('renderSidepanel', () => {
       expect(must(root, '#quill-analytics-weekly').textContent).toBe('940');
       expect(must(root, '#quill-analytics-streak').textContent).toBe('5');
       expect(must(root, '#quill-analytics-today').textContent).toBe('60');
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('renders an at-a-glance summary and score bands', () => {
+    const { root, store, cleanup } = setup();
+    try {
+      expect(must(root, '#quill-summary-headline').textContent).toBe('Waiting for text');
+      expect(must(root, '#quill-score-overall-label').textContent).toBe('—');
+
+      store.handleMessage({ type: 'INSIGHTS_RESULT', requestId: 'r1', insights: sampleInsights });
+      expect(must(root, '#quill-summary-headline').textContent).toBe('Looking good');
+      expect(must(root, '#quill-summary').getAttribute('data-band')).toBe('good');
+      expect(must(root, '#quill-score-overall-label').textContent).toBe('Good');
+      expect(must(root, '[data-score="overall"]').getAttribute('data-band')).toBe('good');
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('prioritises issues and explains why each one matters', () => {
+    const { root, store, cleanup } = setup();
+    try {
+      store.handleMessage({ type: 'CHECK_RESULT', requestId: 'r1', issues: sampleIssues });
+      const cards = mustAll<HTMLElement>(root, '.quill-issue-card');
+      // Error (spelling) outranks warning (grammar) outranks suggestion (style).
+      expect(mustAt(cards, 0).dataset.ruleId).toBe('spell-misspelling');
+      expect(mustAt(cards, 1).dataset.ruleId).toBe('repeated-word');
+      expect(mustAt(cards, 2).dataset.ruleId).toBe('long-sentence');
+      expect(mustIn(cards[0], '.quill-issue-why').textContent).toContain('misspelling');
+      expect(mustIn(cards[0], '.quill-issue-severity').textContent).toBe('error');
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('navigates issues with next/previous controls and the keyboard', () => {
+    const { root, store, cleanup } = setup();
+    try {
+      store.handleMessage({ type: 'CHECK_RESULT', requestId: 'r1', issues: sampleIssues });
+      expect(must(root, '#quill-issue-position').textContent).toBe('1 of 3');
+      expect(mustAll(root, '.quill-issue-card.is-active')).toHaveLength(1);
+
+      must<HTMLButtonElement>(root, '[data-action="next-issue"]').click();
+      expect(must(root, '#quill-issue-position').textContent).toBe('2 of 3');
+      expect(mustAt(mustAll(root, '.quill-issue-card'), 1).classList.contains('is-active')).toBe(
+        true,
+      );
+
+      must<HTMLButtonElement>(root, '[data-action="prev-issue"]').click();
+      expect(must(root, '#quill-issue-position').textContent).toBe('1 of 3');
+
+      must<HTMLButtonElement>(root, '[data-action="prev-issue"]').click();
+      expect(must(root, '#quill-issue-position').textContent).toBe('3 of 3');
+
+      must(root, '.quill-panel').dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
+      );
+      expect(must(root, '#quill-issue-position').textContent).toBe('1 of 3');
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('uses an injected provider for rewrites and tone', async () => {
+    const rewrites: Array<{ text: string; style: string }> = [];
+    const provider: Provider = {
+      async rewrite(text, style) {
+        rewrites.push({ text, style });
+        return `Rewritten: ${text}`;
+      },
+      async tone() {
+        return 'Confident tone.';
+      },
+    };
+    const { root, cleanup } = setup({
+      issues: [],
+      insights: sampleInsights,
+      rewriteProvider: provider,
+      initialText: 'hello world',
+    });
+    try {
+      must<HTMLButtonElement>(root, '[data-style="formal"]').click();
+      must<HTMLButtonElement>(root, '#quill-rewrite-run').click();
+      await flush();
+
+      expect(rewrites).toEqual([{ text: 'hello world', style: 'formal' }]);
+      expect(must(root, '#quill-rewrite-result').textContent).toBe('Rewritten: hello world');
+      expect(must(root, '#quill-rewrite-result').getAttribute('data-state')).toBe('success');
+
+      must<HTMLButtonElement>(root, '#quill-rewrite-tone').click();
+      await flush();
+      expect(must(root, '#quill-rewrite-result').textContent).toBe('Confident tone.');
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('uses the default deterministic provider to apply issue fixes', async () => {
+    const matched: Issue[] = [
+      {
+        ...mustAt(sampleIssues, 0),
+        start: 0,
+        end: 7,
+        original: 'the the',
+        replacements: [{ value: 'the' }],
+      },
+    ];
+    const { root, store, cleanup } = setup({ issues: matched, initialText: 'the the' });
+    try {
+      // The provider reads the live issues from the store, so feed the check
+      // result in before asking for a rewrite.
+      store.handleMessage({ type: 'CHECK_RESULT', requestId: 'r1', issues: matched });
+      must<HTMLButtonElement>(root, '#quill-rewrite-run').click();
+      await flush();
+      expect(must(root, '#quill-rewrite-result').textContent).toBe('the');
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('surfaces rewrites that make no change and provider failures', async () => {
+    const { root, cleanup } = setup({
+      issues: [],
+      insights: sampleInsights,
+      initialText: 'clean text',
+    });
+    try {
+      must<HTMLButtonElement>(root, '#quill-rewrite-run').click();
+      await flush();
+      expect(must(root, '#quill-rewrite-result').textContent).toContain('No changes');
+
+      const failing: Provider = {
+        async rewrite() {
+          throw new Error('offline failure');
+        },
+        async tone() {
+          return '';
+        },
+      };
+      const failingSetup = setup({
+        issues: [],
+        insights: sampleInsights,
+        rewriteProvider: failing,
+        initialText: 'clean text',
+      });
+      try {
+        must<HTMLButtonElement>(failingSetup.root, '#quill-rewrite-run').click();
+        await flush();
+        expect(must(failingSetup.root, '#quill-rewrite-result').textContent).toContain(
+          'unavailable',
+        );
+        expect(must(failingSetup.root, '#quill-rewrite-result').getAttribute('data-state')).toBe(
+          'error',
+        );
+      } finally {
+        failingSetup.cleanup();
+      }
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('resets a displayed rewrite when the text changes', async () => {
+    const { root, cleanup } = setup({
+      issues: [],
+      insights: sampleInsights,
+      initialText: 'first text',
+    });
+    try {
+      must<HTMLButtonElement>(root, '#quill-rewrite-run').click();
+      await flush();
+      expect(must(root, '#quill-rewrite-result').getAttribute('data-state')).toBe('success');
+
+      must<HTMLTextAreaElement>(root, '#quill-text').value = 'second text';
+      must<HTMLTextAreaElement>(root, '#quill-text').dispatchEvent(new Event('input'));
+      expect(must(root, '#quill-rewrite-result').textContent).toContain('Ready to suggest');
+      expect(must(root, '#quill-rewrite-result').getAttribute('data-state')).toBe('idle');
     } finally {
       cleanup();
     }
