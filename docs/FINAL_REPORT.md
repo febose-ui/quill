@@ -506,3 +506,65 @@ Google Docs/Gmail/etc. checks, signing/notarization.
 
 Detailed methodology and every retained intermediate result:
 `docs/engine/CONTINUATION.md` and `docs/engine/evals-history/continuation-*.json`.
+
+## 13. 2026-11-18 — student-flow bug hunt, tense fix, four improvements
+
+Engine commits `938e4b8`, `a7ecbce`, `35a009c`, `760e6b7`, `3843b55`;
+merged into main as `67160e2`; UI-side work in `7f8f2dd`.
+
+**Baseline → final, frozen held-out v2, all three configs (0 upstream
+errors in every quoted run):**
+
+| Config | Before P/R/F1 (%) | After P/R/F1 (%) | Clean flags before → after |
+|---|---:|---:|---:|
+| rules | 95.2/17.1/29.0 | 95.5/17.9/30.2 | 0.0 → 0.0% |
+| rules-lt | 87.0/57.3/69.1 | 87.2/58.1/69.7 | 2.4 → 2.4% |
+| **full (Haiku 5.5)** | **89.4/86.3/87.8** | **90.9/85.5/88.1** | **4.8 → 2.4%** |
+
+Full-pipeline runs after the changes ranged P 90.1–91.1 / R 85.5–87.2 /
+F1 87.7–89.1 / clean 2.4–3.6% — precision consistently at-or-above baseline,
+clean flags consistently halved, recall within the documented ±1-point model
+noise. The final gate's component `/check` p95 was 4253 ms (model-bound).
+The number to quote is still the full-pipeline row, with its noise band.
+
+**Bugs.** One P1 found by real student use and fixed: the AI path flagged
+valid bare-present sentences ("I receive the letter." → "received") with no
+time evidence, so a student's Fix-all loop re-flagged the corrected text
+(engine `938e4b8`, prompt boundary + tuning set; frozen v2 kept: precision
+and clean flags both improved). P2 observations recorded open: undo after
+Fix all is stepwise (verified exact, spec added); `/health` can report
+`ai:false` for ~10 s after a cold start (self-heals); "essay mode" does not
+exist as a feature. No P0s. Test-coverage gaps closed: `callEngine`
+timeout/offline/abort branches (6 unit tests) and the mock engine gained a
+`fastDelayMs` knob for degraded-path e2e.
+
+**Improvements (all verified in a real browser against the live engine).**
+Citation and quote guard (never correct quoted material, reference lists or
+mentioned-as-word tokens — all three suggestion layers, `a7ecbce`);
+run-on/fragment recall rules (deterministic held-out run-on 1/9 → 2/9,
+`35a009c`); explain popovers with labelled **Why** + **Example** rows
+(engine `760e6b7` + UI); text stats with **Avg. sentence** and **Reading
+level**; Tab-to-next-flag keyboard flow (Tab next, Enter accept, Esc
+dismiss). Not attempted, with reasons: casual/slang nitpick work (hard
+negatives already 97.7% ≥ 95% target) and /check p95 < 4 s (model-bound;
+the cheap lever was previously rejected for recall loss).
+
+**Student-flow verification.** New `packages/extension/test/e2e/
+student-flow.spec.ts` (11 tests, mock + real): 5,000-word essay (full
+`/check` 4.0 s / 91 suggestions on 5,057 words), large paste, fast typing
+mid-check (value stays exact), undo/redo after accepting, tab switching
+mid-check, engine away mid-session (calm offline, recovery without reload),
+degraded fast path (full check still delivers underlines), narrow side
+panel both themes, personal dictionary, emoji/CJK, Fix-all exact undo,
+keyboard flow, real-engine explain.
+
+**Final counts.** Engine 31 files / 225 tests; main `pnpm check` 77 files /
+894 tests; `format:check`; extension + Mac webview builds; both headless
+smokes (4 underlines / 1 overlay; both Mac panels, no JS errors); legacy
+HTTP extension vitest 19 files / 273 tests, Playwright mock 225 passed and
+real 179 passed. LaunchAgent restarted with the final build; `/health`
+ok/rules/ai true.
+
+**Owner only, not attempted:** `/rewrite` fast-fallback contract wording
+sign-off, macOS Accessibility permission, logged-in Google Docs/Gmail/etc.
+checks, signing/notarization.

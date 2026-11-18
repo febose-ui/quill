@@ -818,3 +818,25 @@ already pass 97.7% (≥ 95% target) and today's tense fix removed a clean-text
 false-flag class; **/check p95 < 4 s** — it is model-bound (4.37 s today) and
 the one cheap lever, prompt compression, previously cost 1.7 recall points
 and was rejected.
+
+### Result (2026-11-18, all five delivered)
+
+1. **Quote guard — shipped** (engine `a7ecbce`). Direct `/check` probes:
+   quoted misspellings, quoted source text, reference-list titles and
+   mentioned-as-word tokens all stay clean; mistakes outside quotes are
+   still caught. Frozen v2 full: clean flags fell across every post-change
+   run. Unit (12) + integration (4) + contract (1) regression tests.
+2. **Run-on recall — shipped** (engine `35a009c`). Deterministic held-out
+   run-on/fragment recall 1/9 → 2/9; rules R 17.1 → 17.9 overall; the
+   full-pipeline run-on category stays AI-noisy (4–6/9 across runs). One
+   intermediate false positive ("Although it was chilly, we were
+   unprepared.") was caught by an existing clean control and fixed before
+   shipping.
+3. **Explain why+example — shipped** (engine `760e6b7`, UI `7f8f2dd`).
+   Both the inline card and the side panel render labelled "Why:" and
+   "Example:" rows; verified against the live engine in a browser.
+4. **Stats strip — shipped** (same commits). "Avg. sentence" and
+   "Reading level" tiles, local fallback before the full check.
+5. **Keyboard flow — shipped** (UI `7f8f2dd`). Tab cycles to the next flag,
+   Enter accepts, Esc dismisses; affected specs updated as a deliberate
+   behaviour change.

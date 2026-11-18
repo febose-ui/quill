@@ -25,6 +25,49 @@ The component `/check` p95 of 3939 ms is the eval's direct
 pipeline measure on this host. Raw JSON:
 `docs/engine/evals-history/heldout-v2-2026-11-18T*.json` (three files).
 
+## 2026-11-18 — bug fix + four improvements (final)
+
+Engine commits (in order): `938e4b8` tense guard, `a7ecbce` citation and
+quote guard, `35a009c` run-on/fragment rules, `760e6b7` explain/stats
+enrichments, `3843b55` contract teardown hardening. Merged into main as
+`67160e2`; UI-side commit `7f8f2dd`.
+
+**P1 bug fixed.** A real student flow (Fix all correctness) exposed the AI
+path flagging clean bare-present sentences ("I receive the letter." →
+"received") with no time evidence, so a fixed sentence was immediately
+re-flagged. Fix: one boundary sentence in the shared prompt (tuning-set
+discipline, `evals/tuning/tense-present.ts`, zero held-out overlap).
+
+**Improvements shipped.** (1) Citation and quote guard — quoted material,
+reference lists and mentioned-as-word tokens are never corrected, in all
+three suggestion layers (local rules, shared LT policy + a document-level
+filter at the absolute-offset assembly, and `analyzeWithAI`). (2) Three
+precision-safe run-on/fragment rules (conjunctive-adverb splices without
+the trailing comma, determiner/pronoun-subject copular splices,
+subordinate-clause fragments, advisory) — deterministic held-out run-on
+recall 1/9 → 2/9. (3) `/explain` gains additive `why` + `example`.
+(4) `/check` stats gains additive `avgSentenceWords` + `gradeBand`.
+
+Frozen held-out v2, morning baseline → final gate (same day, serialized,
+0 upstream failed attempts and 0 retries in every quoted run):
+
+| Config | Before P/R/F1 | After P/R/F1 | Clean flags before → after |
+|---|---:|---:|---:|
+| Rules | 95.2 / 17.1 / 29.0 | **95.5 / 17.9 / 30.2** | 0.0 → 0.0% |
+| Rules + local LT | 87.0 / 57.3 / 69.1 | **87.2 / 58.1 / 69.7** | 2.4 → 2.4% |
+| Full (Haiku 5.5) | 89.4 / 86.3 / 87.8 | **90.9 / 85.5 / 88.1** | 4.8 → **2.4%** |
+
+Full-pipeline runs after the changes ranged P 90.1–91.1 / R 85.5–87.2 /
+F1 87.7–89.1 / clean 2.4–3.6%: precision consistently at-or-above baseline,
+clean flags consistently halved, recall within the documented ±1-point
+model noise band. The final gate's component `/check` p95 was 4253 ms
+(model-bound; unchanged in kind). Direct production probes after each fix
+confirmed the behaviors; the full-pipeline run-on/fragment category stays
+AI-noisy (4–6/9 across the day's runs).
+
+Engine suite: **31 files / 225 tests PASS**; build PASS. LaunchAgent
+restarted with the final build; `/health` → ok/rules/ai true.
+
 ## Integration verification — 2026-11-17 (LANE 5)
 
 The `engine` branch is merged into `quill-v2` (`git merge engine` = `53c8841`,

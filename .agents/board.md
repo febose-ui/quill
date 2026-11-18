@@ -2,9 +2,15 @@
 
 | Agent | Claimed at | Files |
 |---|---|---|
-| T3/GLM continuation (2026-11-18) | 2026-11-18 morning | docs/STATUS-engine.md, docs/STATUS-extension.md, docs/FINAL_REPORT.md, docs/TASKS.md, apps/extension/**, apps/mac/**, packages/core/**, packages/extension/**, packages/engine/** (via /Users/ops/quill-engine only) |
+
+*Claims released: the 2026-11-18 continuation completed its verification and handoff below.*
 
 ## Handoff log
+
+### 2026-11-18 — continuation complete (baseline, bug hunt, improvements)
+- Changed: engine 938e4b8 (false tense flags on bare present), a7ecbce (citation/quote guard across all suggestion layers), 35a009c (three precision-safe run-on/fragment rules), 760e6b7 (additive /explain why+example and /check stats avgSentenceWords+gradeBand), 3843b55 (bounded contract teardown); merged into main as 67160e2; UI 7f8f2dd (explain rows in card+panel, stats tiles, Tab-to-next-flag, student-flow spec, callEngine timeout tests).
+- Verified: frozen v2 baseline 89.4/86.3/87.8 (clean 4.8%) → final 90.9/85.5/88.1 (clean 2.4%); rules 95.5/17.9/30.2; rules-lt 87.2/58.1/69.7; zero upstream errors in all quoted runs; deterministic run-on recall 1/9 → 2/9. Engine 31 files/225 tests; main pnpm check 77 files/894 tests; format, both builds, both headless smokes, legacy extension vitest 273 + Playwright mock 225/real 179 all PASS. LaunchAgent restarted, /health ok/rules/ai true.
+- Open: full-pipeline /check p95 remains model-bound (4253 ms); stepwise undo after Fix all (P2, verified exact); cold-start /health ai:false flicker (P2); "essay mode" absent (feature candidate). Owner only: rewrite fallback wording, Accessibility, logged-in sites, signing/notarization. No subagents, no pushes, no protected home configs touched.
 
 ### 2026-11-17 — engine continuation complete
 - Changed: honest eval retry/error accounting; tuning-only splice rule and boundary examples; local tone; shared LT precision policy; health-body draining; LT stdout draining to fix a confirmed logging deadlock. Main's recorded STATUS history was additively preserved in the engine source.

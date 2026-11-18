@@ -196,3 +196,41 @@ all three before/after rows, and rejected experiments: FINAL_REPORT.md §12 and
 
 Owner only: rewrite fast-fallback wording sign-off, Mac Accessibility,
 logged-in Google Docs/Gmail/etc. checks, signing/notarization. None attempted.
+
+## 2026-11-18 — student-flow bug hunt + improvements
+
+Fresh baseline, then the extension was driven as a real student on local
+test pages through a new `packages/extension/test/e2e/student-flow.spec.ts`
+(11 tests, mock + real engine): 5,000-word essay, large clipboard paste,
+fast typing during an in-flight check, undo/redo after accepting, tab
+switching mid-check, the side panel at 320 px in light and dark, the
+personal dictionary, emoji/CJK text, Fix-all plus stepwise exact undo, the
+engine going away mid-session (calm offline card, recovery without
+reload), a degraded fast path, the new keyboard flow, and the explain
+popover on the real engine. Both headless smokes and the apps/extension
+side panel (320 px, both themes) were re-verified.
+
+**P1 found and fixed (engine `938e4b8`):** after Fix all correctness on
+"I recieve teh letter." the corrected sentence was immediately re-flagged
+("receive" → "received") — the AI invented past context for valid bare
+present tense. Fixed in the engine prompt; the real-engine spec that
+exposed it passes unchanged. P2 observations recorded in TASKS.md
+(stepwise undo after Fix all; cold-start `/health` can briefly report
+`ai:false`; "essay mode" does not exist as a feature).
+
+**Shipped with the engine changes:** explain popovers everywhere now show
+**Why:** (one short sentence) and **Example:** (deterministic before →
+after) labelled rows; the side panel always asks the engine and upgrades
+the suggestion's own explanation in place. Text stats gained **Avg.
+sentence** and **Reading level** tiles (local fallback before the full
+check). The inline card's keyboard flow changed deliberately: **Tab moves
+to the next flag** (scrolls, selects, opens its card), **Enter accepts**,
+**Esc dismisses**. New `test/unit/engine-timeout.test.ts` covers
+`callEngine`'s previously untested timeout/offline/abort branches.
+
+Gate on main after `git merge engine` (`67160e2`): `pnpm check`
+**77 files / 894 tests PASS**, `format:check` PASS, extension + Mac webview
+builds PASS, both headless smokes PASS (4 underlines / 1 overlay; both Mac
+panels, no JS errors). Legacy HTTP extension (`packages/extension`):
+vitest **19 files / 273 tests**, typecheck, build, Playwright **mock
+225 passed** and **real 179 passed** (0 failed each).
