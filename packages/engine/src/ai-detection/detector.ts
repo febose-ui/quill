@@ -2,7 +2,7 @@
  * Quill's local AI-writing detector, v2.
  *
  * GPTZero-class detectors lean on model perplexity plus burstiness. Quill's is
- * transparent and deterministic: 17 surface features (sentence/paragraph
+ * transparent and deterministic: 21 surface features (sentence/paragraph
  * uniformity, connector openers, model-favourite vocabulary, triad cadence,
  * em-dashes, hedges, flawless register, abstract phrasing, recycled
  * n-grams — against human noise: burstiness, contractions, typos, slang,

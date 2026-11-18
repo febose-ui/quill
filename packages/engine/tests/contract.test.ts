@@ -426,7 +426,7 @@ describe("Full HTTP Contract Tests (real LanguageTool + deterministic fake proxy
     expect(cs.engagement).toBe(99);
   });
 
-  it("POST /rewrite supports all 9 modes and SSE contract", async () => {
+  it("POST /rewrite supports every rewrite mode and the SSE contract", async () => {
     for (const mode of REWRITE_MODES as readonly RewriteMode[]) {
       const res = await fetch(`${baseUrl}/rewrite`, {
         method: "POST",
