@@ -2,6 +2,7 @@
 
 | Agent | Claimed at | Files |
 |---|---|---|
+| T3/GLM continuation (2026-11-18) | 2026-11-18 morning | packages/engine/**, docs/engine/** (STATUS-engine.md mirrored to main via merge) |
 
 ## Handoff log
 

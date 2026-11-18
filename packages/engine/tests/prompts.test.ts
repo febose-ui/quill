@@ -63,4 +63,19 @@ describe("genre-aware check prompts", () => {
     const slack = buildGenrePromptSection(G({ domain: "business", formality: "neutral" }));
     expect(slack).toContain("DO NOT FLAG");
   });
+
+  it("guards bare simple present from invented tense errors (real student bug)", () => {
+    // "I receive the letter." was flagged as needing "received" by the fast
+    // model with no time evidence in the text. The prompt must forbid that
+    // while still allowing real tense errors with in-text past-time markers.
+    const sys = buildCheckSystemPrompt(G(), "en-US");
+    expect(sys).toContain("Never change a verb's tense without time evidence");
+    expect(sys).toContain('"I receive the letter."');
+    expect(sys).toContain('"I receive your email."');
+    expect(sys).toContain("Yesterday I receive your email.");
+    expect(sys).toContain("has wrote three reports");
+    // The guard must be genre-independent: it lives in the shared prompt, so
+    // default (general) goals get it too.
+    expect(buildGenrePromptSection(G())).not.toContain("Never change a verb's tense");
+  });
 });

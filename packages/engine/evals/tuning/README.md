@@ -62,6 +62,28 @@ Honest expectation: `spelling` (75% recall on the frozen set) should improve
 the most, with `capitalization` (70%) a secondary gain. No broad wordiness
 phrases were reintroduced. The held-out harness was NOT run by this lane.
 
+### Tense-clean present guard (2026-11-18)
+
+`tense-present.ts` contains independently authored hard negatives for bare
+simple present ("I receive the letter.", "I receive your email.", "I receive
+it.") plus positives that carry their own past-time evidence ("Yesterday I
+receive your email about the invoice."). Found via a real student flow: the
+fast model flagged the clean bare-present sentences as needing "received" with
+no time evidence in the text, so a student's Fix-all loop immediately
+re-flagged the corrected sentence.
+
+Fix: one boundary sentence added to the shared system prompt — never change a
+verb's tense without in-text time evidence. No local rule, no contract change.
+
+Acceptance: direct `/check` probes — all clean items stay clean, all
+positives still flagged. Frozen held-out v2 full pipeline (same day baseline
+P89.4/R86.3/F1 87.8, clean 4.8%): **P89.6/R88.0/F1 88.8, clean 3.6%**, zero
+upstream errors. Precision did not drop and clean flags fell, so the change
+is kept. Regression tests: `tests/prompts.test.ts` (the guard text is in the
+shared prompt for every genre) and `tests/tuning-tense-present.test.ts`
+(item well-formedness + exact non-overlap with held-out text). The behavioral
+regression is the real-engine sidepanel spec (Fix all correctness).
+
 ### Continuation: rejected prompt compression (2026-11-17)
 
 A shorter shared prompt with fresh clause-boundary examples was rejected.
