@@ -101,6 +101,8 @@ describe("Full HTTP Contract Tests (real LanguageTool + deterministic fake proxy
   }, 35_000);
 
   afterAll(async () => {
+    const t0 = Date.now();
+    const step = (name: string) => console.log(`[contract teardown] ${name} +${Date.now() - t0}ms`);
     (MODELS_CONFIG as { proxyBaseUrl: string }).proxyBaseUrl = origBaseUrl;
     if (origKey === undefined) {
       delete process.env.QUILL_PROXY_API_KEY;
@@ -108,11 +110,28 @@ describe("Full HTTP Contract Tests (real LanguageTool + deterministic fake proxy
       process.env.QUILL_PROXY_API_KEY = origKey;
     }
     await server.close();
+    step("engine server closed");
     await rules.stop();
+    step("LanguageTool stopped");
     stats.close();
-    await new Promise<void>((resolve) => proxyServer.close(() => resolve()));
-    // Same budget as the start hook: the JVM can start or stop slowly when
-    // the full suite runs in parallel.
+    // The fake proxy can keep pooled sockets open (the engine's outbound
+    // keep-alives); force them after a short grace period so teardown is
+    // bounded under a full parallel suite.
+    await new Promise<void>((resolve) => {
+      const force = setTimeout(() => {
+        try {
+          (proxyServer as unknown as { closeAllConnections(): void }).closeAllConnections();
+        } catch {
+          /* not available */
+        }
+        resolve();
+      }, 8_000);
+      proxyServer.close(() => {
+        clearTimeout(force);
+        resolve();
+      });
+    });
+    step("fake proxy closed");
   }, 35_000);
 
   it("allows chrome-extension://* CORS preflight and responses", async () => {
