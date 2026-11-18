@@ -60,7 +60,7 @@ describe("formatCitation", () => {
     },
   };
 
-  it("formats all three styles by default", () => {
+  it("formats all four styles by default", () => {
     const r = formatCitation(web);
     expect(r.citations.map((c) => c.style)).toEqual([...CITATION_STYLES]);
     expect(r.notes).toEqual([]);
@@ -165,6 +165,75 @@ describe("formatCitation", () => {
     const r = formatCitation({ ...web, styles: ["mla"] });
     expect(r.citations).toHaveLength(1);
     expect(r.citations[0].style).toBe("mla");
+  });
+
+  it("Harvard inverts every author and brackets the year", () => {
+    const harvard = formatCitation(web).citations[3];
+    expect(harvard.bibliography).toContain("Doe, J. and Smith, J. (2026) How Bees Navigate.");
+    expect(harvard.bibliography).toContain("Nature Notes.");
+    expect(harvard.bibliography).toContain("Available at: https://naturenotes.example/bees");
+    expect(harvard.bibliography).toContain("(Accessed: 18 November 2026).");
+    expect(harvard.inText).toBe("(Doe, 2026)");
+  });
+
+  it("Harvard collapses four or more authors to et al. in both parts", () => {
+    const r = formatCitation({
+      source: "web",
+      fields: {
+        authors: "Jane Doe; John Smith; Ann Brown; Tom Gray",
+        title: "Team Writing",
+        year: "2024",
+        url: "https://example.com/team",
+      },
+    });
+    const harvard = r.citations[3];
+    expect(harvard.bibliography).toContain("Doe, J. et al. (2024) Team Writing.");
+    expect(harvard.inText).toBe("(Doe et al., 2024)");
+  });
+
+  it("Harvard journal entry quotes the title and carries pages and DOI", () => {
+    const harvard = formatCitation({
+      source: "journal",
+      fields: {
+        authors: "Maria Chen",
+        title: "Sleep and Memory",
+        container: "Journal of Neuroscience",
+        year: "2025",
+        volume: "45",
+        issue: "3",
+        pages: "120-135",
+        doi: "https://doi.org/10.1234/jneuro.2025.0453",
+      },
+    }).citations[3];
+    expect(harvard.bibliography).toBe(
+      "Chen, M. (2025) 'Sleep and Memory', Journal of Neuroscience, 45(3), pp. 120–135. doi: 10.1234/jneuro.2025.0453.",
+    );
+    expect(harvard.inText).toBe("(Chen, 2025, pp. 120–135)");
+  });
+
+  it("Harvard book entry uses edn. and the publisher", () => {
+    const harvard = formatCitation({
+      source: "book",
+      fields: {
+        authors: "Rachel Carson",
+        title: "Silent Spring",
+        container: "Houghton Mifflin",
+        year: "1962",
+        edition: "1st",
+      },
+    }).citations[3];
+    expect(harvard.bibliography).toBe(
+      "Carson, R. (1962) Silent Spring. 1st edn. Houghton Mifflin.",
+    );
+  });
+
+  it("Harvard moves the year behind the title when no authors are given", () => {
+    const harvard = formatCitation({
+      source: "web",
+      fields: { title: "Anonymous Notes", year: "2021", url: "https://example.com/anon" },
+    }).citations[3];
+    expect(harvard.bibliography).toContain("Anonymous Notes (2021).");
+    expect(harvard.inText).toBe("('Anonymous Notes', 2021)");
   });
 
   it("never throws on sparse fields", () => {

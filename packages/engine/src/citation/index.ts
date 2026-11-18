@@ -1,7 +1,7 @@
 // Deterministic citation formatter: the offline counterpart of Grammarly's
-// premium "auto-citations" (APA 7, MLA 9, Chicago 17). No network, no model —
-// the panel prefills what it knows about the current page and the writer fills
-// the rest; the engine formats all three styles in one call.
+// premium "auto-citations" (APA 7, MLA 9, Chicago 17, Harvard). No network, no
+// model — the panel prefills what it knows about the current page and the
+// writer fills the rest; the engine formats all four styles in one call.
 //
 // Scope: the three source types that cover almost everything a browser user
 // cites — web page, book, journal article. Missing fields degrade gracefully
@@ -16,7 +16,7 @@ import type {
   CitationStyle,
 } from "../types.js";
 
-export const CITATION_STYLES: readonly CitationStyle[] = ["apa", "mla", "chicago"] as const;
+export const CITATION_STYLES: readonly CitationStyle[] = ["apa", "mla", "chicago", "harvard"] as const;
 export const CITATION_SOURCES: readonly CitationSource[] = ["web", "book", "journal"] as const;
 
 export type {
@@ -144,6 +144,21 @@ export function mlaDate(raw: string | undefined): string | null {
     const months = [
       "Jan.", "Feb.", "Mar.", "Apr.", "May", "June",
       "July", "Aug.", "Sept.", "Oct.", "Nov.", "Dec.",
+    ];
+    const mi = Number(iso[2]) - 1;
+    if (mi >= 0 && mi < 12) return `${Number(iso[3])} ${months[mi]} ${iso[1]}`;
+  }
+  return raw.trim();
+}
+
+/** Turn "2026-11-18" (or free text) into "18 November 2026" (Harvard's full form). */
+export function harvardDate(raw: string | undefined): string | null {
+  if (!raw || !raw.trim()) return null;
+  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw.trim());
+  if (iso) {
+    const months = [
+      "January", "February", "March", "April", "May", "June",
+      "July", "August", "September", "October", "November", "December",
     ];
     const mi = Number(iso[2]) - 1;
     if (mi >= 0 && mi < 12) return `${Number(iso[3])} ${months[mi]} ${iso[1]}`;
@@ -308,6 +323,65 @@ function chicagoCitation(req: CitationRequest, authors: Author[]): CitationResul
   return { style: "chicago", bibliography, inText };
 }
 
+/**
+ * Harvard (author–date, Cite-them-right form): every author inverted, year in
+ * parentheses after the author list, "edn." editions, "Available at:" web
+ * entries with a full "(Accessed: d Month yyyy)" date, single-quoted article
+ * titles and 4+ author lists collapsed to "Family, I. et al.".
+ */
+function harvardCitation(req: CitationRequest, authors: Author[]): CitationResult {
+  const f = req.fields;
+  const title = f.title?.trim() ?? "Untitled";
+  const year = (f.year || "n.d.").trim();
+
+  let body: string;
+  if (req.source === "web") {
+    const url = cleanUrl(f.url);
+    const accessed = harvardDate(f.accessed);
+    body = [
+      f.container?.trim() ? `${f.container.trim()}.` : "",
+      url ? `Available at: ${url}` : "",
+      accessed ? `(Accessed: ${accessed}).` : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+  } else if (req.source === "book") {
+    const ed = editionLabel(f.edition)?.replace(/ed\.$/, "edn.");
+    body = [ed, f.container?.trim()].filter(Boolean).join(" ");
+  } else {
+    const vol = f.volume?.trim();
+    const iss = f.issue?.trim();
+    const vi = vol ? (iss ? `${vol}(${iss})` : vol) : iss ? `(${iss})` : "";
+    const journal = f.container?.trim();
+    const pages = f.pages?.trim() ? `pp. ${f.pages.trim().replace(/-/g, "–")}` : "";
+    const rawDoi = f.doi?.trim();
+    const doi = rawDoi ? `doi: ${rawDoi.replace(/^https?:\/\/doi\.org\//i, "")}` : "";
+    const lead = [[journal, vi].filter(Boolean).join(", "), pages].filter(Boolean).join(", ");
+    // Cite-them-right: pages end the entry's run-in part; the doi follows a period.
+    body = doi ? (lead ? `${lead}. ${doi}` : doi) : lead;
+  }
+
+  // With authors the list leads and the year follows it; without authors the
+  // title leads and the year follows the title instead.
+  let bibliography: string;
+  if (authors.length > 0) {
+    const head = etAlCap(authors, 3, ", ", " and ", initialsOf);
+    const titlePart = req.source === "journal" ? `'${title}',` : `${title}.`;
+    bibliography = tidy(`${head} (${year}) ${titlePart} ${body}`);
+  } else {
+    bibliography = tidy(`${title} (${year}). ${body}`);
+  }
+  // Entries end with a period; URLs and "(Accessed: ...)." already do.
+  if (!/[.?!"]$/.test(bibliography) && !cleanUrl(f.url)) bibliography += ".";
+
+  const family = firstAuthorFamily(authors);
+  const pageRef = req.source === "journal" && f.pages?.trim() ? `, pp. ${f.pages.trim().replace(/-/g, "–")}` : "";
+  const inText = family
+    ? `(${authors.length > 3 ? `${family} et al.` : family}, ${year}${pageRef})`
+    : `('${title.slice(0, 40)}', ${year})`;
+  return { style: "harvard", bibliography, inText };
+}
+
 // ------------------------------------------------------------------ entry point
 
 export function formatCitation(req: CitationRequest): CitationResponse {
@@ -322,7 +396,8 @@ export function formatCitation(req: CitationRequest): CitationResponse {
   const citations = styles.map((style) => {
     if (style === "apa") return apaCitation(req, authors);
     if (style === "mla") return mlaCitation(req, authors);
-    return chicagoCitation(req, authors);
+    if (style === "chicago") return chicagoCitation(req, authors);
+    return harvardCitation(req, authors);
   });
   return { citations, notes };
 }

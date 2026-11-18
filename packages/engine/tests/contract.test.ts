@@ -503,7 +503,7 @@ describe("Full HTTP Contract Tests (real LanguageTool + deterministic fake proxy
     expect(empty.status).toBe(400);
   });
 
-  it("POST /citation formats APA, MLA and Chicago for web, book and journal sources", async () => {
+  it("POST /citation formats APA, MLA, Chicago and Harvard for web, book and journal sources", async () => {
     const web = await fetch(`${baseUrl}/citation`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -521,7 +521,7 @@ describe("Full HTTP Contract Tests (real LanguageTool + deterministic fake proxy
     });
     expect(web.status).toBe(200);
     const webBody = (await web.json()) as CitationResponse;
-    expect(webBody.citations.map((c) => c.style)).toEqual(["apa", "mla", "chicago"]);
+    expect(webBody.citations.map((c) => c.style)).toEqual(["apa", "mla", "chicago", "harvard"]);
     const apa = webBody.citations[0];
     expect(apa.bibliography).toContain("Doe, J., & Smith, J.");
     expect(apa.bibliography).toContain("(2026)");
@@ -533,6 +533,10 @@ describe("Full HTTP Contract Tests (real LanguageTool + deterministic fake proxy
     expect(mla.inText).toBe("(Doe)");
     const chicago = webBody.citations[2];
     expect(chicago.bibliography).toContain("Accessed November 18, 2026.");
+    const harvard = webBody.citations[3];
+    expect(harvard.bibliography).toContain("Doe, J. and Smith, J. (2026)");
+    expect(harvard.bibliography).toContain("(Accessed: 18 November 2026).");
+    expect(harvard.inText).toBe("(Doe, 2026)");
 
     // Journal article with volume/issue/pages, subset of styles.
     const journal = await fetch(`${baseUrl}/citation`, {
@@ -581,9 +585,17 @@ describe("Full HTTP Contract Tests (real LanguageTool + deterministic fake proxy
     const badStyles = await fetch(`${baseUrl}/citation`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ source: "web", fields: {}, styles: ["harvard"] }),
+      body: JSON.stringify({ source: "web", fields: {}, styles: ["turabian"] }),
     });
     expect(badStyles.status).toBe(400);
+    // Harvard is now one of the four valid styles, not a rejection example.
+    const harvardOnly = await fetch(`${baseUrl}/citation`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ source: "web", fields: { title: "Solo", year: "2026" }, styles: ["harvard"] }),
+    });
+    expect(harvardOnly.status).toBe(200);
+    expect(((await harvardOnly.json()) as CitationResponse).citations).toHaveLength(1);
   });
 
   it("POST /ai-scan fuses the local heuristic with the model judge", async () => {
