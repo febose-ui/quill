@@ -70,6 +70,9 @@ export const SERVER_CONFIG = {
   dbPath:
     process.env.QUILL_DB_PATH ??
     path.join(ENGINE_ROOT, "data", "quill.db"),
+  originalityDbPath:
+    process.env.QUILL_ORIGINALITY_DB_PATH ??
+    path.join(ENGINE_ROOT, "data", "originality.db"),
 };
 
 let cachedConfKey: { mtimeMs: number; key: string } | null = null;

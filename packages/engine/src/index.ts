@@ -1,4 +1,5 @@
 import { SERVER_CONFIG } from "./config.js";
+import { OriginalityStore } from "./originality/index.js";
 import { RulesChecker } from "./rules/languagetool.js";
 import { QuillEngineServer, shutdownSharedAgents } from "./server.js";
 import { StatsStore } from "./stats/db.js";
@@ -6,7 +7,10 @@ import { StatsStore } from "./stats/db.js";
 async function main() {
   const rules = new RulesChecker();
   const stats = new StatsStore();
-  const server = new QuillEngineServer({ rules, stats });
+  const originality = new OriginalityStore({
+    dbPath: SERVER_CONFIG.originalityDbPath,
+  });
+  const server = new QuillEngineServer({ rules, stats, originality });
 
   console.log("[quill-engine] Starting LanguageTool rules service...");
   await rules.start();
@@ -28,6 +32,7 @@ async function main() {
       shutdownSharedAgents(),
     ]);
     stats.close();
+    originality.close();
     process.exit(0);
   };
 

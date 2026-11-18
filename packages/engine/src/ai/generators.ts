@@ -14,6 +14,8 @@ const MODE_INSTRUCTIONS: Record<RewriteMode, string> = {
     "Make the text 30-45% shorter and punchier while keeping every key fact, name, number, and call to action.",
   expand:
     "Elaborate naturally with helpful supporting detail and smooth transitions while staying faithful to the original point.",
+  summarize:
+    "Produce a much shorter summary that keeps the key facts, decisions and names. Keep the author's voice; write flowing prose or short bullets only if the original is a list. Never invent details.",
   formal:
     "Rewrite in a polished, formal register suitable for executive, academic, or official communication.",
   casual:
