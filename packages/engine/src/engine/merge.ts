@@ -1,4 +1,4 @@
-import type { Category, Suggestion } from "../types.js";
+import { CATEGORIES, type Category, type Suggestion } from "../types.js";
 
 const CATEGORY_PRIORITY: Record<Category, number> = {
   correctness: 4,
@@ -135,4 +135,42 @@ export function computeOverallScore(
   const rawScore = 100 * Math.exp(-1.45 * densityRatio);
 
   return Math.round(Math.max(20, Math.min(99, rawScore)));
+}
+
+/**
+ * Per-category performance scores, 0-99, Grammarly-style dials for
+ * Correctness / Clarity / Engagement / Delivery. A category with no issues
+ * reports 99 (not 100) — "nothing found", matching computeOverallScore.
+ * Categories with issues fall off with issue density, each scaled by the
+ * same weight the overall score gives that category, so the dials move in
+ * step with the headline number.
+ */
+export function computeCategoryScores(
+  suggestions: Suggestion[],
+  wordCount: number,
+): Record<Category, number> {
+  const weights: Record<Category, number> = {
+    correctness: 5.0,
+    clarity: 3.0,
+    delivery: 2.5,
+    engagement: 2.0,
+  };
+  const effectiveWords = Math.max(60, wordCount);
+  const scores = {} as Record<Category, number>;
+  for (const category of CATEGORIES) {
+    let penalty = 0;
+    for (const s of suggestions) {
+      if (s.category === category) penalty += weights[category];
+    }
+    if (wordCount <= 0) {
+      scores[category] = 100;
+    } else if (penalty === 0) {
+      scores[category] = 99;
+    } else {
+      const density = penalty / effectiveWords;
+      const raw = 100 * Math.exp(-1.45 * density);
+      scores[category] = Math.round(Math.max(30, Math.min(99, raw)));
+    }
+  }
+  return scores;
 }

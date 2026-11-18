@@ -1,0 +1,178 @@
+import { describe, expect, it } from "vitest";
+import {
+  CITATION_STYLES,
+  formatCitation,
+  longDate,
+  mlaDate,
+  parseAuthors,
+} from "../src/citation/index.js";
+import type { CitationRequest } from "../src/types.js";
+
+describe("parseAuthors", () => {
+  it("parses plain given-first names", () => {
+    expect(parseAuthors("Jane Doe")).toEqual([{ family: "Doe", given: "Jane" }]);
+  });
+
+  it("splits multiple authors on ; and and", () => {
+    const a = parseAuthors("Jane Doe and John Smith, Jr.");
+    expect(a).toHaveLength(2);
+    expect(a[0]).toEqual({ family: "Doe", given: "Jane" });
+    expect(a[1]).toEqual({ family: "Smith", given: "John", suffix: "Jr." });
+  });
+
+  it("parses last-comma-first single names", () => {
+    expect(parseAuthors("Doe, Jane")).toEqual([{ family: "Doe", given: "Jane" }]);
+  });
+
+  it("keeps a single-token family name", () => {
+    expect(parseAuthors("Plato")).toEqual([{ family: "Plato" }]);
+  });
+
+  it("returns [] for empty input", () => {
+    expect(parseAuthors(undefined)).toEqual([]);
+    expect(parseAuthors("   ")).toEqual([]);
+  });
+});
+
+describe("date helpers", () => {
+  it("longDate renders ISO dates as 'November 18, 2026'", () => {
+    expect(longDate("2026-11-18")).toBe("November 18, 2026");
+    expect(longDate("early May 2024")).toBe("early May 2024");
+    expect(longDate(undefined)).toBeNull();
+  });
+
+  it("mlaDate renders ISO dates as '18 Nov. 2026'", () => {
+    expect(mlaDate("2026-11-18")).toBe("18 Nov. 2026");
+    expect(mlaDate(undefined)).toBeNull();
+  });
+});
+
+describe("formatCitation", () => {
+  const web: CitationRequest = {
+    source: "web",
+    fields: {
+      authors: "Jane Doe; John Smith",
+      title: "How Bees Navigate",
+      container: "Nature Notes",
+      year: "2026",
+      url: "https://naturenotes.example/bees",
+      accessed: "2026-11-18",
+    },
+  };
+
+  it("formats all three styles by default", () => {
+    const r = formatCitation(web);
+    expect(r.citations.map((c) => c.style)).toEqual([...CITATION_STYLES]);
+    expect(r.notes).toEqual([]);
+  });
+
+  it("APA web entry uses initials, year in parens and the URL", () => {
+    const apa = formatCitation(web).citations[0];
+    expect(apa.bibliography).toContain("Doe, J., & Smith, J.");
+    expect(apa.bibliography).toContain("(2026)");
+    expect(apa.bibliography).toContain("How Bees Navigate.");
+    expect(apa.bibliography).toContain("Nature Notes.");
+    expect(apa.bibliography).toContain("https://naturenotes.example/bees");
+    expect(apa.inText).toBe("(Doe, 2026)");
+  });
+
+  it("MLA web entry quotes the title and shows the publication year", () => {
+    const mla = formatCitation(web).citations[1];
+    expect(mla.bibliography).toContain(`Doe, Jane, and John Smith.`);
+    expect(mla.bibliography).toContain(`"How Bees Navigate."`);
+    expect(mla.bibliography).toContain("Nature Notes, 2026, https://naturenotes.example/bees");
+    expect(mla.inText).toBe("(Doe)");
+  });
+
+  it("MLA falls back to the accessed date when no year is given", () => {
+    const r = formatCitation({
+      source: "web",
+      fields: {
+        authors: "Jane Doe",
+        title: "Late Edits",
+        container: "Nature Notes",
+        accessed: "2026-11-18",
+        url: "https://naturenotes.example/late",
+      },
+    });
+    expect(r.citations[1].bibliography).toContain("Nature Notes, 18 Nov. 2026, https://naturenotes.example/late");
+  });
+
+  it("Chicago web entry carries the accessed date", () => {
+    const chicago = formatCitation(web).citations[2];
+    expect(chicago.bibliography).toContain("Accessed November 18, 2026.");
+    expect(chicago.bibliography).toContain("https://naturenotes.example/bees");
+  });
+
+  it("formats a journal article with volume, issue, pages and DOI", () => {
+    const r = formatCitation({
+      source: "journal",
+      fields: {
+        authors: "Maria Chen",
+        title: "Sleep and Memory",
+        container: "Journal of Neuroscience",
+        year: "2025",
+        volume: "45",
+        issue: "3",
+        pages: "120-135",
+        doi: "10.1234/jneuro.2025.0453",
+      },
+    });
+    const apa = r.citations[0];
+    expect(apa.bibliography).toContain("Chen, M.");
+    expect(apa.bibliography).toContain("Journal of Neuroscience, 45(3), 120–135.");
+    expect(apa.bibliography).toContain("https://doi.org/10.1234/jneuro.2025.0453");
+    expect(apa.inText).toBe("(Chen, 2025)");
+    const mla = r.citations[1];
+    expect(mla.bibliography).toContain("vol. 45, no. 3, 2025, pp. 120–135");
+    expect(mla.inText).toBe("(Chen 120–135)");
+    const chicago = r.citations[2];
+    expect(chicago.bibliography).toContain("Journal of Neuroscience 45, no. 3 (2025): 120–135.");
+  });
+
+  it("formats a book with edition and publisher", () => {
+    const r = formatCitation({
+      source: "book",
+      fields: {
+        authors: "Rachel Carson",
+        title: "Silent Spring",
+        container: "Houghton Mifflin",
+        year: "1962",
+        edition: "1st",
+      },
+    });
+    const apa = r.citations[0];
+    expect(apa.bibliography).toContain("Carson, R. (1962). Silent Spring. Houghton Mifflin (1st ed.).");
+    const mla = r.citations[1];
+    expect(mla.bibliography).toContain("Carson, Rachel. Silent Spring. Houghton Mifflin, 1962");
+    const chicago = r.citations[2];
+    expect(chicago.bibliography).toContain("1st ed.");
+  });
+
+  it("degrades gracefully with no authors and no title", () => {
+    const r = formatCitation({
+      source: "web",
+      fields: { url: "example.com/x" },
+    });
+    expect(r.notes.join(" ")).toContain("No title given");
+    expect(r.notes.join(" ")).toContain("No authors given");
+    expect(r.citations[0].inText).toContain("Untitled");
+    // Bare hostnames become https URLs.
+    expect(r.citations[0].bibliography).toContain("https://example.com/x");
+  });
+
+  it("respects a requested subset of styles", () => {
+    const r = formatCitation({ ...web, styles: ["mla"] });
+    expect(r.citations).toHaveLength(1);
+    expect(r.citations[0].style).toBe("mla");
+  });
+
+  it("never throws on sparse fields", () => {
+    expect(() =>
+      formatCitation({ source: "book", fields: {} }),
+    ).not.toThrow();
+    expect(() =>
+      formatCitation({ source: "journal", fields: { authors: "x" } }),
+    ).not.toThrow();
+  });
+});

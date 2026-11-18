@@ -38,6 +38,7 @@ export type RewriteMode =
   | "improve"
   | "shorten"
   | "expand"
+  | "summarize"
   | "formal"
   | "casual"
   | "confident"
@@ -97,6 +98,11 @@ export type CheckResponse = {
   stats: CheckStats;
   /** Additive optional local AI-writing signal; older clients ignore it. */
   aiWriting?: AiWritingResult;
+  /**
+   * Additive optional (2026-11-18): per-category performance scores, 0-99,
+   * Grammarly-style (Correctness / Clarity / Engagement / Delivery).
+   */
+  categoryScores?: Record<Category, number>;
 };
 
 export type RewriteRequest = {
@@ -161,6 +167,83 @@ export type HealthResponse = {
   ai: boolean;
 };
 
+// ------------------------------------------------------------------ originality
+
+/** /originality: index a document (opt-in) and report shared passages. */
+export type OriginalityRequest = {
+  text: string;
+  /** How the writer refers to this document in match reports. */
+  title?: string;
+};
+
+export type OriginalityPassage = {
+  start: number;
+  end: number;
+  text: string;
+  words: number;
+};
+
+export type OriginalityMatch = {
+  docId: number;
+  title: string;
+  words: number;
+  scannedAt: number;
+  matchedWords: number;
+  /** matchedWords / words of the scanned document, 0..1. */
+  overlap: number;
+  passages: OriginalityPassage[];
+};
+
+export type OriginalityResponse = {
+  documentId: number;
+  title: string;
+  words: number;
+  matches: OriginalityMatch[];
+  summary: string;
+};
+
+// ------------------------------------------------------------------ citation
+
+export type CitationStyle = "apa" | "mla" | "chicago";
+export type CitationSource = "web" | "book" | "journal";
+
+export type CitationFields = {
+  authors?: string;
+  title?: string;
+  /** Web: site name. Book: publisher. Journal: journal name. */
+  container?: string;
+  year?: string;
+  url?: string;
+  /** Web: when the writer read it, "2026-11-18" or free text. */
+  accessed?: string;
+  volume?: string;
+  issue?: string;
+  pages?: string;
+  doi?: string;
+  edition?: string;
+};
+
+export type CitationRequest = {
+  source: CitationSource;
+  fields: CitationFields;
+  /** Default: all three styles. */
+  styles?: CitationStyle[];
+};
+
+export type CitationResult = {
+  style: CitationStyle;
+  /** Ready-to-paste bibliography entry. */
+  bibliography: string;
+  /** Ready-to-paste in-text/parenthetical form. */
+  inText: string;
+};
+
+export type CitationResponse = {
+  citations: CitationResult[];
+  /** Non-fatal notes, e.g. "No authors given". */
+  notes: string[];
+};
+
 export const CATEGORIES: readonly Category[] = [
   "correctness",
   "clarity",
@@ -172,6 +255,7 @@ export const REWRITE_MODES: readonly RewriteMode[] = [
   "improve",
   "shorten",
   "expand",
+  "summarize",
   "formal",
   "casual",
   "confident",

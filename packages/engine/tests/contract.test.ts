@@ -2,6 +2,7 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MODELS_CONFIG } from "../src/config.js";
+import { OriginalityStore } from "../src/originality/index.js";
 import { RulesChecker } from "../src/rules/languagetool.js";
 import { QuillEngineServer } from "../src/server.js";
 import { StatsStore } from "../src/stats/db.js";
@@ -9,7 +10,9 @@ import { suggestionId } from "../src/utils/hash.js";
 import type {
   CheckFastResponse,
   CheckResponse,
+  CitationResponse,
   HealthResponse,
+  OriginalityResponse,
   RewriteMode,
   StatsWeeklyResponse,
 } from "../src/types.js";
@@ -18,6 +21,7 @@ import { REWRITE_MODES } from "../src/types.js";
 describe("Full HTTP Contract Tests (real LanguageTool + deterministic fake proxy)", () => {
   let rules: RulesChecker;
   let stats: StatsStore;
+  let originality: OriginalityStore;
   let server: QuillEngineServer;
   let proxyServer: http.Server;
   let baseUrl = "";
@@ -95,7 +99,8 @@ describe("Full HTTP Contract Tests (real LanguageTool + deterministic fake proxy
     rules = new RulesChecker({ ltPort: 18739 });
     await rules.start();
     stats = new StatsStore(":memory:");
-    server = new QuillEngineServer({ rules, stats });
+    originality = new OriginalityStore({ dbPath: ":memory:" });
+    server = new QuillEngineServer({ rules, stats, originality });
     const addr = await server.listen(0, "127.0.0.1");
     baseUrl = `http://${addr.host}:${addr.port}`;
   }, 35_000);
@@ -114,6 +119,7 @@ describe("Full HTTP Contract Tests (real LanguageTool + deterministic fake proxy
     await rules.stop();
     step("LanguageTool stopped");
     stats.close();
+    originality.close();
     // The fake proxy can keep pooled sockets open (the engine's outbound
     // keep-alives); force them after a short grace period so teardown is
     // bounded under a full parallel suite.
@@ -400,6 +406,18 @@ describe("Full HTTP Contract Tests (real LanguageTool + deterministic fake proxy
       expect.arrayContaining(["utilize", "teh"]),
     );
     expect(data.counts.correctness + data.counts.clarity).toBeGreaterThanOrEqual(2);
+    // Additive optional (2026-11-18): per-category performance scores.
+    expect(data.categoryScores).toBeDefined();
+    const cs = data.categoryScores!;
+    expect(Object.keys(cs).sort()).toEqual(["clarity", "correctness", "delivery", "engagement"]);
+    for (const value of Object.values(cs)) {
+      expect(value).toBeGreaterThanOrEqual(30);
+      expect(value).toBeLessThanOrEqual(99);
+    }
+    expect(cs.correctness).toBeLessThan(99);
+    expect(cs.clarity).toBeLessThan(99);
+    expect(cs.delivery).toBe(99);
+    expect(cs.engagement).toBe(99);
   });
 
   it("POST /rewrite supports all 9 modes and SSE contract", async () => {
@@ -418,6 +436,148 @@ describe("Full HTTP Contract Tests (real LanguageTool + deterministic fake proxy
       expect(text).toContain('data: {"delta":');
       expect(text).toContain('data: {"done":true}');
     }
+  });
+
+  it("POST /originality indexes a scan and reports shared passages with earlier scans", async () => {
+    // First scan: nothing indexed yet, so no matches.
+    const first = await fetch(`${baseUrl}/originality`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: "Essay A",
+        text: "The migration of monarch butterflies spans thousands of miles across North America every single year without fail.",
+      }),
+    });
+    expect(first.status).toBe(200);
+    const firstBody = (await first.json()) as OriginalityResponse;
+    expect(firstBody.documentId).toBeGreaterThan(0);
+    expect(firstBody.title).toBe("Essay A");
+    expect(firstBody.matches).toEqual([]);
+    expect(firstBody.summary).toContain("No shared passages");
+
+    // Second scan shares a long verbatim passage with the first.
+    const second = await fetch(`${baseUrl}/originality`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: "Essay B",
+        text:
+          "My cousin wrote that the migration of monarch butterflies spans thousands of miles across North America every single year without fail, which amazed me.",
+      }),
+    });
+    expect(second.status).toBe(200);
+    const secondBody = (await second.json()) as OriginalityResponse;
+    expect(secondBody.matches.length).toBe(1);
+    const match = secondBody.matches[0];
+    expect(match.title).toBe("Essay A");
+    expect(match.passages.length).toBe(1);
+    expect(match.passages[0].text).toContain("migration of monarch butterflies");
+    expect(match.passages[0].words).toBeGreaterThanOrEqual(8);
+    expect(match.overlap).toBeGreaterThan(0);
+    expect(match.overlap).toBeLessThanOrEqual(1);
+
+    // A fresh unrelated text matches nothing.
+    const third = await fetch(`${baseUrl}/originality`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: "Essay C",
+        text: "Quantum tunneling lets particles pass through barriers that classical physics says are impenetrable walls.",
+      }),
+    });
+    const thirdBody = (await third.json()) as OriginalityResponse;
+    expect(thirdBody.matches).toEqual([]);
+
+    // Empty text is a 400, never an index write.
+    const empty = await fetch(`${baseUrl}/originality`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: "   " }),
+    });
+    expect(empty.status).toBe(400);
+  });
+
+  it("POST /citation formats APA, MLA and Chicago for web, book and journal sources", async () => {
+    const web = await fetch(`${baseUrl}/citation`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        source: "web",
+        fields: {
+          authors: "Jane Doe; John Smith",
+          title: "How Bees Navigate",
+          container: "Nature Notes",
+          year: "2026",
+          url: "https://naturenotes.example/bees",
+          accessed: "2026-11-18",
+        },
+      }),
+    });
+    expect(web.status).toBe(200);
+    const webBody = (await web.json()) as CitationResponse;
+    expect(webBody.citations.map((c) => c.style)).toEqual(["apa", "mla", "chicago"]);
+    const apa = webBody.citations[0];
+    expect(apa.bibliography).toContain("Doe, J., & Smith, J.");
+    expect(apa.bibliography).toContain("(2026)");
+    expect(apa.bibliography).toContain("https://naturenotes.example/bees");
+    expect(apa.inText).toBe("(Doe, 2026)");
+    const mla = webBody.citations[1];
+    expect(mla.bibliography).toContain(`"How Bees Navigate."`);
+    expect(mla.bibliography).toContain("Nature Notes");
+    expect(mla.inText).toBe("(Doe)");
+    const chicago = webBody.citations[2];
+    expect(chicago.bibliography).toContain("Accessed November 18, 2026.");
+
+    // Journal article with volume/issue/pages, subset of styles.
+    const journal = await fetch(`${baseUrl}/citation`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        source: "journal",
+        styles: ["apa"],
+        fields: {
+          authors: "Maria Chen",
+          title: "Sleep and Memory",
+          container: "Journal of Neuroscience",
+          year: "2025",
+          volume: "45",
+          issue: "3",
+          pages: "120-135",
+          doi: "10.1234/jneuro.2025.0453",
+        },
+      }),
+    });
+    const journalBody = (await journal.json()) as CitationResponse;
+    expect(journalBody.citations).toHaveLength(1);
+    expect(journalBody.citations[0].bibliography).toContain("45(3), 120–135");
+    expect(journalBody.citations[0].bibliography).toContain("https://doi.org/10.1234");
+
+    // Book degrades gracefully with missing fields; notes explain what is absent.
+    const book = await fetch(`${baseUrl}/citation`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        source: "book",
+        fields: { title: "Silent Spring", container: "Houghton Mifflin", year: "1962" },
+      }),
+    });
+    const bookBody = (await book.json()) as CitationResponse;
+    expect(bookBody.notes.join(" ")).toContain("No authors given");
+    expect(bookBody.citations[0].bibliography).toContain("Silent Spring");
+
+    // Validation: bad source and bad styles are 400s.
+    const badSource = await fetch(`${baseUrl}/citation`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ source: "podcast", fields: {} }),
+    });
+    expect(badSource.status).toBe(400);
+    const badStyles = await fetch(`${baseUrl}/citation`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ source: "web", fields: {}, styles: ["harvard"] }),
+    });
+    expect(badStyles.status).toBe(400);
   });
 
   it("POST /reply, POST /explain, POST /stats/event, GET /stats/weekly, and error responses follow contract", async () => {

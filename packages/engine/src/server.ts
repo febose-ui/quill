@@ -4,12 +4,19 @@ import { analyzeWithAI, inferHeuristicTone } from "./ai/analyzer.js";
 import { checkProxyHealth, closeProxyAgent } from "./ai/client.js";
 import { generateExplanation, streamReply, streamRewrite } from "./ai/generators.js";
 import { detectAiWriting } from "./ai-detection/index.js";
+import {
+  CITATION_SOURCES,
+  CITATION_STYLES,
+  formatCitation,
+} from "./citation/index.js";
 import { ENGINE_VERSION, SERVER_CONFIG } from "./config.js";
 import {
+  computeCategoryScores,
   computeOverallScore,
   countByCategory,
   mergeAndRankSuggestions,
 } from "./engine/merge.js";
+import { OriginalityStore } from "./originality/index.js";
 import type { RulesChecker } from "./rules/languagetool.js";
 import { StatsStore } from "./stats/db.js";
 import {
@@ -19,6 +26,10 @@ import {
   type Category,
   type CheckFastResponse,
   type CheckResponse,
+  type CitationFields,
+  type CitationRequest,
+  type CitationSource,
+  type CitationStyle,
   type Goals,
   type HealthResponse,
   type LanguageOption,
@@ -229,6 +240,12 @@ export type EngineServerDeps = {
   rules: RulesChecker;
   stats: StatsStore;
   checkAiHealth?: () => Promise<boolean>;
+  /**
+   * Originality index store. Optional so existing tests/consumers keep
+   * working; when omitted the server lazily opens the configured db path on
+   * the first /originality scan.
+   */
+  originality?: OriginalityStore;
 };
 
 export class QuillEngineServer {
@@ -236,6 +253,8 @@ export class QuillEngineServer {
   private deps: EngineServerDeps;
   /** Newest in-flight check per document id, used to cancel stale checks. */
   private readonly latestByDoc = new Map<string, AbortController>();
+  /** Lazily created when /originality is first used without an injected store. */
+  private lazyOriginality: OriginalityStore | null = null;
 
   constructor(deps: EngineServerDeps) {
     this.deps = deps;
@@ -244,6 +263,15 @@ export class QuillEngineServer {
     });
     this.server.keepAliveTimeout = 65_000;
     this.server.headersTimeout = 66_000;
+  }
+
+  /** The originality index for /originality scans. */
+  private originality(): OriginalityStore {
+    if (this.deps.originality) return this.deps.originality;
+    this.lazyOriginality ??= new OriginalityStore({
+      dbPath: SERVER_CONFIG.originalityDbPath,
+    });
+    return this.lazyOriginality;
   }
 
   async listen(
@@ -271,6 +299,8 @@ export class QuillEngineServer {
     await new Promise<void>((resolve) => {
       this.server.close(() => resolve());
     });
+    this.lazyOriginality?.close();
+    this.lazyOriginality = null;
   }
 
   /**
@@ -440,6 +470,7 @@ export class QuillEngineServer {
             counts,
             stats,
             aiWriting: detectAiWriting(text),
+            categoryScores: computeCategoryScores(suggestions, stats.words),
           };
           sendJson(res, 200, resp);
         } catch (err) {
@@ -575,6 +606,83 @@ export class QuillEngineServer {
       if (req.method === "GET" && pathname === "/stats/weekly") {
         const weekly = this.deps.stats.getWeeklyStats();
         sendJson(res, 200, weekly);
+        return;
+      }
+
+      if (req.method === "POST" && pathname === "/originality") {
+        const body = await readJsonBody(req);
+        if (
+          typeof body.text !== "string" ||
+          body.text.trim().length === 0
+        ) {
+          throw new BadRequestError("text must be a non-empty string");
+        }
+        const title =
+          typeof body.title === "string" && body.title.trim().length > 0
+            ? body.title.trim().slice(0, 300)
+            : "Untitled document";
+        const scan = this.originality().scan(title, body.text);
+        sendJson(res, 200, scan);
+        return;
+      }
+
+      if (req.method === "POST" && pathname === "/citation") {
+        const body = await readJsonBody(req);
+        if (
+          typeof body.source !== "string" ||
+          !(CITATION_SOURCES as readonly string[]).includes(body.source)
+        ) {
+          throw new BadRequestError("source must be web, book, or journal");
+        }
+        if (
+          !body.fields ||
+          typeof body.fields !== "object" ||
+          Array.isArray(body.fields)
+        ) {
+          throw new BadRequestError("fields must be an object");
+        }
+        const rawFields = body.fields as Record<string, unknown>;
+        const fields: CitationFields = {};
+        for (const key of [
+          "authors",
+          "title",
+          "container",
+          "year",
+          "url",
+          "accessed",
+          "volume",
+          "issue",
+          "pages",
+          "doi",
+          "edition",
+        ] as const) {
+          const v = rawFields[key];
+          if (typeof v === "string" && v.trim().length > 0) {
+            fields[key] = v.trim().slice(0, 500);
+          }
+        }
+        let styles: CitationStyle[] | undefined;
+        if (body.styles !== undefined) {
+          if (
+            !Array.isArray(body.styles) ||
+            !body.styles.every(
+              (s) =>
+                typeof s === "string" &&
+                (CITATION_STYLES as readonly string[]).includes(s),
+            )
+          ) {
+            throw new BadRequestError(
+              "styles must be an array of apa, mla, chicago",
+            );
+          }
+          styles = body.styles as CitationStyle[];
+        }
+        const req2: CitationRequest = {
+          source: body.source as CitationSource,
+          fields,
+          ...(styles ? { styles } : {}),
+        };
+        sendJson(res, 200, formatCitation(req2));
         return;
       }
 
