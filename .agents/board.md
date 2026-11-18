@@ -2,11 +2,17 @@
 
 | Agent | Claimed at | Files |
 |---|---|---|
-| GLM (this continuation) | 2026-11-18 20:00 | /Users/ops/quill: packages/extension/src/**, packages/extension/test/**, docs/INSTALL.md, docs/SPEC.md, .agents/board.md — plus /Users/ops/quill-engine: packages/engine/src/**, packages/engine/tests/**, docs/engine/** |
-
-*Claims released: the 2026-11-18 17:25 gdocs-export session completed; its verified uncommitted diff is committed unchanged by this continuation before new work begins.*
+| (none — claims released) | | |
 
 ## Handoff log
+
+### 2026-11-18 21:00 — Grammarly-parity premium features complete (claims released)
+- Committed first: 176aac2 (the verified 17:25 gdocs-export work, unchanged), then 93124a9 (extension premium features + fixes), then merged engine a2e2138 as b422ab4, engine docs b41da2c as 5ee4084. Engine branch commits: a2e2138, b41da2c.
+- New engine: POST /originality (opt-in local plagiarism-check equivalent: 8-word shingle index in data/originality.db, shared-passage reporting with char spans + overlap %), POST /citation (deterministic APA 7/MLA 9/Chicago 17 for web/book/journal), /check categoryScores (4 dials 0-99, same weights as the overall score), rewrite mode summarize (10 modes), OriginalityStore lifecycle in the entry point, lazy default in the server.
+- New extension: Performance dials + AI-writing check + Originality + Citations sections in the side panel (engine calls routed through the worker with 60s/5s timeouts), summarize chip, double-click synonyms (curated ~200-headword offline thesaurus with case/inflection-matched replacements through the real editing pipeline, keyboard-navigable), DocState carries aiWriting/categoryScores from field and gdocs modes.
+- Bugs fixed: panel error card + "Ready when you are" rendered together (and blank body on error-with-text); sidepanel.spec Learn-more strict-mode selector; INSTALL.md Brave dist path + stale AI-slot claims (site.test phrase list updated to the current local-engine reality); mock engine mirrors the new contract.
+- Verified: engine 34 files/262 tests (+37) PASS, tsc clean; frozen v2 HTTP validation (cold, validation only) P 91.4/R 90.6/F1 91.0, clean 2.41%, errors 0, p95 3882 ms — at/above baseline (90.9/85.5/88.1, clean 2.4%); live 8730: /health ok/rules/ai true (one transient ai:false probe flicker, recovered), /check returns categoryScores+aiWriting, /citation all three styles, /originality two-scan 68% match, summarize streamed live. Main pnpm check 77 files/894 tests (+15 unit), format:check, extension + mac webview builds, verify-headless.sh both smokes, Playwright mock 232 passed/11 skipped/0 failed (incl. 6 new e2e). LaunchAgent restarted on the new build.
+- Open: originality knows only this Mac's scans by design; the site pages' "no network" copy is now narrower than the truth (engine + Docs export) — positioning copy is an owner decision; mac app still uses the offline core + NullProvider AI slot (owner-only signing/notarization unchanged); stepwise undo after Fix all and /health cold-start ai flicker remain P2.
 
 ### 2026-11-18 17:28 — Docs export via service worker (in progress, claim held)
 - Changed: gdocs readExport falls back to a new background "gdocsExport" fetch (URL allow-listed to docs.google.com/.../export?format=txt) because live Docs 302s the export to googleusercontent.com and the content-script fetch fails ("Failed to fetch"); manifest adds host_permissions docs.google.com + *.googleusercontent.com; panel shows friendly text instead of raw tabs.sendMessage errors.
