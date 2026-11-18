@@ -242,14 +242,60 @@ test.describe("side panel", () => {
     const panel = await openPanel(ext, page);
     await page.bringToFront();
     await page.locator("#ta").click();
-    // Enough words for the heuristic to run; no formulaic markers in human text.
-    await page.locator("#ta").pressSequentially("I wrote this note myself to say that the meeting starts at three instead of two today, so please plan around the new time.");
+    // Past the engine's 30-word floor, with no formulaic markers in human text.
+    await page.locator("#ta").pressSequentially("I wrote this note myself to say that the meeting starts at three instead of two today, so please plan around the new time and let me know if that works for your schedule.");
     await panel.bringToFront();
     await panel.getByRole("tab", { name: "Insights" }).click();
     const ai = panel.getByTestId("ai-writing");
     await expect(ai).toBeVisible({ timeout: 15_000 });
     await expect(ai.locator(".sp-aiw-title")).toHaveText(/human|signals/i);
-    await expect(ai.locator(".sp-aiw-disclaimer")).toContainText("Heuristic only");
+    await expect(ai.locator(".sp-aiw-disclaimer")).toContainText("not proof of AI authorship");
+  });
+
+  test("[inline] AI card: suspect sentences, deep scan fusion, humanize", async ({ page, ext, fixture, engine }) => {
+    test.skip(engine.real, "exact verdicts and rewrite text come from the mock engine");
+    await page.goto(fixture("basic.html"));
+    const panel = await openPanel(ext, page);
+    await page.bringToFront();
+    await page.locator("#ta").click();
+    const monarch =
+      "In today's world, it is important to note that furthermore the migration of monarch butterflies spans thousands of miles across North America every single year without fail, and moreover this journey remains remarkable for scientists and observers alike who track it annually.";
+    await page.locator("#ta").pressSequentially(monarch);
+    await panel.bringToFront();
+    await panel.getByRole("tab", { name: "Insights" }).click();
+    const ai = panel.getByTestId("ai-writing");
+    await expect(ai.locator(".sp-aiw-title")).toHaveText("Likely AI-written", { timeout: 15_000 });
+    await expect(ai.locator(".sp-aiw-pct")).toContainText("87% AI");
+    await expect(ai.locator(".sp-meter-lg")).toHaveAttribute("aria-valuenow", "87");
+
+    // The signed evidence behind the reading.
+    await ai.locator(".sp-aiw-toggle").click();
+    await expect(ai.locator(".sp-aiw-evidence li")).toHaveCount(4);
+
+    // The most suspect sentence, quoted with its reason.
+    const suspects = ai.getByTestId("ai-suspects");
+    await expect(suspects.locator("blockquote")).toHaveCount(1);
+    await expect(suspects.locator("blockquote").first()).toContainText("In today's world");
+    await expect(suspects.locator("blockquote .q-faint")).toHaveText("model-favourite vocabulary");
+
+    // Deep scan fuses the deterministic local signal with the model judge.
+    await ai.getByTestId("ai-deep-scan").click();
+    await expect(ai.locator(".sp-aiw-split")).toContainText("local signal 87%");
+    await expect(ai.locator(".sp-aiw-split")).toContainText("model judge 82%");
+    await expect(ai.locator(".sp-aiw-summary")).toContainText("Deep scan says");
+    await expect(ai.getByTestId("ai-deep-scan")).toHaveText("Deep scan again");
+
+    // The fix-it companion opens the rewrite panel with a live humanize preview;
+    // Replace applies it to the field through the real editing pipeline.
+    await ai.getByTestId("ai-humanize").click();
+    await page.bringToFront();
+    const result = page.locator("quill-root .q-rw-panel .q-rw-result");
+    await expect(result).toHaveAttribute("data-status", "done", { timeout: 15_000 });
+    await page.locator('quill-root .q-rw-panel [data-action="replace"]').click();
+    await expect
+      .poll(async () => await page.locator("#ta").inputValue())
+      .toContain("(And honestly, that's the gist of it.)");
+    expect(await page.locator("#ta").inputValue()).not.toContain("furthermore");
   });
 
   test("originality scan indexes the text and reports matches", async ({ page, ext, fixture, engine }) => {

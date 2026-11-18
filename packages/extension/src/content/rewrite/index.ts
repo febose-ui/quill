@@ -8,7 +8,7 @@ import type { Offsets } from "../adapters/types";
 import { editableRoot } from "../adapters/fields";
 import { engine } from "../../shared/client";
 import { updateSettings, withStyleSample, goalsForHost, styleInstruction, type Settings } from "../../shared/settings";
-import type { Quality } from "../../shared/contract";
+import type { Quality, RewriteMode } from "../../shared/contract";
 import { FieldAccess, type Field } from "./fields";
 import { ReplyPanel, RewritePanel } from "./panel";
 import { SPARKLE_PEN, iconElement } from "./icons";
@@ -51,6 +51,10 @@ export function startRewrite(ctx: ContentContext): ContentController {
   let pillDismissed: HTMLElement | null = null;
   let pointerDown = false;
   let pageSel = { text: "", at: 0 };
+  /** Last field the user focused: side-panel commands ("Improve it", "Make it
+   * read human") arrive after that click blurred the page, so improveAll falls
+   * back to it when the live focus is gone. */
+  let lastFieldRoot: HTMLElement | null = null;
 
   const ui = () => {
     const u = ctx.ui;
@@ -438,6 +442,7 @@ export function startRewrite(ctx: ContentContext): ContentController {
     if (eventIsOurs(e)) return;
     if (panel && !e.composedPath().includes(panel.field.root)) closePanel(false);
     const f = editableRoot(deepActive());
+    if (f) lastFieldRoot = f;
     if (f !== pillDismissed) pillDismissed = null;
     scheduleRefresh(0);
   };
@@ -491,12 +496,17 @@ export function startRewrite(ctx: ContentContext): ContentController {
   window.addEventListener("blur", onBlur);
 
   // A field may already be focused when the module starts (autofocus, re-enable).
+  const startField = activeField();
+  if (startField) lastFieldRoot = startField.root;
   scheduleRefresh(0);
 
   // ---------------------------------------------------------------- full-text "Improve it"
 
-  function improveAll(): Promise<{ ok: true }> | undefined {
-    const f = activeField();
+  function improveAll(mode: RewriteMode = "improve"): Promise<{ ok: true }> | undefined {
+    // The side-panel click blurred the page, so the live focus may be gone:
+    // fall back to the last focused field when it is still in the document.
+    let f = activeField();
+    if (!f && lastFieldRoot?.isConnected) f = fields.get(lastFieldRoot);
     if (!f) return undefined;
     f.adapter.read();
     const original = f.adapter.text;
@@ -542,7 +552,7 @@ export function startRewrite(ctx: ContentContext): ContentController {
       styleInstruction: ctx.settings.styleSamples?.length
         ? styleInstruction(ctx.settings.styleSamples)
         : undefined,
-      autoMode: "improve",
+      autoMode: mode,
       onQuality: rememberQuality,
       replace: (result) => apply((_cur, loc) => ({
         start: loc.start, end: loc.end,
@@ -557,7 +567,7 @@ export function startRewrite(ctx: ContentContext): ContentController {
 
   return {
     handleCommand(cmd) {
-      if (cmd.kind === "improveAll") return improveAll();
+      if (cmd.kind === "improveAll") return improveAll(cmd.mode);
       return undefined;
     },
     onSettings(s: Settings) {
@@ -566,6 +576,7 @@ export function startRewrite(ctx: ContentContext): ContentController {
     },
     destroy() {
       destroyed = true;
+      lastFieldRoot = null;
       clearTimeout(refreshTimer);
       if (raf) cancelAnimationFrame(raf);
       document.removeEventListener("selectionchange", onSelectionChange);

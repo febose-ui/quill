@@ -233,20 +233,41 @@ export function fullCheck(text, opts = {}) {
   };
 }
 
-/** Small deterministic stand-in for the engine's local AI-writing heuristic. */
+/** Small deterministic stand-in for the engine's local AI-writing heuristic (v2). */
 const AI_MARKERS = ["furthermore", "moreover", "in conclusion", "it is important to note", "delve", "tapestry", "in today's world", "navigating the"];
-function mockAiWriting(text) {
+export function mockAiWriting(text) {
   const words = countWords(text);
+  if (words < 30) {
+    return {
+      label: "low", likelihood: 0, evidence: [],
+      summary: "Too little text to judge (fewer than 30 words) — the AI check needs a few sentences to work with.",
+      disclaimer: "Heuristic signal — not proof of AI authorship. Deep scan fuses a local model judge.",
+    };
+  }
   const lower = ` ${text.toLowerCase()} `;
   const hits = AI_MARKERS.filter((m) => lower.includes(m));
-  const likelihood = words < 20 ? 0 : Math.max(0, Math.min(0.9, 0.25 + hits.length * 0.2));
+  const likelihood = Math.max(0, Math.min(0.9, 0.15 + hits.length * 0.18));
   const label = likelihood < 0.4 ? "low" : likelihood < 0.7 ? "medium" : "high";
+  // One "most suspect sentence" (the first one containing a marker).
+  const sentences = text.split(/(?<=[.!?])\s+/).filter((s) => s.trim());
+  const suspects = [];
+  for (const s of sentences) {
+    if (hits.some((m) => s.toLowerCase().includes(m))) {
+      const start = text.indexOf(s);
+      suspects.push({ start, end: start + s.trim().length, text: s.trim(), score: 0.7, note: "model-favourite vocabulary" });
+    }
+    if (suspects.length >= 2) break;
+  }
   return {
     label,
     likelihood,
-    evidence: hits.map((m, i) => ({ id: `marker-${i}`, label: "Formulaic phrase", detail: `Contains "${m}"`, weight: 0.2 })),
-    summary: hits.length ? `Found ${hits.length} formulaic phrase${hits.length === 1 ? "" : "s"} common in AI drafts.` : "No strong machine-like markers found.",
-    disclaimer: "Heuristic only — not proof of AI authorship.",
+    evidence: hits.map((m, i) => ({ id: `marker-${i}`, label: "Model-favourite vocabulary", detail: `Contains "${m}"`, weight: 0.2 })),
+    summary: hits.length
+      ? `Machine-like patterns: ${hits.length} stock AI phrase(s). AI likelihood ${Math.round(likelihood * 100)}%.`
+      : `Reads like a person wrote it — varied rhythm, no stock phrasing. AI likelihood ${Math.round(likelihood * 100)}%.`,
+    disclaimer: "Heuristic signal — not proof of AI authorship. Deep scan fuses a local model judge.",
+    ...(suspects.length ? { sentences: suspects } : {}),
+    confidence: words < 60 ? "low" : likelihood >= 0.7 || likelihood <= 0.3 ? "high" : "medium",
   };
 }
 
@@ -285,6 +306,25 @@ export function rewrite(text, mode, instruction) {
     case "summarize": {
       const sentences = applyAll(text).match(/[^.!?]+[.!?]*/g) ?? [text];
       out = sentences.slice(0, Math.max(1, Math.ceil(sentences.length / 3))).join("").trim();
+      break;
+    }
+    case "humanize": {
+      // Deterministic stand-in: strip stock AI phrasing, vary the rhythm, add a small human aside.
+      let t = applyAll(text)
+        .replace(/\b(furthermore|moreover|additionally|in conclusion)[, ]*/gi, "")
+        .replace(/\butili[sz]e\b/gi, "use")
+        .replace(/\bdelve into\b/gi, "look at")
+        .replace(/ in today's world\b/gi, "")
+        .replace(/—/g, ", ")
+        .replace(/\bpivotal\b/gi, "key")
+        .replace(/\.\s+([A-Z][a-z]+)\b/g, (m, w) => `. Also ${w.toLowerCase()}`);
+      const sentences = t.match(/[^.!?]+[.!?]*/g) ?? [t];
+      if (sentences.length > 2) {
+        const mid = Math.floor(sentences.length / 2);
+        sentences.splice(mid, 0, " Which is a whole thing. ");
+        t = sentences.join("");
+      }
+      out = `${t.trim()} (And honestly, that's the gist of it.)`;
       break;
     }
     case "expand": out = applyAll(text).replace(/\s*$/, "") + MODE_SUFFIX.expand; break;

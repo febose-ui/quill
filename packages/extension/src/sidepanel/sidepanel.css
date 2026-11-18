@@ -236,14 +236,23 @@ code { font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
 
 /* ---------------------------------------------------------------- AI writing check */
 .sp-aiw { display: flex; flex-direction: column; gap: 7px; }
-.sp-aiw-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.sp-aiw-title { font-size: 13.5px; font-weight: 700; }
-.sp-aiw-pct { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--q-text-soft); }
+.sp-aiw-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.sp-aiw-pct { font-size: 26px; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; line-height: 1; }
+.sp-aiw-pct .q-faint { font-size: 13px; font-weight: 600; margin-left: 1px; }
+.sp-aiw-title { font-size: 13.5px; font-weight: 700; text-align: right; }
 .sp-aiw-summary { margin: 0; font-size: 12.5px; }
+.sp-aiw-split { margin: 0; font-size: 11.5px; }
 .sp-aiw-toggle { align-self: flex-start; }
 .sp-aiw-evidence { list-style: none; margin: 2px 0 0; padding: 0; display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; }
-.sp-aiw-evidence li { padding-left: 0; }
 .sp-aiw-evidence strong { font-weight: 600; }
+.sp-aiw-suspects { display: flex; flex-direction: column; gap: 6px; }
+.sp-aiw-suspects-h { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--q-text-soft); }
+.sp-aiw-suspects blockquote { margin: 0; padding: 6px 8px; border-left: 3px solid var(--q-border); font-size: 12px; color: var(--q-text-soft);
+  background: var(--q-bg-sunken); border-radius: 0 6px 6px 0; display: flex; flex-direction: column; gap: 2px; }
+.sp-aiw-suspects blockquote .q-faint { font-size: 11px; }
+.sp-aiw-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sp-aiw-actions .q-btn { height: 28px; font-size: 12px; padding: 0 10px; }
+.sp-aiw-scanning { font-size: 12px; color: var(--q-text-soft); }
 .sp-aiw-disclaimer { margin: 4px 0 0; font-size: 11px; font-style: italic; color: var(--q-text-faint); }
 
 /* ---------------------------------------------------------------- originality */

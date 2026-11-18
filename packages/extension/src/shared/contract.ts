@@ -39,17 +39,42 @@ export type AiWritingEvidence = {
   id: string;
   label: string;
   detail: string;
-  /** Signed contribution to the suspicion score (positive = more AI-like). */
+  /** Signed contribution to the score (positive = more AI-like). */
   weight: number;
 };
 
+/** One sentence contributing strongly to the overall signal (additive, v2). */
+export type AiWritingSentence = { start: number; end: number; text: string; score: number; note: string };
+
 export type AiWritingResult = {
   label: "low" | "medium" | "high";
-  /** Heuristic likelihood in [0, 1]. Not a probability of authorship. */
+  /** Calibrated heuristic probability in [0, 1]. Not proof of authorship. */
   likelihood: number;
   evidence: AiWritingEvidence[];
   summary: string;
   disclaimer: string;
+  /** Additive (engine v2): the sentences contributing most to the signal. */
+  sentences?: AiWritingSentence[];
+  /** Additive (engine v2): how much text the verdict rests on. */
+  confidence?: "low" | "medium" | "high";
+};
+
+// ---------------------------------------------------------------- AI deep scan
+
+/** POST /ai-scan: fuse the local heuristic with a model judge. */
+export type AiScanRequest = { text: string };
+
+export type AiScanModelVerdict = {
+  likelihood: number;
+  reasons: string[];
+  model: string;
+};
+
+export type AiScanResponse = {
+  verdict: AiWritingResult;
+  local: AiWritingResult;
+  model?: AiScanModelVerdict;
+  offline?: boolean;
 };
 
 // ---------------------------------------------------------------- originality
@@ -111,10 +136,10 @@ export type CitationResult = { style: CitationStyle; bibliography: string; inTex
 export type CitationResponse = { citations: CitationResult[]; notes: string[] };
 
 export type RewriteMode =
-  | "improve" | "shorten" | "expand" | "summarize" | "formal" | "casual"
+  | "improve" | "shorten" | "expand" | "summarize" | "humanize" | "formal" | "casual"
   | "confident" | "friendly" | "simplify" | "custom";
 export const REWRITE_MODES: readonly RewriteMode[] = [
-  "improve", "shorten", "expand", "summarize", "formal", "casual", "confident", "friendly", "simplify", "custom",
+  "improve", "shorten", "expand", "summarize", "humanize", "formal", "casual", "confident", "friendly", "simplify", "custom",
 ] as const;
 
 export type HealthResponse = { ok: true; version: string; rules: boolean; ai: boolean };

@@ -10,6 +10,7 @@ const TIMEOUTS: Record<EngineCall["kind"], number> = {
   statsWeekly: 5000,
   originality: 60000,
   citation: 5000,
+  aiScan: 45000,
 };
 
 function route(call: EngineCall): { method: "GET" | "POST"; path: string; body?: unknown } {
@@ -22,6 +23,7 @@ function route(call: EngineCall): { method: "GET" | "POST"; path: string; body?:
     case "statsWeekly": return { method: "GET", path: "/stats/weekly" };
     case "originality": return { method: "POST", path: "/originality", body: call.body };
     case "citation": return { method: "POST", path: "/citation", body: call.body };
+    case "aiScan": return { method: "POST", path: "/ai-scan", body: call.body };
   }
 }
 

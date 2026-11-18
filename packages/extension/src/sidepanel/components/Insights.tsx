@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { AiWritingResult, CheckStats, Goals, OriginalityResponse, Tone } from "../../shared/contract";
+import type { PanelCommand } from "../../shared/messages";
 import { CATEGORY_META } from "../../shared/categories";
 import { CATEGORIES } from "../../shared/contract";
 import { engine } from "../../shared/client";
@@ -41,36 +42,69 @@ export function CategoryScores({ scores }: { scores: Record<string, number> | nu
 
 const AI_SIGNAL: Record<AiWritingResult["label"], { title: string; color: string }> = {
   low: { title: "Looks human-written", color: "#1f9d6b" },
-  medium: { title: "Some machine-like signals", color: "#e0a100" },
-  high: { title: "Strong machine-like signals", color: "#e5484d" },
+  medium: { title: "Inconclusive — mixed signals", color: "#e0a100" },
+  high: { title: "Likely AI-written", color: "#e5484d" },
 };
 
-export function AiWritingCard({ ai }: { ai: AiWritingResult | null | undefined }) {
+type AiCardResult = AiWritingResult & { modelPct?: number; localPct?: number; offline?: boolean };
+
+export function AiWritingCard({ ai, text, send }: { ai: AiWritingResult | null | undefined; text: string; send: (cmd: PanelCommand) => boolean }) {
   const [open, setOpen] = useState(false);
+  const [scan, setScan] = useState<{ status: "idle" } | { status: "scanning" } | { status: "ok"; data: AiCardResult } | { status: "error"; error: string; offline: boolean }>({ status: "idle" });
+  useEffect(() => setScan({ status: "idle" }), [ai?.likelihood, text]);
   if (!ai) return null;
-  const pct = Math.round(Math.max(0, Math.min(1, ai.likelihood)) * 100);
-  const signal = AI_SIGNAL[ai.label];
+
+  const pctOf = (v: number) => Math.round(Math.max(0, Math.min(1, v)) * 100);
+  const shown: AiCardResult = scan.status === "ok" ? scan.data : ai;
+  const pct = pctOf(shown.likelihood);
+  const signal = AI_SIGNAL[shown.label];
+  const words = countWords(text);
+
+  const runScan = async () => {
+    setScan({ status: "scanning" });
+    const r = await engine({ kind: "aiScan", body: { text: text.trim() } });
+    if (!r.ok) { setScan({ status: "error", error: r.error, offline: !!r.offline }); return; }
+    const d = r.data;
+    const shown: AiCardResult = {
+      ...d.verdict,
+      ...(d.model ? { modelPct: pctOf(d.model.likelihood) } : {}),
+      localPct: pctOf(d.local.likelihood),
+      ...(d.offline ? { offline: true } : {}),
+    };
+    setScan({ status: "ok", data: shown });
+  };
+
   return (
     <section class="sp-section" aria-labelledby="sp-aiw-h" data-testid="ai-writing">
       <h2 class="sp-section-title" id="sp-aiw-h">AI writing check</h2>
-      <div class="sp-aiw">
+      <div class="sp-aiw" data-label={shown.label}>
         <div class="sp-aiw-row">
+          <span class="sp-aiw-pct" style={{ color: signal.color }} role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="AI likelihood">
+            {pct}<span class="q-faint">% AI</span>
+          </span>
           <span class="sp-aiw-title" style={{ color: signal.color }}>{signal.title}</span>
-          <span class="sp-aiw-pct">{pct}%</span>
         </div>
-        <span class="sp-meter sp-meter-lg" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="Machine-like signal">
+        <span class="sp-meter sp-meter-lg" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="AI likelihood">
           <span class="sp-meter-fill" style={{ width: `${pct}%`, background: signal.color }} />
         </span>
-        <p class="q-faint sp-aiw-summary">{ai.summary}</p>
-        {ai.evidence.length > 0 && (
+        <p class="q-faint sp-aiw-summary">{shown.summary}</p>
+        {(scan.status === "ok" && (shown.modelPct !== undefined || shown.localPct !== undefined)) && (
+          <p class="q-faint sp-aiw-split">
+            local signal {shown.localPct ?? pct}%{shown.modelPct !== undefined && <> · model judge {shown.modelPct}%</>}
+          </p>
+        )}
+        {scan.status === "ok" && scan.data.offline && (
+          <p class="q-faint sp-aiw-split">Deep scan couldn’t reach the model — showing the local signal only.</p>
+        )}
+        {shown.evidence.length > 0 && (
           <>
             <button type="button" class="sp-link-btn sp-aiw-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
-              {open ? "Hide" : "Why this reading"} ({ai.evidence.length})
+              {open ? "Hide" : "Why this reading"} ({shown.evidence.length})
             </button>
             {open && (
               <ul class="sp-aiw-evidence q-fade-in">
-                {ai.evidence.map((e) => (
-                  <li key={e.id}>
+                {shown.evidence.map((e) => (
+                  <li key={e.id} data-sid={e.id}>
                     <strong>{e.label}</strong>
                     <span class="q-faint"> — {e.detail}</span>
                   </li>
@@ -79,7 +113,41 @@ export function AiWritingCard({ ai }: { ai: AiWritingResult | null | undefined }
             )}
           </>
         )}
-        <p class="sp-aiw-disclaimer q-faint">{ai.disclaimer}</p>
+        {shown.sentences && shown.sentences.length > 0 && (
+          <div class="sp-aiw-suspects" data-testid="ai-suspects">
+            <span class="sp-aiw-suspects-h">Most suspect sentences</span>
+            {shown.sentences.slice(0, 3).map((s) => (
+              <blockquote key={s.start} data-note={s.note}>
+                “{s.text.length > 160 ? s.text.slice(0, 160).trimEnd() + "…" : s.text}”
+                <span class="q-faint">{s.note}</span>
+              </blockquote>
+            ))}
+          </div>
+        )}
+        <div class="sp-aiw-actions">
+          {words >= 30 && (
+            scan.status === "scanning" ? (
+              <span class="sp-aiw-scanning" role="status">Deep scanning…</span>
+            ) : (
+              <button type="button" class="q-btn q-btn-ghost sp-aiw-deep" data-testid="ai-deep-scan" onClick={() => void runScan()}>
+                {scan.status === "ok" ? "Deep scan again" : "Deep scan with AI"}
+              </button>
+            )
+          )}
+          {shown.label !== "low" && (
+            <button type="button" class="q-btn q-btn-primary sp-aiw-humanize" data-testid="ai-humanize"
+              title="Rewrite the whole field so it reads like a person wrote it"
+              onClick={() => send({ kind: "improveAll", mode: "humanize" })}>
+              Make it read human
+            </button>
+          )}
+        </div>
+        {scan.status === "error" && (
+          <p class="sp-orig-error" role="alert">
+            {scan.offline ? "Start the Quill engine for a deep scan — the local reading above still stands." : `Deep scan failed: ${scan.error}`}
+          </p>
+        )}
+        <p class="sp-aiw-disclaimer q-faint">{shown.disclaimer}</p>
       </div>
     </section>
   );

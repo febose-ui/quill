@@ -2,9 +2,9 @@
 // extension pages. Content scripts never fetch the engine themselves (page CORS /
 // private-network rules); everything goes through the service worker.
 import type {
-  AiWritingResult, Category, CheckFastRequest, CheckFastResponse, CheckRequest, CheckResponse,
+  AiScanRequest, AiScanResponse, AiWritingResult, Category, CheckFastRequest, CheckFastResponse, CheckRequest, CheckResponse,
   CitationRequest, CitationResponse, ExplainRequest, ExplainResponse, HealthResponse, OriginalityRequest,
-  OriginalityResponse, ReplyRequest, RewriteRequest, StatsEventRequest, StatsWeeklyResponse, Suggestion,
+  OriginalityResponse, ReplyRequest, RewriteRequest, RewriteMode, StatsEventRequest, StatsWeeklyResponse, Suggestion,
   Tone, CheckStats,
 } from "./contract";
 
@@ -17,7 +17,8 @@ export type EngineCall =
   | { kind: "statsEvent"; body: StatsEventRequest }
   | { kind: "statsWeekly" }
   | { kind: "originality"; body: OriginalityRequest }
-  | { kind: "citation"; body: CitationRequest };
+  | { kind: "citation"; body: CitationRequest }
+  | { kind: "aiScan"; body: AiScanRequest };
 
 export type EngineResultMap = {
   health: HealthResponse;
@@ -28,6 +29,7 @@ export type EngineResultMap = {
   statsWeekly: StatsWeeklyResponse;
   originality: OriginalityResponse;
   citation: CitationResponse;
+  aiScan: AiScanResponse;
 };
 
 /** offline = engine not reachable at all (connection refused / timeout). */
@@ -82,7 +84,7 @@ export type PanelCommand =
   | { kind: "fixAll"; category: Category }
   | { kind: "focus"; suggestionId: string }
   | { kind: "recheck" }
-  | { kind: "improveAll" }
+  | { kind: "improveAll"; mode?: RewriteMode }
   | { kind: "insertText"; text: string; replaceSelection?: boolean }
   | { kind: "getSelectionText" };
 

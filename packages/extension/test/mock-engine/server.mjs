@@ -4,10 +4,10 @@
 //   node test/mock-engine/server.mjs --port 8730
 // Test-only helpers live under /__mock/ and are not part of the contract.
 import http from "node:http";
-import { ruleSuggestions, fullCheck, rewrite, reply, explain, countWords } from "./rules.mjs";
+import { ruleSuggestions, fullCheck, rewrite, reply, explain, countWords, mockAiWriting } from "./rules.mjs";
 
 const CATS = ["correctness", "clarity", "engagement", "delivery"];
-const MODES = ["improve", "shorten", "expand", "summarize", "formal", "casual", "confident", "friendly", "simplify", "custom"];
+const MODES = ["improve", "shorten", "expand", "summarize", "humanize", "formal", "casual", "confident", "friendly", "simplify", "custom"];
 const QUALITIES = ["fast", "best", "think"];
 
 /** 8-word normalized shingles, mirroring the engine's originality index. */
@@ -229,6 +229,34 @@ export function createMockEngine(opts = {}) {
           return bad(res, "styles must be an array of apa, mla, chicago");
         }
         return json(res, 200, mockCitation(body.source, body.fields, body.styles));
+      }
+      if (req.method === "POST" && path === "/ai-scan") {
+        if (typeof body.text !== "string" || !body.text.trim()) return bad(res, "text must be a non-empty string");
+        const local = mockAiWriting(body.text);
+        const words = countWords(body.text);
+        if (words < 30) return json(res, 200, { verdict: local, local });
+        // Deterministic fake judge: higher when the local markers fired,
+        // plus a fixed nudge so the fusion arithmetic is stable in tests.
+        const modelLikelihood = Math.max(0.05, Math.min(0.95, local.likelihood * 0.6 + 0.3));
+        const fused = Math.max(0.01, Math.min(0.97, 0.55 * modelLikelihood + 0.45 * local.likelihood));
+        const label = fused < 0.4 ? "low" : fused < 0.7 ? "medium" : "high";
+        const verdict = {
+          label,
+          likelihood: Math.round(fused * 10000) / 10000,
+          evidence: [
+            { id: "judge-0", label: "Model judge", detail: "Sentence rhythm is unusually even for a person.", weight: 0.2 },
+            ...local.evidence.slice(0, 3),
+          ],
+          summary: `Deep scan says ${label === "low" ? "human-written" : label === "medium" ? "inconclusive — mixed signals" : "likely AI-generated"}. AI likelihood ${Math.round(fused * 100)}%.`,
+          disclaimer: local.disclaimer,
+          ...(local.sentences ? { sentences: local.sentences } : {}),
+          confidence: fused >= 0.7 || fused <= 0.3 ? "high" : "medium",
+        };
+        return json(res, 200, {
+          verdict,
+          local,
+          model: { likelihood: Math.round(modelLikelihood * 10000) / 10000, reasons: ["Sentence rhythm is unusually even for a person."], model: "claude-haiku-5-5" },
+        });
       }
       // ---- test helpers (not part of the contract) ----
       if (path === "/__mock/requests") return json(res, 200, state.requests);

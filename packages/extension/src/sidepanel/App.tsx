@@ -121,7 +121,7 @@ export function App({ connection, weeklyIntervalMs, healthPollMs }: AppProps) {
         </div>
         <div role="tabpanel" id="sp-panel-i" aria-labelledby="sp-tab-i" hidden={tab !== "insights"} class="sp-panel">
           <TonePanel tone={state?.tone ?? []} pending={busy} />
-          <AiWritingCard ai={state?.aiWriting} />
+          <AiWritingCard ai={state?.aiWriting} text={state?.text ?? ""} send={send} />
           {!disabled && !offline && state && (
             <OriginalityCard text={state.text} title={state.title || state.host} />
           )}

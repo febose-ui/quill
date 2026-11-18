@@ -146,6 +146,45 @@ describe("POST /check", () => {
   });
 });
 
+describe("POST /ai-scan", () => {
+  const monarch =
+    "In today's world, it is important to note that furthermore the migration of monarch butterflies spans thousands of miles across North America every single year without fail, and moreover this journey remains remarkable for scientists and observers alike who track it annually.";
+
+  it("fuses a model judge with the local heuristic for long enough text", async () => {
+    const r = await post("/ai-scan", { text: monarch });
+    expect(r.status).toBe(200);
+    const j = (await r.json()) as {
+      verdict: { label: string; likelihood: number; disclaimer: string; evidence: unknown[]; summary: string };
+      local: { likelihood: number };
+      model?: { likelihood: number; reasons: string[]; model: string };
+      offline?: boolean;
+    };
+    expect(Object.keys(j).sort()).toEqual(["local", "model", "verdict"]);
+    expect(j.model).toBeDefined();
+    expect(j.verdict.likelihood).toBeGreaterThanOrEqual(0.01);
+    expect(j.verdict.likelihood).toBeLessThanOrEqual(0.97);
+    // The verdict is a weighted fusion, not an amplifier: with a high local
+    // reading the judge's mid-range nudge pulls it toward the model.
+    expect(j.model!.likelihood).toBeLessThan(j.local.likelihood);
+    expect(j.verdict.likelihood).toBeGreaterThan(j.model!.likelihood);
+    expect(j.verdict.likelihood).toBeLessThan(j.local.likelihood);
+    expect(j.verdict.label).toBe("high");
+    expect(j.verdict.summary).toContain("Deep scan says");
+    expect(j.verdict.disclaimer).toContain("not proof of AI authorship");
+    expect(Array.isArray(j.verdict.evidence)).toBe(true);
+    expect(j.offline).toBeUndefined();
+  });
+
+  it("returns only the local verdict for short text and 400 for empty", async () => {
+    const short = await post("/ai-scan", { text: "Too short to judge at all here." });
+    expect(short.status).toBe(200);
+    const j = (await short.json()) as { verdict: { likelihood: number }; local: { likelihood: number }; model?: unknown };
+    expect(j.verdict.likelihood).toBe(j.local.likelihood);
+    expect(j.model).toBeUndefined();
+    expect((await post("/ai-scan", { text: "  " })).status).toBe(400);
+  });
+});
+
 describe("POST /rewrite (SSE)", () => {
   it("streams `data: {\"delta\"}` frames then `data: {\"done\":true}` for every mode", async () => {
     for (const mode of REWRITE_MODES) {
