@@ -125,6 +125,29 @@ type LtCheckResponse = {
 
 type RelativeSuggestion = Omit<Suggestion, "id">;
 
+/**
+ * A single-capitalized, non-sentence-initial word is almost always a name —
+ * a club, a product, a person (Benfica, Notion, Kowalski). Hunspell's
+ * suggestions for such words are guesses ("Benefice" for "Benfica"), never
+ * corrections, and the deterministic rules already cover the common
+ * capitalized misspellings (Goverment, Recieve) with their own
+ * case-insensitive patterns — so the LT misspelling layer reads these as
+ * names and leaves them alone.
+ */
+export function isMidSentenceProperNoun(text: string, start: number, end: number): boolean {
+  const word = text.slice(start, end).trim();
+  if (!/^[A-Z][a-z'’]+$/.test(word)) return false;
+  // Walk back past spaces/tabs. Start-of-text is sentence-initial by
+  // definition, so those stay flagged (that is where a capitalized common
+  // word is plausibly a typo).
+  let i = start - 1;
+  while (i >= 0 && (text[i] === " " || text[i] === "\t")) i--;
+  if (i < 0) return false;
+  // Sentence enders reset the "proper noun" reading. Quotes deliberately do
+  // not: a name inside quotes mid-sentence stays protected.
+  return !/[.!?…\n]/.test(text[i]!);
+}
+
 export function mapLanguageToolCategory(match: LtMatch): Category {
   const catId = (match.rule?.category?.id ?? "").toUpperCase();
   const ruleId = (match.rule?.id ?? "").toUpperCase();
@@ -197,6 +220,9 @@ export function shouldIgnoreLanguageToolMatch(text: string, match: LtMatch): boo
   if (intersectsProtected(start, end, findProtectedSpans(text))) return true;
   const issueType = (match.rule?.issueType ?? "").toLowerCase();
   if (issueType === "misspelling" && BUILTIN_ALLOWED_SPELLING_WORDS.has(original)) return true;
+  // Capitalized names mid-sentence (Benfica, Notion) are not typos; their
+  // Hunspell suggestions are guesses. See isMidSentenceProperNoun.
+  if (issueType === "misspelling" && isMidSentenceProperNoun(text, start, end)) return true;
   // This recommendation explicitly exempts short/closely connected clauses;
   // it is optional house style, unlike missing clause-boundary punctuation.
   if (match.message.includes("unless they are closely connected and short")) return true;
