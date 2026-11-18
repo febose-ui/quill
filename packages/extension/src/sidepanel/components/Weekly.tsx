@@ -10,10 +10,14 @@ export function Weekly({ weekly, onRefresh }: { weekly: WeeklyState; onRefresh: 
         <h2 class="sp-section-title" id="sp-week-h">This week</h2>
         <button type="button" class="sp-link-btn" onClick={onRefresh} aria-label="Refresh weekly stats">Refresh</button>
       </div>
+      <p class="q-faint sp-section-blurb">Your last seven days of checking with Quill.</p>
       {weekly.status === "loading" ? (
         <div class="sp-tiles" aria-busy="true">{[0, 1, 2].map((i) => <div key={i} class="sp-tile sp-shimmer" />)}</div>
       ) : weekly.status === "error" ? (
-        <p class="q-faint sp-empty-line">{weekly.offline ? "Weekly stats appear when the Quill engine is running." : `Weekly stats unavailable: ${weekly.error}`}</p>
+        <div class="sp-orig-error" role="alert">
+          <p>{weekly.offline ? "Weekly stats appear when the Quill engine is running." : `Weekly stats unavailable: ${weekly.error}`}</p>
+          <button type="button" class="q-btn q-btn-ghost" onClick={onRefresh}>Try again</button>
+        </div>
       ) : (
         <WeeklyBody data={weekly.data} />
       )}

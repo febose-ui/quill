@@ -15,7 +15,7 @@ export function SnippetsCard({ snippets, hasField, send }: { snippets: Snippet[]
       </p>
       <div class="sp-snips" role="list">
         {snippets.map((s) => (
-          <button key={s.id} type="button" role="listitem" class="sp-snip" data-testid="snip-insert" data-id={s.id}
+          <button key={s.id} type="button" role="listitem" class="q-btn q-btn-ghost sp-snip" data-testid="snip-insert" data-id={s.id}
             title={s.text.slice(0, 300)}
             disabled={!hasField}
             onClick={() => send({ kind: "insertText", text: s.text })}>

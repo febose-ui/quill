@@ -118,7 +118,9 @@ code { font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
 .sp-repl.is-remove { border-color: color-mix(in srgb, var(--q-correctness) 45%, transparent); background: color-mix(in srgb, var(--q-correctness) 12%, transparent); color: var(--q-correctness); }
 .sp-nofix { font-size: 12.5px; }
 .sp-actions { display: flex; flex-wrap: wrap; gap: 6px; }
-.sp-actions .q-btn { height: 30px; padding: 0 12px; font-size: 12.5px; }
+/* One button scale across the whole panel — every card action, retry and list
+   button renders at the same size (base .q-btn is the 32px pages.css default). */
+.sp-app .q-btn { height: 28px; padding: 0 12px; font-size: 12px; }
 .sp-explain { margin-top: 10px; padding: 10px 12px; border-radius: var(--q-radius-sm); background: var(--q-bg-sunken); font-size: 12.5px; color: var(--q-text-soft); }
 .sp-explain p { margin: 0; white-space: pre-wrap; }
 .sp-explain-why + p { margin-top: 6px; }
@@ -186,11 +188,8 @@ code { font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
 
 /* ---------------------------------------------------------------- Snippets */
 .sp-snips { display: flex; flex-direction: column; gap: 6px; }
-.sp-snip { display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; cursor: pointer;
-  padding: 8px 10px; border: 1px solid var(--q-border); border-radius: var(--q-radius-sm); background: var(--q-bg-sunken);
-  font-size: 12.5px; transition: border-color .15s var(--q-ease), background .15s var(--q-ease); }
-.sp-snip:hover:not(:disabled) { border-color: var(--q-accent); background: var(--q-bg); }
-.sp-snip:focus-visible { outline: none; box-shadow: var(--q-focus); }
+/* List buttons reuse .q-btn .q-btn-ghost; this only owns the row layout. */
+.sp-snip { width: 100%; justify-content: space-between; text-align: left; }
 .sp-snip:disabled { opacity: .55; cursor: default; }
 .sp-snip-name { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
 .sp-snip-sc { font: 11px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 3px 7px; border-radius: 999px; flex: none;
@@ -263,15 +262,12 @@ code { font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
   background: var(--q-bg-sunken); border-radius: 0 6px 6px 0; display: flex; flex-direction: column; gap: 2px; }
 .sp-aiw-suspects blockquote .q-faint { font-size: 11px; }
 .sp-aiw-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.sp-aiw-actions .q-btn { height: 28px; font-size: 12px; padding: 0 10px; }
-.sp-aiw-scanning { font-size: 12px; color: var(--q-text-soft); }
 .sp-aiw-disclaimer { margin: 4px 0 0; font-size: 11px; font-style: italic; color: var(--q-text-faint); }
 
 /* ---------------------------------------------------------------- originality */
 .sp-orig-error { margin: 6px 0 0; padding: 8px 10px; border-radius: var(--q-radius-sm); background: color-mix(in srgb, var(--q-correctness) 8%, var(--q-bg-elev));
   border: 1px solid color-mix(in srgb, var(--q-correctness) 25%, transparent); font-size: 12.5px; }
 .sp-orig-error p { margin: 0 0 6px; }
-.sp-orig-error .q-btn { height: 26px; font-size: 12px; padding: 0 10px; }
 .sp-orig-result { display: flex; flex-direction: column; gap: 8px; }
 .sp-orig-clean, .sp-orig-flag { margin: 0; padding: 8px 10px; border-radius: var(--q-radius-sm); font-size: 12.5px; font-weight: 600; }
 .sp-orig-clean { background: color-mix(in srgb, var(--q-engagement) 10%, var(--q-bg-elev)); border: 1px solid color-mix(in srgb, var(--q-engagement) 25%, transparent); }

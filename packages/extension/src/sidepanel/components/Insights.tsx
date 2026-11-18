@@ -77,6 +77,7 @@ export function AiWritingCard({ ai, text, send }: { ai: AiWritingResult | null |
   return (
     <section class="sp-section" aria-labelledby="sp-aiw-h" data-testid="ai-writing">
       <h2 class="sp-section-title" id="sp-aiw-h">AI writing check</h2>
+      <p class="q-faint sp-section-blurb">A calibrated local signal — never proof. A deep scan adds a model judge.</p>
       <div class="sp-aiw" data-label={shown.label}>
         <div class="sp-aiw-row">
           <span class="sp-aiw-pct" style={{ color: signal.color }} role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="AI likelihood">
@@ -124,28 +125,28 @@ export function AiWritingCard({ ai, text, send }: { ai: AiWritingResult | null |
             ))}
           </div>
         )}
-        <div class="sp-aiw-actions">
-          {words >= 30 && (
-            scan.status === "scanning" ? (
-              <span class="sp-aiw-scanning" role="status">Deep scanning…</span>
-            ) : (
-              <button type="button" class="q-btn q-btn-ghost sp-aiw-deep" data-testid="ai-deep-scan" onClick={() => void runScan()}>
-                {scan.status === "ok" ? "Deep scan again" : "Deep scan with AI"}
-              </button>
-            )
-          )}
-          {shown.label !== "low" && (
-            <button type="button" class="q-btn q-btn-primary sp-aiw-humanize" data-testid="ai-humanize"
-              title="Rewrite the whole field so it reads like a person wrote it"
-              onClick={() => send({ kind: "improveAll", mode: "humanize" })}>
-              Make it read human
+        {scan.status === "scanning" && words >= 30 && (
+          <div class="sp-skel-lines" aria-busy="true" role="status"><span /><span className="short" /></div>
+        )}
+        {scan.status !== "scanning" && words >= 30 && (
+          <div class="sp-aiw-actions">
+            <button type="button" class="q-btn q-btn-ghost sp-aiw-deep" data-testid="ai-deep-scan" onClick={() => void runScan()}>
+              {scan.status === "ok" ? "Deep scan again" : "Deep scan with AI"}
             </button>
-          )}
-        </div>
+            {shown.label !== "low" && (
+              <button type="button" class="q-btn q-btn-primary sp-aiw-humanize" data-testid="ai-humanize"
+                title="Rewrite the whole field so it reads like a person wrote it"
+                onClick={() => send({ kind: "improveAll", mode: "humanize" })}>
+                Make it read human
+              </button>
+            )}
+          </div>
+        )}
         {scan.status === "error" && (
-          <p class="sp-orig-error" role="alert">
-            {scan.offline ? "Start the Quill engine for a deep scan — the local reading above still stands." : `Deep scan failed: ${scan.error}`}
-          </p>
+          <div class="sp-orig-error" role="alert">
+            <p>{scan.offline ? "Start the Quill engine for a deep scan — the local reading above still stands." : `Deep scan failed: ${scan.error}`}</p>
+            <button type="button" class="q-btn q-btn-ghost" onClick={() => void runScan()}>Try again</button>
+          </div>
         )}
         <p class="sp-aiw-disclaimer q-faint">{shown.disclaimer}</p>
       </div>
@@ -186,7 +187,7 @@ export function OriginalityCard({ text, title }: { text: string; title: string }
         </button>
       )}
       {state.status === "scanning" && (
-        <div class="sp-tiles" aria-busy="true" role="status">{[0, 1].map((i) => <div key={i} class="sp-tile sp-shimmer" />)}</div>
+        <div class="sp-skel-lines" aria-busy="true" role="status"><span /><span /><span className="short" /></div>
       )}
       {state.status === "error" && (
         <div class="sp-orig-error" role="alert">
@@ -230,8 +231,9 @@ export function OriginalityCard({ text, title }: { text: string; title: string }
 export function TonePanel({ tone, pending }: { tone: Tone[]; pending: boolean }) {
   const top = [...tone].sort((a, b) => b.confidence - a.confidence).slice(0, 3);
   return (
-    <section class="sp-section" aria-labelledby="sp-tone-h">
+    <section class="sp-section" aria-labelledby="sp-tone-h" data-testid="tone">
       <h2 class="sp-section-title" id="sp-tone-h">Tone</h2>
+      <p class="q-faint sp-section-blurb">How the text comes across — the strongest detected tones.</p>
       {top.length === 0 ? (
         <p class="q-faint sp-empty-line">{pending ? "Detecting tone…" : "Tone shows up once Quill has read a few sentences."}</p>
       ) : (
@@ -319,7 +321,7 @@ export function GoalsEditor({ settings }: { settings: Settings | null }) {
   };
 
   return (
-    <section class="sp-section" aria-labelledby="sp-goals-h">
+    <section class="sp-section" aria-labelledby="sp-goals-h" data-testid="goals">
       <div class="sp-section-row">
         <h2 class="sp-section-title" id="sp-goals-h">Goals</h2>
         <span class={`sp-saved${saved ? " is-on" : ""}`} role="status" aria-live="polite">{saved ? "Saved · rechecking" : ""}</span>
@@ -375,8 +377,9 @@ export function TextStats({ text, stats }: { text: string; stats: CheckStats | n
   const avgSentence = stats?.avgSentenceWords ?? (sentences > 0 ? Math.round((words / sentences) * 10) / 10 : null);
   const gradeBand = stats?.gradeBand ?? null;
   return (
-    <section class="sp-section" aria-labelledby="sp-stats-h">
+    <section class="sp-section" aria-labelledby="sp-stats-h" data-testid="text-stats">
       <h2 class="sp-section-title" id="sp-stats-h">Text stats</h2>
+      <p class="q-faint sp-section-blurb">Counts and reading level for the text in the field.</p>
       <dl class="sp-stats">
         <Stat label="Words" value={formatNumber(words)} id="words" />
         <Stat label="Reading time" value={formatReadingTime(readSec)} id="reading" />

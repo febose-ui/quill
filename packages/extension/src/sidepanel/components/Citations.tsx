@@ -145,9 +145,10 @@ export function CitationsCard({ pageTitle, pageUrl }: { pageTitle: string; pageU
 
       {result.status === "loading" && <div class="sp-skel-lines" aria-busy="true" role="status"><span /><span /><span className="short" /></div>}
       {result.status === "error" && (
-        <p class="sp-orig-error" role="alert">
-          {result.offline ? "Start the Quill engine — citations are formatted by your local engine." : `Couldn’t format: ${result.error}`}
-        </p>
+        <div class="sp-orig-error" role="alert">
+          <p>{result.offline ? "Start the Quill engine — citations are formatted by your local engine." : `Couldn’t format: ${result.error}`}</p>
+          <button type="button" class="q-btn q-btn-ghost" onClick={() => void generate()}>Try again</button>
+        </div>
       )}
       {result.status === "ok" && (
         <div class="sp-cite-results q-fade-in" data-testid="cite-results">
