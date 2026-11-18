@@ -214,13 +214,13 @@ number. Full-pipeline AI+LanguageTool evaluation remains an owner item.
 
 ## Held-out v2 accuracy (frozen set)
 
-_Generated 2026-11-18T14:11:07.328Z · dataset v2 · 200 items. Scoring: a true positive is any suggestion whose span overlaps an expected error; clean items have no expected errors, so every flag on them is a false positive._
+_Generated 2026-11-18T15:15:53.457Z · dataset v2 · 200 items. Scoring: a true positive is any suggestion whose span overlaps an expected error; clean items have no expected errors, so every flag on them is a false positive._
 
 ### Overall by config
 
 | Config | Model | Items | TP | FP | FN | Precision | Recall | F1 |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
-| full | claude-haiku-5-5 | 200 | 101 | 10 | 16 | 91.0% | 86.3% | 88.6% |
+| full | claude-haiku-5-5 | 200 | 100 | 10 | 17 | 90.9% | 85.5% | 88.1% |
 
 ### By V2 category (TP / FP / FN · precision · recall · F1)
 
@@ -228,26 +228,26 @@ _Generated 2026-11-18T14:11:07.328Z · dataset v2 · 200 items. Scoring: a true 
 |---|---|---:|---:|---:|---:|---:|---:|---:|
 | full | spelling | 12 | 12 | 0 | 0 | 100.0% | 100.0% | 100.0% |
 | full | grammar agreement | 11 | 11 | 0 | 0 | 100.0% | 100.0% | 100.0% |
-| full | tense | 10 | 9 | 0 | 1 | 100.0% | 90.0% | 94.7% |
+| full | tense | 10 | 10 | 0 | 0 | 100.0% | 100.0% | 100.0% |
 | full | punctuation | 10 | 7 | 3 | 3 | 70.0% | 70.0% | 70.0% |
 | full | apostrophes | 10 | 10 | 0 | 0 | 100.0% | 100.0% | 100.0% |
 | full | homophones | 12 | 12 | 0 | 0 | 100.0% | 100.0% | 100.0% |
-| full | articles | 10 | 9 | 1 | 1 | 90.0% | 90.0% | 90.0% |
+| full | articles | 10 | 8 | 1 | 2 | 88.9% | 80.0% | 84.2% |
 | full | word choice | 11 | 10 | 0 | 1 | 100.0% | 90.9% | 95.2% |
 | full | runon fragment | 9 | 5 | 3 | 4 | 62.5% | 55.6% | 58.8% |
-| full | capitalization | 10 | 8 | 0 | 2 | 100.0% | 80.0% | 88.9% |
+| full | capitalization | 10 | 7 | 0 | 3 | 100.0% | 70.0% | 82.4% |
 | full | clarity wordiness | 12 | 8 | 0 | 4 | 100.0% | 66.7% | 80.0% |
 
 ### Offset validity and clean controls
 
 | Config | Suggestions | Offset valid | Clean items | Clean flagged | False-flag rate | Clean FPs |
 |---|---:|---:|---:|---:|---:|---:|
-| full | 111 | 100.0% | 83 | 2 | 2.4% | 3 |
+| full | 110 | 100.0% | 83 | 2 | 2.4% | 3 |
 
 ### Latency per item (ms, measured with performance.now())
 
 | Config | p50 | p95 | mean | Item errors |
 |---|---:|---:|---:|---:|
-| full | 2550.3 | 4193.0 | 2647.6 | 0 |
+| full | 2700.2 | 4253.4 | 2804.8 | 0 |
 
 <!-- Held-out v2 section ends. Configs: rules = runStyleRules only; rules-lt = local rules + LocalLanguageTool; full = rules + LocalLanguageTool + local AI seam (claude-haiku-5-5), merged with mergeAndRankSuggestions. AI/LT are accessed through the local model seam only; no external model calls. -->
