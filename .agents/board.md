@@ -2,6 +2,7 @@
 
 | Agent | Claimed at | Files |
 |---|---|---|
+| T3/GLM continuation (2026-11-18) | 2026-11-18 morning | docs/STATUS-engine.md, docs/STATUS-extension.md, docs/FINAL_REPORT.md, docs/TASKS.md, apps/extension/**, apps/mac/**, packages/core/**, packages/engine/** (via /Users/ops/quill-engine only) |
 
 ## Handoff log
 

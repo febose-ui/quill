@@ -1,5 +1,5 @@
 // The suggestion card shown when hovering (or clicking) an underlined word.
-import type { Suggestion } from "../../shared/contract";
+import type { ExplainResponse, Suggestion } from "../../shared/contract";
 import { CATEGORY_META } from "../../shared/categories";
 import { ellipsize, isSingleWord, placeCard, type Box } from "./logic";
 import { h, icon, ICONS, px } from "./dom";
@@ -10,7 +10,9 @@ export interface CardActions {
   neverShow(s: Suggestion): void;
   acceptAll(category: Suggestion["category"]): void;
   addToDictionary(s: Suggestion): void;
-  explain(s: Suggestion): Promise<string | null>;
+  explain(s: Suggestion): Promise<ExplainResponse | null>;
+  /** Move to the next flag in the document (Tab), showing its card. */
+  nextFlag(s: Suggestion): void;
   openPanel(): void;
   hoverChange(over: boolean): void;
 }
@@ -35,11 +37,17 @@ export class HoverCard {
     for (const t of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"]) this.el.addEventListener(t, (e) => e.stopPropagation());
     this.el.addEventListener("mouseenter", () => { this.hovered = true; this.cancelHide(); actions.hoverChange(true); });
     this.el.addEventListener("mouseleave", () => { this.hovered = false; actions.hoverChange(false); });
-    // Keyboard: Tab accepts the top fix, Esc dismisses (Task 7).
+    // Keyboard: Tab moves to the next flag, Enter accepts, Esc dismisses.
+    // (Enter also accepts from a replacement chip; Tab used to accept, but a
+    // keyboard user needs a way to STEP through flags without a mouse.)
     this.el.addEventListener("keydown", (e) => {
       const s = this.suggestion;
       if (!s) return;
       if (e.key === "Tab") {
+        e.preventDefault();
+        e.stopPropagation();
+        actions.nextFlag(s);
+      } else if (e.key === "Enter") {
         if (!s.replacements.length) return;
         e.preventDefault();
         e.stopPropagation();
@@ -199,9 +207,30 @@ export class HoverCard {
     const got = await this.actions.explain(s);
     if (token !== this.token) return;
     shimmer.remove();
-    if (got) text.textContent = got;
-    else if (!s.explanation) text.textContent = "Couldn't load an explanation right now.";
-    text.hidden = false;
+    const explain = got ?? null;
+    if (explain) {
+      box.replaceChildren();
+      if (explain.why) {
+        box.append(
+          h("p", { class: "q-explain-why" },
+            h("strong", null, "Why: "), explain.why),
+        );
+      }
+      box.append(text);
+      text.textContent = explain.explanation;
+      text.hidden = false;
+      if (explain.example) {
+        box.append(
+          h("p", { class: "q-explain-example" },
+            h("strong", null, "Example: "), explain.example),
+        );
+      }
+    } else if (!s.explanation) {
+      text.textContent = "Couldn't load an explanation right now.";
+      text.hidden = false;
+    } else {
+      text.hidden = false;
+    }
     this.reposition();
   }
 

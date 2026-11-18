@@ -121,6 +121,9 @@ code { font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
 .sp-actions .q-btn { height: 30px; padding: 0 12px; font-size: 12.5px; }
 .sp-explain { margin-top: 10px; padding: 10px 12px; border-radius: var(--q-radius-sm); background: var(--q-bg-sunken); font-size: 12.5px; color: var(--q-text-soft); }
 .sp-explain p { margin: 0; white-space: pre-wrap; }
+.sp-explain-why + p { margin-top: 6px; }
+.sp-explain-why strong, .sp-explain-example strong { color: var(--q-text); font-weight: 600; }
+.sp-explain-example { margin-top: 6px; }
 .sp-explain-error { color: var(--q-correctness); }
 .sp-source { margin: 8px 0 0; font-size: 11px; }
 .sp-filter-empty { padding: 18px 4px; text-align: center; font-size: 12.5px; margin: 0; }

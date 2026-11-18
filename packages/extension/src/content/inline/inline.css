@@ -96,6 +96,10 @@
 .q-card-explain[hidden] { display: none; }
 .q-explain-text { margin: 0; }
 .q-explain-text[hidden] { display: none; }
+.q-explain-why { margin: 0 0 6px; }
+.q-explain-why strong { color: var(--q-text); font-weight: 600; }
+.q-explain-example { margin: 6px 0 0; }
+.q-explain-example strong { color: var(--q-text); font-weight: 600; }
 .q-shimmer { display: grid; gap: 6px; padding: 2px 0; }
 .q-shimmer > span {
   display: block; height: 9px; border-radius: 5px;

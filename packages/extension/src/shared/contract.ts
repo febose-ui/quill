@@ -47,7 +47,15 @@ export type CheckFastRequest = { text: string; language?: Language; dictionary?:
 export type CheckFastResponse = { suggestions: Suggestion[] };
 
 export type CheckRequest = { text: string; language?: Language; goals?: Goals; dictionary?: string[] };
-export type CheckStats = { words: number; readingTimeSec: number; readability: number };
+export type CheckStats = {
+  words: number;
+  readingTimeSec: number;
+  readability: number;
+  /** Additive optional (engine 2026-11-18). */
+  avgSentenceWords?: number;
+  /** Additive optional (engine 2026-11-18), e.g. "Grade 7" or "College". */
+  gradeBand?: string;
+};
 export type CheckResponse = {
   suggestions: Suggestion[];
   score: number;
@@ -61,7 +69,14 @@ export type RewriteRequest = {
 };
 export type ReplyRequest = { context: string; intent: string; goals?: Goals; quality?: Quality };
 export type ExplainRequest = { text: string; suggestion: Suggestion };
-export type ExplainResponse = { explanation: string };
+/** `why` and `example` are additive optional fields (engine 2026-11-18). */
+export type ExplainResponse = {
+  explanation: string;
+  /** One short sentence on why the span is wrong. */
+  why?: string;
+  /** Deterministic before → after example of the containing sentence. */
+  example?: string;
+};
 export type StatsEventRequest = {
   type: "accepted" | "dismissed" | "rewrite";
   category?: Category;

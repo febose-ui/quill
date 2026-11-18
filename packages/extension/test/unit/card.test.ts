@@ -1,7 +1,7 @@
 // Task 7: suggestion card shows a score, before/after, Accept/Dismiss/Never,
 // Accept-all for correctness, and Tab=accept / Esc=dismiss.
 import { describe, expect, it, vi } from "vitest";
-import type { Suggestion } from "../../src/shared/contract";
+import type { ExplainResponse, Suggestion } from "../../src/shared/contract";
 import { HoverCard, type CardActions } from "../../src/content/inline/card";
 
 const SUG: Suggestion = {
@@ -10,12 +10,20 @@ const SUG: Suggestion = {
   source: "rules",
 };
 
-function setup(category: Suggestion["category"] = "correctness") {
+function setup(
+  category: Suggestion["category"] = "correctness",
+  explainResult: ExplainResponse | null = {
+    explanation: "because",
+    why: "It is a typo.",
+    example: "I teh cat sat. → I the cat sat.",
+  },
+) {
   const layer = document.createElement("div");
   document.body.appendChild(layer);
   const actions: CardActions = {
     accept: vi.fn(), dismiss: vi.fn(), neverShow: vi.fn(), acceptAll: vi.fn(),
-    addToDictionary: vi.fn(), explain: async () => "because", openPanel: vi.fn(), hoverChange: vi.fn(),
+    addToDictionary: vi.fn(), explain: async () => explainResult, nextFlag: vi.fn(),
+    openPanel: vi.fn(), hoverChange: vi.fn(),
   };
   const card = new HoverCard(layer, actions);
   card.show("f1", { ...SUG, category }, { x: 10, y: 10, w: 30, h: 18 }, { x: 0, y: 0 }, false, false, 87);
@@ -47,13 +55,48 @@ describe("suggestion card", () => {
     clarity.card.destroy();
   });
 
-  it("accepts on Tab and dismisses on Escape", () => {
+  it("moves to the next flag on Tab, accepts on Enter and dismisses on Escape", () => {
     const { card, actions, layer } = setup();
     const btn = layer.querySelector(".q-card-actions button")!;
     key(btn, "Tab");
+    expect(actions.nextFlag).toHaveBeenCalledTimes(1);
+    expect(actions.accept).not.toHaveBeenCalled();
+    key(btn, "Enter");
     expect(actions.accept).toHaveBeenCalledTimes(1);
+    expect(actions.accept).toHaveBeenCalledWith(expect.anything(), "the");
     key(btn, "Escape");
     expect(actions.dismiss).toHaveBeenCalledTimes(1);
+    card.destroy();
+  });
+
+  it("Enter is a no-op for advisory suggestions without replacements", () => {
+    const { card, actions, layer } = setup("correctness");
+    (card.suggestion as { replacements: string[] }).replacements = [];
+    const btn = layer.querySelector(".q-card-actions button")!;
+    key(btn, "Enter");
+    expect(actions.accept).not.toHaveBeenCalled();
+    key(btn, "Tab");
+    expect(actions.nextFlag).toHaveBeenCalledTimes(1);
+    card.destroy();
+  });
+
+  it("Learn more renders the one-line why, the paragraph and the example", async () => {
+    const { card, layer } = setup();
+    layer.querySelector<HTMLButtonElement>('[data-act="learn"]')?.click();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(layer.querySelector(".q-explain-why")?.textContent).toBe("Why: It is a typo.");
+    expect(layer.querySelector(".q-explain-text")?.textContent).toBe("because");
+    expect(layer.querySelector(".q-explain-example")?.textContent).toBe("Example: I teh cat sat. → I the cat sat.");
+    card.destroy();
+  });
+
+  it("Learn more falls back to the paragraph alone when why/example are absent", async () => {
+    const { card, layer } = setup("correctness", { explanation: "only the paragraph" });
+    layer.querySelector<HTMLButtonElement>('[data-act="learn"]')?.click();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(layer.querySelector(".q-explain-why")).toBeNull();
+    expect(layer.querySelector(".q-explain-example")).toBeNull();
+    expect(layer.querySelector(".q-explain-text")?.textContent).toBe("only the paragraph");
     card.destroy();
   });
 });

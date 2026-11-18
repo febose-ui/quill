@@ -157,8 +157,15 @@ export function aiSuggestions(text) {
   return out;
 }
 
-export function countWords(text) {
-  return (text.match(/[A-Za-z0-9][A-Za-z0-9'’-]*/g) ?? []).length;
+export function countWords(text) {  return (text.match(/[A-Za-z0-9][A-Za-z0-9'’-]*/g) ?? []).length;
+}
+
+/** Sentence count matching the engine's countSentences. */
+export function countSentences(text) {
+  const trimmed = text.trim();
+  if (!trimmed) return 0;
+  const parts = trimmed.split(/[.!?]+(?:\s|$)/).map((s) => s.trim()).filter((s) => s.length > 0 && /[\p{L}\p{N}]/u.test(s));
+  return Math.max(1, parts.length);
 }
 
 function syllables(word) {
@@ -196,13 +203,33 @@ export function fullCheck(text, opts = {}) {
   const weight = counts.correctness * 6 + counts.clarity * 3 + counts.engagement * 2 + counts.delivery * 2;
   const per100 = words ? (weight * 100) / Math.max(words, 50) : 0;
   const score = words ? Math.max(0, Math.min(100, Math.round(100 - per100))) : 100;
+  const sentences = countSentences(text);
+  const rd = readability(text);
   return {
     suggestions,
     score,
     tone: tone(text),
     counts,
-    stats: { words, readingTimeSec: Math.round((words / 238) * 60), readability: readability(text) },
+    // Mirrors the engine's additive stats fields (2026-11-18).
+    stats: {
+      words,
+      readingTimeSec: Math.round((words / 238) * 60),
+      readability: rd,
+      ...(sentences > 0 && words > 0 ? { avgSentenceWords: Math.round((words / sentences) * 10) / 10 } : {}),
+      ...(words > 0 ? { gradeBand: fleschGradeBand(rd) } : {}),
+    },
   };
+}
+
+/** Mirrors the engine's fleschGradeBand. */
+export function fleschGradeBand(readability) {
+  if (readability >= 90) return "Grade 5";
+  if (readability >= 80) return "Grade 6";
+  if (readability >= 70) return "Grade 7";
+  if (readability >= 60) return "Grades 8-9";
+  if (readability >= 50) return "Grades 10-12";
+  if (readability >= 30) return "College";
+  return "College graduate";
 }
 
 const MODE_SUFFIX = {

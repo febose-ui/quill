@@ -57,7 +57,11 @@ export function startInline(ctx: ContentContext): InlineController {
       explain: async (s) => {
         const o = ownerOfCard();
         const r = await engine({ kind: "explain", body: { text: o?.text ?? "", suggestion: s } });
-        return r.ok && r.data.explanation ? r.data.explanation : null;
+        return r.ok && r.data.explanation ? r.data : null;
+      },
+      nextFlag: (s) => {
+        const o = ownerOfCard();
+        if (o) void focusNextFlag(o, s);
       },
       openPanel: () => openPanel(true),
       hoverChange: (over) => { if (!over) card?.scheduleHide(); schedule(); },
@@ -233,6 +237,27 @@ export function startInline(ctx: ContentContext): InlineController {
     clearShowTimer();
     hover = null;
     if (card?.visible) { card.hide(); schedule(); }
+  }
+
+  /**
+   * Keyboard flow: move from `cur` to the next flag in the document (wrapping),
+   * scroll it into view, select it, and show its card so Tab can keep cycling.
+   */
+  async function focusNextFlag(s: Session, cur: Suggestion): Promise<void> {
+    const sorted = [...s.suggestions].sort((a, b) => a.start - b.start);
+    if (sorted.length === 0) return;
+    const i = sorted.findIndex((x) => x.id === cur.id);
+    const next = sorted[(i < 0 ? 0 : i + 1) % sorted.length];
+    if (!next || next.id === cur.id) { s.flash(cur.id); return; }
+    await focusSuggestion(s, next);
+    const rs = s.adapter.rangeRects(next.start, next.end);
+    if (rs.length) {
+      const r0 = rs[0];
+      openCard(
+        { s, sug: next, box: { x: r0.left, y: r0.top, w: r0.right - r0.left, h: r0.bottom - r0.top } },
+        true,
+      );
+    }
   }
 
   // ---------------------------------------------------------------- actions

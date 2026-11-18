@@ -149,6 +149,8 @@ export function TextStats({ text, stats }: { text: string; stats: CheckStats | n
   const sentences = countSentences(text);
   const readSec = stats?.readingTimeSec ?? (words / 238) * 60;
   const readability = stats ? Math.round(stats.readability) : null;
+  const avgSentence = stats?.avgSentenceWords ?? (sentences > 0 ? Math.round((words / sentences) * 10) / 10 : null);
+  const gradeBand = stats?.gradeBand ?? null;
   return (
     <section class="sp-section" aria-labelledby="sp-stats-h">
       <h2 class="sp-section-title" id="sp-stats-h">Text stats</h2>
@@ -157,6 +159,8 @@ export function TextStats({ text, stats }: { text: string; stats: CheckStats | n
         <Stat label="Reading time" value={formatReadingTime(readSec)} id="reading" />
         <Stat label="Characters" value={formatNumber(chars)} id="chars" />
         <Stat label="Sentences" value={formatNumber(sentences)} id="sentences" />
+        <Stat label="Avg. sentence" value={avgSentence === null ? "—" : `${avgSentence} words`} id="avg-sentence" />
+        <Stat label="Reading level" value={gradeBand ?? "—"} id="grade" />
       </dl>
       <div class="sp-readability" data-testid="readability">
         <div class="sp-readability-row">
@@ -167,7 +171,7 @@ export function TextStats({ text, stats }: { text: string; stats: CheckStats | n
           <span class="sp-meter-fill" style={{ width: `${Math.max(0, Math.min(100, readability ?? 0))}%` }} />
         </span>
         <p class="sp-readability-label">
-          {readability === null ? <span class="q-faint">Available after the full check.</span> : <><strong>{readabilityLabel(readability)}</strong> <span class="q-faint">· {readabilityHint(readability)}</span></>}
+          {readability === null ? <span class="q-faint">Available after the full check.</span> : <><strong>{readabilityLabel(readability)}</strong> <span class="q-faint">· {readabilityHint(readability)}{gradeBand ? ` · about ${gradeBand.toLowerCase()} level` : ""}</span></>}
         </p>
       </div>
     </section>

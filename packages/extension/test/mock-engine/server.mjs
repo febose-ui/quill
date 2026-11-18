@@ -13,12 +13,41 @@ const QUALITIES = ["fast", "best", "think"];
 export function createMockEngine(opts = {}) {
   const state = {
     checkDelayMs: opts.checkDelayMs ?? 250,
+    fastDelayMs: opts.fastDelayMs ?? 0,
     streamDelayMs: opts.streamDelayMs ?? 12,
     ai: opts.ai ?? true,
     failNext: null, // { path, status, error }
     requests: [],
     stats: { events: [], words: 0 },
   };
+
+  /** Mirrors the engine's deterministic buildExplainExtras for e2e flows. */
+  function mockExplainExtras(text, sug) {
+    const why = String(sug.message ?? "").trim();
+    const first = Array.isArray(sug.replacements) ? sug.replacements[0] : undefined;
+    const start = Number(sug.start), end = Number(sug.end);
+    const offsetsOk = Number.isInteger(start) && Number.isInteger(end) && start >= 0 && end > start
+      && end <= text.length && text.slice(start, end) === sug.original;
+    if (!first || !offsetsOk) return why ? { why } : {};
+    let sentStart = 0;
+    for (let i = start - 1; i >= 0; i--) {
+      const ch = text[i];
+      if (ch === "." || ch === "!" || ch === "?" || ch === "\n") { sentStart = i + 1; break; }
+    }
+    let sentEnd = text.length;
+    for (let i = end; i < text.length; i++) {
+      const ch = text[i];
+      if (ch === "." || ch === "!" || ch === "?" || ch === "\n") { sentEnd = i + 1; break; }
+    }
+    const before = text.slice(sentStart, sentEnd).trim();
+    if (!before || before.length > 200) return { why };
+    const prefix = text.slice(sentStart, start).replace(/^\s+/, "");
+    const after = text.slice(end, sentEnd).replace(/\s+$/, "");
+    let fixed = prefix + first + after;
+    if (prefix && !/\s$/.test(first) && /^\S/.test(after)) fixed = prefix + first + " " + after;
+    if (fixed === before) return { why };
+    return { why, example: `${before} → ${fixed}` };
+  }
 
   function cors(req, res) {
     const origin = req.headers.origin;
@@ -78,6 +107,7 @@ export function createMockEngine(opts = {}) {
       if (req.method === "GET" && path === "/health") return json(res, 200, { ok: true, version: "mock-1.0.0", rules: true, ai: state.ai });
       if (req.method === "POST" && path === "/check/fast") {
         if (typeof body.text !== "string") return bad(res, "`text` must be a string");
+        if (state.fastDelayMs > 0) await new Promise((r) => setTimeout(r, state.fastDelayMs));
         return json(res, 200, { suggestions: ruleSuggestions(body.text, body) });
       }
       if (req.method === "POST" && path === "/check") {
@@ -106,7 +136,13 @@ export function createMockEngine(opts = {}) {
       }
       if (req.method === "POST" && path === "/explain") {
         if (typeof body.text !== "string" || !body.suggestion) return bad(res, "`text` and `suggestion` are required");
-        return json(res, 200, { explanation: explain(body.text, body.suggestion) });
+        const sug = body.suggestion;
+        const extras = mockExplainExtras(body.text, sug);
+        return json(res, 200, {
+          explanation: explain(body.text, sug),
+          ...(extras.why ? { why: extras.why } : {}),
+          ...(extras.example ? { example: extras.example } : {}),
+        });
       }
       if (req.method === "POST" && path === "/stats/event") {
         if (!["accepted", "dismissed", "rewrite"].includes(body.type)) return bad(res, "Unknown event `type`");

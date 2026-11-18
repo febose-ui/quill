@@ -106,8 +106,10 @@ describe("POST /check", () => {
     }
     expect(Object.keys(j.counts).sort()).toEqual([...CATEGORIES].sort());
     for (const c of CATEGORIES) expect(j.counts[c]).toBe(j.suggestions.filter((s: Suggestion) => s.category === c).length);
-    expect(Object.keys(j.stats).sort()).toEqual(["readability", "readingTimeSec", "words"]);
+    expect(Object.keys(j.stats).sort()).toEqual(["avgSentenceWords", "gradeBand", "readability", "readingTimeSec", "words"]);
     expect(j.stats.words).toBeGreaterThan(40);
+    expect(j.stats.avgSentenceWords).toBeGreaterThan(0);
+    expect(["Grade 5", "Grade 6", "Grade 7", "Grades 8-9", "Grades 10-12", "College", "College graduate"]).toContain(j.stats.gradeBand);
   });
   it("drops AI suggestions when AI is off", async () => {
     eng.state.ai = false;
@@ -170,11 +172,14 @@ describe("POST /reply (SSE)", () => {
 });
 
 describe("POST /explain", () => {
-  it("returns { explanation }", async () => {
+  it("returns { explanation } plus the additive why and example fields", async () => {
     const text = "teh";
     const [s] = (await (await post("/check/fast", { text })).json()).suggestions;
     const j = await (await post("/explain", { text, suggestion: s })).json();
-    expect(j).toEqual({ explanation: expect.stringContaining("the") });
+    expect(j.explanation).toEqual(expect.stringContaining("the"));
+    expect(j.why).toBe(s.message);
+    // "teh" is the whole sentence, so the before/after example is trivial but present.
+    expect(j.example).toBe("teh → the");
   });
   it("rejects a missing suggestion with 400", async () => {
     expect((await post("/explain", { text: "x" })).status).toBe(400);

@@ -688,3 +688,133 @@ format, builds, smoke tests PASS. See FINAL_REPORT.md §11.
   or pushes, and no protected home configuration touched.
 
 Final `pnpm format:check`: **PASS**.
+
+---
+
+## Bugs 2026-11-18
+
+Found by driving the extension as a real student (new
+`packages/extension/test/e2e/student-flow.spec.ts`, 10 tests, mock + real
+engine) plus both headless smokes and direct engine probes. Severity: P0
+broken, P1 feels bad, P2 polish.
+
+### P1 (fixed) — false tense flags on clean bare-present sentences
+
+- **Repro (student-visible):** with the real engine running, type
+  `I recieve teh letter.` in any field, open the side panel, click
+  **Fix all correctness**. The sentence is corrected, the re-check runs, and
+  the now-correct sentence is immediately flagged again:
+  `receive → received` ("Verb Tense Consistency", "Use the past tense to
+  describe a past action"). The Fix-all loop never clears.
+- **Repro (direct):** `POST /check` with
+  `{"text":"I receive the letter."}` → 1 correctness suggestion
+  (`receive→received`), stable across runs. Same for
+  `"I receive your email."` and `"I receive it."`; NOT triggered for longer
+  sentences with context (`"I receive the letter and reply the same day."`),
+  so the trigger is short, context-free simple present.
+- **Root cause:** the shared AI prompt had no tense-evidence guard; the fast
+  model invented a past context for a bare present-tense verb.
+- **Fix (engine `938e4b8`, tuning-set discipline only):** one boundary
+  sentence in the shared system prompt ("Never change a verb's tense without
+  time evidence in the text itself…"), new hard negatives + positives in
+  `evals/tuning/tense-present.ts`, regression tests in
+  `tests/prompts.test.ts` and `tests/tuning-tense-present.test.ts`. The
+  real-engine sidepanel spec that exposed the bug passes unchanged.
+- **Frozen v2 gate (same-day baseline → after):** full pipeline
+  P 89.4 → 89.6, R 86.3 → 88.0, F1 87.8 → 88.8, clean flags 4.8 → 3.6%,
+  upstream errors 0 → 0. Precision did not drop and clean flags fell, so the
+  change is kept. Direct probes after the fix: all clean items clean, all
+  tense positives still flagged.
+
+### P2 (open, by design) — undo after Fix all is stepwise
+
+After **Fix all correctness** applies N fixes, each Ctrl/Cmd+Z peels one fix
+per press; the exact original text returns after N presses (verified on the
+real engine; regression spec added), but a single undo of the whole batch
+would feel better. A batch would need one-edit semantics per adapter, which
+risks caret/selection behaviour — recorded as polish, not attempted.
+
+### P2 (open, cosmetic) — cold-start health briefly reports `ai:false`
+
+Right after `launchctl kickstart -k gui/$(id -u)/local.quill.engine`, the
+first `/health` calls can report `"ai":false` for roughly ten seconds before
+self-healing to `ai:true`. The proxy is reachable the whole time; the first
+probe (1500 ms budget) races proxy warm-up. Harmless for the UI (offline
+state keys on connection refused, not this), but a warmer first probe or a
+short-lived cached `true` would remove the flicker.
+
+### P2 (naming gap, not a bug) — "essay mode" does not exist
+
+The morning checklist lists an essay mode; neither extension has one. The
+closest today: goal presets (formality/domain) and the engine's essay-register
+few-shot examples. A one-click "Essay" preset is a STEP 2 candidate.
+
+### Closed while hunting (test hardening, not product bugs)
+
+- `callEngine` timeout/offline/abort branches had no unit coverage — added
+  `packages/extension/test/unit/engine-timeout.test.ts` (6 tests, fake
+  timers, stubbed fetch).
+- The mock engine gained a test-only `fastDelayMs` knob so a degraded fast
+  path can be exercised (used by the new student-flow spec to prove the full
+  check still delivers underlines while `/check/fast` hangs).
+
+### Flows exercised and passing (both mock and real engine unless noted)
+
+5,000-word essay (checks, mid-document typing, no errors); large paste via
+real clipboard; fast typing during an in-flight check (value stays exact);
+undo/redo after accepting an inline fix; tab switching mid-check; engine
+away mid-session (calm offline card, recovery without reload); degraded fast
+path; side panel at 320 px in light and dark (no overflow, theme applied);
+personal dictionary (underline removed, word persisted); emoji/CJK text
+(geometry + accept); Fix all + stepwise exact undo; underlines, accept and
+dismiss on essay/email/tweet (smoke); AI-written signal + disclaimer, Make it
+sound human + exact Undo (smoke); rewrite/tone streaming (real mode);
+per-site off; Google-Docs-like contenteditable, iframe textarea, editor
+adapters (existing suites, both modes); Mac webview panels, no JS errors
+(smoke); apps/extension side panel at 320 px light/dark (ad-hoc probe, clean).
+
+---
+
+## Improvements 2026-11-18 (STEP 2 — planned before building)
+
+Chosen from the morning list after probing each candidate's current state.
+Built one at a time; every engine change goes through `evals/tuning` only
+and must keep frozen-v2 precision flat-or-better and clean flags
+flat-or-lower.
+
+1. **Citation and quote guard (engine + both clients).** Confirmed gap:
+   `POST /check` flags deliberate misspellings inside quotation marks
+   (`she wrote "I definately wont forget this day"` → 2 flags), quoted source
+   text ("the goverment response was slow" → 1), a book title in a reference
+   list ("Teh Case for Slower News" → 1), and a mentioned-as-a-word token
+   (`See "recieve" in chapter three` → 1). Correcting a quote corrupts cited
+   material. Plan: a protected-span pass (double/single-quoted runs,
+   reference-list lines) applied to local rules, LanguageTool and AI
+   suggestions alike in the shared merge; tuning items for each pattern;
+   unit tests.
+2. **Run-on/fragment recall (engine accuracy).** The weakest frozen-v2
+   category (5/9, 55.6%). Plan: fresh tuning positives + clean near-misses,
+   prompt boundary additions and/or one narrow deterministic rule, gated on
+   the frozen set; reject on any clean regression.
+3. **Explain card: one-line why + example (engine + extension UI).**
+   `/explain` currently returns one prose paragraph with no structure. Plan:
+   additive optional `why` (one short sentence) and `example` fields on the
+   explain response, rendered as labelled rows under the paragraph; the
+   popover then always shows "why it's wrong, plus an example".
+4. **Per-document stats strip: average sentence length + grade (engine +
+   sidepanel).** The panel shows words, reading time, characters, sentences
+   and a 0–100 readability score. Missing: average sentence length and a
+   school-grade band. Plan: engine adds optional `avgSentenceWords` and
+   `gradeBand` to `stats`; the sidepanel renders two extra stat tiles.
+5. **Keyboard flow: Tab to the next flag (extension).** The inline card
+   today: Tab accepts, Esc dismisses; there is no way to move to the next
+   flag from the keyboard. Plan: Tab cycles to the next underline (scrolls
+   it into view, shows its card), Enter accepts, Esc dismisses; the old
+   Tab-accept binding moves to Enter; affected specs updated as a deliberate
+   behaviour change, not a loosening.
+
+Not chosen, with reasons: **casual/slang nitpicks** — the 44 hard negatives
+already pass 97.7% (≥ 95% target) and today's tense fix removed a clean-text
+false-flag class; **/check p95 < 4 s** — it is model-bound (4.37 s today) and
+the one cheap lever, prompt compression, previously cost 1.7 recall points
+and was rejected.

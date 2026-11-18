@@ -67,7 +67,39 @@ export function defaultEngine(call: EngineCall): unknown {
   switch (call.kind) {
     case "health": return { ok: true, data: { ok: true, version: "t", rules: true, ai: true } };
     case "statsWeekly": return { ok: true, data: WEEKLY };
-    case "explain": return { ok: true, data: { explanation: `Because “${call.body.suggestion.original}” is misspelled.` } };
+    case "explain": {
+      const s = call.body.suggestion;
+      const first = s.replacements[0];
+      const start = Number(s.start), end = Number(s.end);
+      const offsetsOk = Number.isInteger(start) && Number.isInteger(end) && start >= 0 && end > start
+        && end <= call.body.text.length && call.body.text.slice(start, end) === s.original;
+      const why = String(s.message ?? "").trim();
+      if (!first || !offsetsOk) return { ok: true, data: { explanation: `Because “${s.original}” is misspelled.`, ...(why ? { why } : {}) } };
+      const text = call.body.text as string;
+      let sentStart = 0;
+      for (let i = start - 1; i >= 0; i--) {
+        const ch = text[i];
+        if (ch === "." || ch === "!" || ch === "?" || ch === "\n") { sentStart = i + 1; break; }
+      }
+      let sentEnd = text.length;
+      for (let i = end; i < text.length; i++) {
+        const ch = text[i];
+        if (ch === "." || ch === "!" || ch === "?" || ch === "\n") { sentEnd = i + 1; break; }
+      }
+      const before = text.slice(sentStart, sentEnd).trim();
+      const prefix = text.slice(sentStart, start).replace(/^\s+/, "");
+      const after = text.slice(end, sentEnd).replace(/\s+$/, "");
+      let fixed = prefix + first + after;
+      if (prefix && !/\s$/.test(first) && /^\S/.test(after)) fixed = prefix + first + " " + after;
+      return {
+        ok: true,
+        data: {
+          explanation: `Because “${s.original}” is misspelled.`,
+          why,
+          ...(fixed !== before ? { example: `${before} → ${fixed}` } : {}),
+        },
+      };
+    }
     default: return { ok: false, error: "unexpected" };
   }
 }
@@ -391,15 +423,41 @@ describe("side panel UI", () => {
     const p = await panel(docState({ suggestions: withExpl }));
     await click(p.$('[data-sid="c1"] .sp-card-head'));
     await click(p.$('[data-sid="c1"] .sp-learn'));
-    expect(textOf(p.$('[data-sid="c1"] .sp-explain'))).toBe("Shorter is clearer.");
-    expect(p.engineCalls.filter((c) => c.kind === "explain")).toHaveLength(0);
+    const c1Call = p.engineCalls.find((c) => c.kind === "explain" && c.body.suggestion.id === "c1");
+    expect(c1Call).toBeTruthy();
+    // The engine's answer upgrades the suggestion's own explanation with the
+    // labelled why and example rows.
+    expect(textOf(p.$('[data-sid="c1"] .sp-explain'))).toBe(
+      "Why: Message for in order to.Because “in order to” is misspelled." +
+        "Example: I recieve teh letter in order to read it. → I recieve teh letter to read it.",
+    );
     await click(p.$('[data-sid="k1"] .sp-card-head'));
     await click(p.$('[data-sid="k1"] .sp-learn'));
     await flush();
-    const call = p.engineCalls.find((c) => c.kind === "explain") as Extract<EngineCall, { kind: "explain" }>;
+    const call = p.engineCalls.find((c) => c.kind === "explain" && c.body.suggestion.id === "k1") as Extract<EngineCall, { kind: "explain" }>;
     expect(call.body.text).toBe(TEXT);
     expect(call.body.suggestion.id).toBe("k1");
-    expect(textOf(p.$('[data-sid="k1"] .sp-explain'))).toBe("Because “recieve” is misspelled.");
+    expect(textOf(p.$('[data-sid="k1"] .sp-explain'))).toBe(
+      "Why: Message for recieve.Because “recieve” is misspelled." +
+        "Example: I recieve teh letter in order to read it. → I receive teh letter in order to read it.",
+    );
+  });
+
+  it("renders the engine's one-line why and example rows when present", async () => {
+    const p = await panel(docState());
+    await click(p.$('[data-sid="k1"] .sp-card-head'));
+    await click(p.$('[data-sid="k1"] .sp-learn'));
+    await flush();
+    const why = p.$('[data-sid="k1"] .sp-explain-why');
+    const example = p.$('[data-sid="k1"] .sp-explain-example');
+    expect(why).toBeTruthy();
+    expect(example).toBeTruthy();
+    expect(why!.textContent).toBe("Why: Message for recieve.");
+    expect(example!.textContent).toBe("Example: I recieve teh letter in order to read it. → I receive teh letter in order to read it.");
+    // The paragraph stays between the two labelled rows.
+    const box = p.$('[data-sid="k1"] .sp-explain')!;
+    expect(box.querySelector("p.sp-explain-why + p")).toBeTruthy();
+    expect(box.querySelector("p.sp-explain-example")).toBeTruthy();
   });
 
   it("fixes all correctness issues with an undo hint, and rechecks on demand", async () => {
@@ -505,8 +563,22 @@ describe("side panel UI", () => {
     expect(stat("reading")).toBe("< 1 min");
     expect(stat("chars")).toBe(String(TEXT.length));
     expect(stat("sentences")).toBe("3");
+    // Fallback before the engine sends the additive fields: average sentence
+    // length computes locally, the grade band waits for the full check.
+    expect(stat("avg-sentence")).toBe(`${Math.round((17 / 3) * 10) / 10} words`);
+    expect(stat("grade")).toBe("—");
     expect(textOf(p.$('[data-testid="readability"]'))).toContain("74/100");
     expect(textOf(p.$('[data-testid="readability"]'))).toContain("Fairly easy");
+  });
+
+  it("shows the engine's average sentence length and grade band when present", async () => {
+    const p = await panel(docState({ stats: { words: 17, readingTimeSec: 5, readability: 74, avgSentenceWords: 5.7, gradeBand: "Grade 7" } }));
+    await click(p.$("#sp-tab-i"));
+    await flush();
+    const stat = (id: string) => textOf(p.$(`[data-stat="${id}"] dd`));
+    expect(stat("avg-sentence")).toBe("5.7 words");
+    expect(stat("grade")).toBe("Grade 7");
+    expect(textOf(p.$('[data-testid="readability"]'))).toContain("about grade 7 level");
   });
 
   it("renders weekly stats with a category bar chart", async () => {

@@ -13,7 +13,10 @@ export const LEAVE_MS = 240;
 export const UNDO_HINT = "Press Ctrl/Cmd+Z in the text box to undo";
 
 type Filter = "all" | Category;
-type Explain = { status: "loading" } | { status: "ok"; text: string } | { status: "error"; error: string };
+type Explain =
+  | { status: "loading"; text?: string; why?: string }
+  | { status: "ok"; text: string; why?: string; example?: string }
+  | { status: "error"; error: string };
 
 export type SuggestionsProps = {
   state: DocState;
@@ -125,10 +128,22 @@ export function Suggestions({ state, send, onResult, busy, onNotice }: Suggestio
   const learnMore = (s: Suggestion) => {
     const open = openExplain.has(s.id);
     setOpenExplain((cur) => { const n = new Set(cur); if (open) n.delete(s.id); else n.add(s.id); return n; });
-    if (open || s.explanation || explain[s.id]?.status === "ok" || explain[s.id]?.status === "loading") return;
-    setExplain((cur) => ({ ...cur, [s.id]: { status: "loading" } }));
+    // Always ask the engine (like the inline card) so the deterministic why and
+    // example rows appear; a suggestion's own explanation renders immediately
+    // in the meantime and is upgraded by the engine's answer.
+    if (open || explain[s.id]?.status === "ok" || explain[s.id]?.status === "loading") return;
+    // The suggestion's own explanation renders immediately while the engine
+    // is asked for the deterministic why/example rows and a fresh paragraph.
+    setExplain((cur) => ({
+      ...cur,
+      [s.id]: {
+        status: "loading",
+        ...(s.explanation ? { text: s.explanation } : {}),
+        ...(s.message ? { why: s.message } : {}),
+      },
+    }));
     void engine({ kind: "explain", body: { text: state.text, suggestion: s } }).then((r) => {
-      setExplain((cur) => ({ ...cur, [s.id]: r.ok ? { status: "ok", text: r.data.explanation } : { status: "error", error: r.error } }));
+      setExplain((cur) => ({ ...cur, [s.id]: r.ok ? { status: "ok", text: r.data.explanation, ...(r.data.why ? { why: r.data.why } : {}), ...(r.data.example ? { example: r.data.example } : {}) } : { status: "error", error: r.error } }));
     });
   };
 
@@ -199,7 +214,7 @@ export function Suggestions({ state, send, onResult, busy, onNotice }: Suggestio
               {g.items.map((s) => (
                 <Card
                   key={s.id} s={s} expanded={expanded === s.id} leaving={leaving.has(s.id)} tabbable={tabStop === s.id}
-                  explainOpen={openExplain.has(s.id)} explain={s.explanation ? { status: "ok", text: s.explanation } : explain[s.id]}
+                  explainOpen={openExplain.has(s.id)} explain={explain[s.id]}
                   onToggle={() => toggle(s)} onHover={() => focusInPage(s.id)} onFocus={() => setActiveId(s.id)}
                   onAccept={(i) => accept(s, i)} onDismiss={() => dismiss(s)} onNeverShow={() => neverShow(s)} onAddWord={() => addWord(s)} onLearnMore={() => learnMore(s)}
                 />
@@ -285,9 +300,17 @@ function Card({ s, expanded, leaving, tabbable, explainOpen, explain, onToggle, 
               </div>
               {explainOpen && (
                 <div class="sp-explain q-fade-in" aria-live="polite">
-                  {!explain || explain.status === "loading" ? (
+                  {!explain ? (
                     <div class="sp-skel-lines" aria-label="Loading explanation"><span /><span /><span class="short" /></div>
-                  ) : explain.status === "ok" ? <p>{explain.text}</p> : <p class="sp-explain-error">Couldn’t load an explanation: {explain.error}</p>}
+                  ) : explain.status === "loading" && !explain.text ? (
+                    <div class="sp-skel-lines" aria-label="Loading explanation"><span /><span /><span class="short" /></div>
+                  ) : explain.status === "ok" || explain.status === "loading" ? (
+                    <>
+                      {explain.why && <p class="sp-explain-why"><strong>Why:</strong> {explain.why}</p>}
+                      <p>{explain.text}</p>
+                      {explain.status === "ok" && explain.example && <p class="sp-explain-example"><strong>Example:</strong> {explain.example}</p>}
+                    </>
+                  ) : <p class="sp-explain-error">Couldn’t load an explanation: {explain.error}</p>}
                 </div>
               )}
               {s.source === "ai" && <p class="sp-source q-faint">Suggested by AI</p>}
