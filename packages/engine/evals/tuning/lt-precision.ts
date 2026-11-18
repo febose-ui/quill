@@ -44,4 +44,11 @@ export const LT_PRECISION_CONTROLS = [
       "Use a comma before and (unless they are closely connected and short).",
     issueType: "typographical",
   },
+  {
+    text: "I support Benfica in the league this year.",
+    original: "Benfica",
+    message: "Possible spelling mistake found.",
+    issueType: "misspelling",
+    replacement: "Benefice",
+  },
 ];

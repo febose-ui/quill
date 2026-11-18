@@ -49,3 +49,73 @@ for (const [text, token] of [
       }),
     ).toBe(true);
   });
+
+it("ignores a capitalized mid-sentence name whose suggestions are guesses", () => {
+  const text = "I support Benfica in the league this year.";
+  expect(
+    shouldIgnoreLanguageToolMatch(text, {
+      offset: text.indexOf("Benfica"),
+      length: 7,
+      message: "Possible spelling mistake found.",
+      rule: { issueType: "misspelling" },
+      replacements: [{ value: "Benefice" }],
+    }),
+  ).toBe(true);
+});
+
+it("still flags a capitalized unknown at a sentence start", () => {
+  const text = "Teh report arrived on time.";
+  expect(
+    shouldIgnoreLanguageToolMatch(text, {
+      offset: text.indexOf("Teh"),
+      length: 3,
+      message: "Possible spelling mistake found.",
+      rule: { issueType: "misspelling" },
+    }),
+  ).toBe(false);
+});
+
+it("still flags a capitalized unknown right after a sentence end", () => {
+  const text = "We won. Benfica celebrated.";
+  expect(
+    shouldIgnoreLanguageToolMatch(text, {
+      offset: text.indexOf("Benfica"),
+      length: 7,
+      message: "Possible spelling mistake found.",
+      rule: { issueType: "misspelling" },
+    }),
+  ).toBe(false);
+});
+
+it("protects quoted names mid-sentence and lowercase typos beside them", () => {
+  const quoted = 'He said "Benfica will win" confidently.';
+  expect(
+    shouldIgnoreLanguageToolMatch(quoted, {
+      offset: quoted.indexOf("Benfica"),
+      length: 7,
+      message: "Possible spelling mistake found.",
+      rule: { issueType: "misspelling" },
+    }),
+  ).toBe(true);
+  const beside = "Benfica recieve the trophy.";
+  expect(
+    shouldIgnoreLanguageToolMatch(beside, {
+      offset: beside.indexOf("recieve"),
+      length: 7,
+      message: "Possible spelling mistake found.",
+      rule: { issueType: "misspelling" },
+    }),
+  ).toBe(false);
+});
+
+it("leaves all-caps and multi-word spans alone (the guard is for names only)", () => {
+  const caps = "We use CACHEFOO at work.";
+  expect(
+    shouldIgnoreLanguageToolMatch(caps, {
+      offset: caps.indexOf("CACHEFOO"),
+      length: 8,
+      message: "Possible spelling mistake found.",
+      rule: { issueType: "misspelling" },
+    }),
+  ).toBe(false);
+});
