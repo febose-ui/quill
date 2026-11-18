@@ -82,7 +82,13 @@ export type ContentToBackground =
   | { type: "engine"; call: EngineCall }
   | { type: "openSidePanel" }
   | { type: "docState"; state: DocState | null }
-  | { type: "focusChanged" };
+  | { type: "focusChanged" }
+  /** Google Docs' txt export redirects cross-origin (googleusercontent.com), which a content-script fetch can't follow. */
+  | { type: "gdocsExport"; url: string };
+
+export type GdocsExportResponse =
+  | { ok: true; status: number; contentType: string; finalUrl: string; text: string }
+  | { ok: false; error: string };
 
 // Service worker -> content script (chrome.tabs.sendMessage)
 export type BackgroundToContent =

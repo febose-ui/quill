@@ -36,7 +36,7 @@ export const DEFAULT_SETTINGS: Settings = {
   enabled: true,
   disabledSites: [],
   dictionary: [],
-  language: "en-US",
+  language: "en-GB",
   theme: "system",
   quality: "fast",
   goals: DEFAULT_GOALS,

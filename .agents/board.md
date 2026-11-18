@@ -2,10 +2,23 @@
 
 | Agent | Claimed at | Files |
 |---|---|---|
+| GLM (this continuation) | 2026-11-18 20:00 | /Users/ops/quill: packages/extension/src/**, packages/extension/test/**, docs/INSTALL.md, docs/SPEC.md, .agents/board.md — plus /Users/ops/quill-engine: packages/engine/src/**, packages/engine/tests/**, docs/engine/** |
 
-*Claims released: the 2026-11-18 continuation completed; see the handoff log.*
+*Claims released: the 2026-11-18 17:25 gdocs-export session completed; its verified uncommitted diff is committed unchanged by this continuation before new work begins.*
 
 ## Handoff log
+
+### 2026-11-18 17:28 — Docs export via service worker (in progress, claim held)
+- Changed: gdocs readExport falls back to a new background "gdocsExport" fetch (URL allow-listed to docs.google.com/.../export?format=txt) because live Docs 302s the export to googleusercontent.com and the content-script fetch fails ("Failed to fetch"); manifest adds host_permissions docs.google.com + *.googleusercontent.com; panel shows friendly text instead of raw tabs.sendMessage errors.
+- Verified: tsc clean; extension vitest 19 files/273 tests; gdocs e2e 10/10 (mock engine); dist rebuilt.
+- 17:30: export error now names both attempts (page: …; extension: …) to tell a stale build from a worker failure; gdocs e2e 10/10 again.
+- 17:33: default language en-US → en-GB (settings.ts; inline.spec.ts expectations updated). Full Playwright mock: 225 passed, 11 skipped, 1 failed — sidepanel.spec.ts:195 strict-mode on '.sp-explain p' (3 paragraphs since why+example); fails identically with en-US, so pre-existing, not fixed.
+- Open: not yet confirmed on live Docs in Brave (owner's screenshots still show the pre-fix error text, i.e. Brave has not loaded the new dist); panel shows error card AND "Ready when you are" together when the doc is unreadable (cosmetic).
+
+### 2026-11-18 — Brave build (no source changes)
+- Rebuilt packages/extension/dist from HEAD 551167f for loading in Brave via brave://extensions → Load unpacked; zipped copy made in session scratchpad only.
+- Verified: extension vitest 19 files/273 tests PASS; engine /health ok/rules/ai true on 127.0.0.1:8730.
+- Open: docs/INSTALL.md still points Brave users at the older apps/extension/dist, not packages/extension/dist.
 
 ### 2026-11-18 — continuation complete (baseline, bug hunt, improvements)
 - Changed: engine 938e4b8 (prompt tense-evidence guard + evals/tuning/tense-present.ts), a7ecbce (src/utils/protected-spans.ts wired into style rules, the shared LT policy plus a document-level filter, and analyzeWithAI), 35a009c (three precision-safe splice/fragment rules + evals/tuning/targeted-runon2.ts), 760e6b7 (additive /explain why+example and /check stats avgSentenceWords+gradeBand), 3843b55 (bounded contract teardown); merged into main as 67160e2; UI 7f8f2dd (explain rows in card+panel, stats tiles, Tab-to-next-flag, student-flow spec, callEngine timeout tests).

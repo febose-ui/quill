@@ -5,6 +5,7 @@
 // Only what the page exposes is read; nothing pretends to be another extension.
 import { SEL, TIMING } from "./selectors";
 import { docIdFromPath, normalizeDocText } from "./text";
+import type { GdocsExportResponse } from "../../shared/messages";
 
 export type SourceKind = "dom-annotated" | "dom-legacy" | "export" | "selection";
 
@@ -78,26 +79,57 @@ export function exportUrl(loc: Pick<Location, "origin" | "pathname"> = location)
 export async function readExport(loc: Pick<Location, "origin" | "pathname"> = location): Promise<ExportResult> {
   const url = exportUrl(loc);
   if (!url) return { ok: false, error: "This page isn't a Google Docs document URL." };
+  let raw: RawExport;
+  const direct = await fetchExportDirect(url);
+  if (direct.ok) raw = direct;
+  else if (direct.timedOut) return { ok: false, offline: true, error: "Google Docs export timed out." };
+  else {
+    // On the real site the export 302s to googleusercontent.com, which the page's CORS rules block for a
+    // content script ("Failed to fetch"). The service worker has host permission for both and can follow it.
+    const viaWorker = await fetchExportViaWorker(url);
+    if (!viaWorker.ok) {
+      // Name both attempts: "page" failing alone is expected on live Docs; "extension" says why the fallback failed.
+      return { ok: false, offline: true, error: `Couldn't reach Google Docs to read the document (page: ${direct.error}; extension: ${viaWorker.error}).` };
+    }
+    raw = viaWorker;
+  }
+  return interpretExport(raw);
+}
+
+type RawExport = { ok: true; status: number; contentType: string; finalUrl: string; text: string };
+
+async function fetchExportDirect(url: string): Promise<RawExport | { ok: false; error: string; timedOut: boolean }> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMING.exportTimeoutMs);
   try {
     const res = await fetch(url, { credentials: "include", cache: "no-store", redirect: "follow", signal: ctrl.signal });
-    if (res.status === 401 || res.status === 403) {
-      return { ok: false, status: res.status, error: "Google Docs won't export this document (view-only, or the owner turned off downloading)." };
-    }
-    if (res.status === 404) return { ok: false, status: 404, error: "Google Docs couldn't find this document for export." };
-    if (!res.ok) return { ok: false, status: res.status, error: `Google Docs export failed (HTTP ${res.status}).` };
-    const type = res.headers.get("content-type") ?? "";
-    if (/html/i.test(type) || /accounts\.google\.com|ServiceLogin/.test(res.url)) {
-      return { ok: false, status: res.status, error: "Google Docs export needs you to be signed in." };
-    }
-    return { ok: true, text: normalizeDocText(await res.text()) };
+    return { ok: true, status: res.status, contentType: res.headers.get("content-type") ?? "", finalUrl: res.url, text: res.ok ? await res.text() : "" };
   } catch (e) {
-    if (ctrl.signal.aborted) return { ok: false, offline: true, error: "Google Docs export timed out." };
-    return { ok: false, offline: true, error: `Couldn't reach Google Docs to read the document (${String((e as Error)?.message ?? e)}).` };
+    return { ok: false, error: String((e as Error)?.message ?? e), timedOut: ctrl.signal.aborted };
   } finally {
     clearTimeout(timer);
   }
+}
+
+async function fetchExportViaWorker(url: string): Promise<GdocsExportResponse> {
+  try {
+    const r = (await chrome.runtime.sendMessage({ type: "gdocsExport", url })) as GdocsExportResponse | undefined;
+    return r ?? { ok: false, error: "no response from the extension" };
+  } catch (e) {
+    return { ok: false, error: String((e as Error)?.message ?? e) };
+  }
+}
+
+function interpretExport(r: RawExport): ExportResult {
+  if (r.status === 401 || r.status === 403) {
+    return { ok: false, status: r.status, error: "Google Docs won't export this document (view-only, or the owner turned off downloading)." };
+  }
+  if (r.status === 404) return { ok: false, status: 404, error: "Google Docs couldn't find this document for export." };
+  if (r.status < 200 || r.status >= 300) return { ok: false, status: r.status, error: `Google Docs export failed (HTTP ${r.status}).` };
+  if (/html/i.test(r.contentType) || /accounts\.google\.com|ServiceLogin/.test(r.finalUrl)) {
+    return { ok: false, status: r.status, error: "Google Docs export needs you to be signed in." };
+  }
+  return { ok: true, text: normalizeDocText(r.text) };
 }
 
 // ---------------------------------------------------------------- (c) selection

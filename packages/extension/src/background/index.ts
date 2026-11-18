@@ -1,7 +1,7 @@
 // Quill service worker: the only place that talks to the engine. Also the hub
 // between content scripts (one per frame) and the side panel.
 import type {
-  BackgroundToContent, BackgroundToPanel, ContentToBackground, DocState, PanelToBackground, StreamStart,
+  BackgroundToContent, BackgroundToPanel, ContentToBackground, DocState, GdocsExportResponse, PanelToBackground, StreamStart,
 } from "../shared/messages";
 import { PANEL_PORT, STREAM_PORT } from "../shared/messages";
 import { getSettings } from "../shared/settings";
@@ -77,8 +77,35 @@ chrome.tabs.onUpdated.addListener((tabId, info) => {
   if (info.status === "loading" && info.url) { tabs.delete(tabId); broadcast(tabId); }
 });
 
+/** Chrome's tabs.sendMessage errors are developer-speak; the panel shows this text to the writer. */
+function friendlySendError(e: unknown): string {
+  const m = String((e as Error)?.message ?? e);
+  if (/message channel closed|message port closed/i.test(m)) return "The page reloaded or navigated before Quill finished. Try again.";
+  if (/Receiving end does not exist|Could not establish connection/i.test(m)) return "Quill isn’t running in this tab yet. Reload the page and try again.";
+  return m;
+}
+
 async function sendToTab(tabId: number, msg: BackgroundToContent, frameId?: number): Promise<unknown> {
   return chrome.tabs.sendMessage(tabId, msg, frameId !== undefined ? { frameId } : undefined);
+}
+
+/** Only Docs' own plain-text export: the worker must not become a general fetch proxy for pages. */
+const GDOCS_EXPORT_RE = /^https:\/\/docs\.google\.com\/document\/(?:u\/\d+\/)?d\/[\w-]+\/export\?format=txt$/;
+
+async function fetchGdocsExport(url: string): Promise<GdocsExportResponse> {
+  if (!GDOCS_EXPORT_RE.test(url)) return { ok: false, error: "Not a Google Docs export URL." };
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 10000);
+  try {
+    const res = await fetch(url, { credentials: "include", cache: "no-store", redirect: "follow", signal: ctrl.signal });
+    return { ok: true, status: res.status, contentType: res.headers.get("content-type") ?? "", finalUrl: res.url, text: res.ok ? await res.text() : "" };
+  } catch (e) {
+    if (ctrl.signal.aborted) return { ok: false, error: "timed out" };
+    // A network error here, with host permissions, usually means Site access was narrowed to "On click".
+    return { ok: false, error: `${String((e as Error)?.message ?? e)}; check that Quill's Site access allows docs.google.com` };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 chrome.runtime.onMessage.addListener((msg: ContentToBackground, sender, sendResponse) => {
@@ -95,6 +122,10 @@ chrome.runtime.onMessage.addListener((msg: ContentToBackground, sender, sendResp
       if (sender.tab?.id !== undefined) setTabState(sender.tab.id, sender.frameId ?? 0, msg.state);
       sendResponse({ ok: true });
       return false;
+    }
+    case "gdocsExport": {
+      void fetchGdocsExport(msg.url).then(sendResponse);
+      return true;
     }
     case "focusChanged": {
       sendResponse({ ok: true });
@@ -140,7 +171,7 @@ chrome.runtime.onConnect.addListener((port) => {
                 : { type: "commandResult", ok: true, data: r.data, requestId };
             port.postMessage(out);
           })
-          .catch((e) => port.postMessage({ type: "commandResult", ok: false, error: String(e?.message ?? e), requestId: msg.requestId } satisfies BackgroundToPanel));
+          .catch((e) => port.postMessage({ type: "commandResult", ok: false, error: friendlySendError(e), requestId: msg.requestId } satisfies BackgroundToPanel));
       }
     });
   }

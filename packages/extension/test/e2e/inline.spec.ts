@@ -300,8 +300,8 @@ test("/check/fast and /check are debounced while typing", async ({ page, fixture
   expect(fast.length).toBeLessThanOrEqual(3);
   expect(full.length).toBeLessThanOrEqual(2);
   // Requests carry language, dictionary and goals from the settings.
-  expect(fast.at(-1)!.body).toMatchObject({ text: "Abcdefghij klmnopqrs", language: "en-US", dictionary: [] });
-  expect(full.at(-1)!.body).toMatchObject({ text: "Abcdefghij klmnopqrs", language: "en-US", goals: { audience: "general" } });
+  expect(fast.at(-1)!.body).toMatchObject({ text: "Abcdefghij klmnopqrs", language: "en-GB", dictionary: [] });
+  expect(full.at(-1)!.body).toMatchObject({ text: "Abcdefghij klmnopqrs", language: "en-GB", goals: { audience: "general" } });
 });
 
 test("results for stale text are shifted onto the current text", async ({ page, fixture, engine }) => {
