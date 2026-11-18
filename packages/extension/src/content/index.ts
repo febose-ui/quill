@@ -6,6 +6,7 @@ import { createUiRoot, type UiRoot } from "./ui/root";
 import { isGoogleDocs, isGoogleDocsChildFrame, type ContentContext, type ContentController } from "./context";
 import { startInline, type InlineController } from "./inline/index";
 import { startRewrite } from "./rewrite/index";
+import { startSynonyms } from "./synonyms/index";
 import { startGoogleDocs } from "./gdocs/index";
 
 declare global {
@@ -76,7 +77,7 @@ async function main() {
     // Checking it would send every keystroke to the engine for nothing; the top frame reads the document instead.
     if (isGoogleDocsChildFrame()) return;
     inline = startInline(ctx);
-    modules = [inline, startRewrite(ctx)];
+    modules = [inline, startRewrite(ctx), startSynonyms(ctx)];
   };
   const stop = () => {
     for (const m of modules) { try { m.destroy(); } catch { /* ignore */ } }

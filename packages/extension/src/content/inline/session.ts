@@ -1,6 +1,6 @@
 // One managed text field: its adapter, its suggestions, the check scheduling
 // (debounced /check/fast and /check), cached geometry and its underline layer.
-import type { Suggestion, Tone, CheckStats } from "../../shared/contract";
+import type { AiWritingResult, Suggestion, Tone, CheckStats, Category } from "../../shared/contract";
 import type { DocStatus, EngineError } from "../../shared/messages";
 import { goalsForHost, type Settings } from "../../shared/settings";
 import type { FieldAdapter, Offsets } from "../adapters/types";
@@ -48,7 +48,13 @@ export class Session implements FieldSessionHandle {
   suggestions: Suggestion[] = [];
   readonly dismissed = new Set<string>();
   /** Score/tone/stats of the last full check (null before). */
-  full: { score: number; tone: Tone[]; stats: CheckStats } | null = null;
+  full: {
+    score: number;
+    tone: Tone[];
+    stats: CheckStats;
+    aiWriting: AiWritingResult | null;
+    categoryScores: Record<Category, number> | null;
+  } | null = null;
   checked = false;
   offline = false;
   error: string | null = null;
@@ -248,10 +254,16 @@ export class Session implements FieldSessionHandle {
     // The user may have typed while the request was in flight: move the answer onto the current text.
     const incoming = rebase(r.data.suggestions, text, this.text);
     if (kind === "full") {
-      const d = r.data as unknown as { score: number; tone: Tone[]; stats: CheckStats };
+      const d = r.data as unknown as { score: number; tone: Tone[]; stats: CheckStats; aiWriting?: AiWritingResult | null; categoryScores?: Record<Category, number> | null };
       const merged = mergeFull(this.suggestions, incoming, version, this.rulesVersion);
       this.rulesVersion = merged.rulesVersion;
-      this.full = { score: d.score, tone: d.tone ?? [], stats: d.stats };
+      this.full = {
+        score: d.score,
+        tone: d.tone ?? [],
+        stats: d.stats,
+        aiWriting: d.aiWriting ?? null,
+        categoryScores: d.categoryScores ?? null,
+      };
       this.checked = true;
       this.setSuggestions(merged.suggestions);
     } else {

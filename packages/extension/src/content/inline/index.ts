@@ -544,6 +544,8 @@ export function startInline(ctx: ContentContext): InlineController {
       tone: s.full?.tone ?? [],
       counts: s.full ? countByCategory(s.suggestions) : emptyCounts(),
       stats: s.full?.stats ?? null,
+      aiWriting: s.full?.aiWriting ?? null,
+      categoryScores: s.full?.categoryScores ?? null,
       status,
       error: status === "offline" ? "Quill engine is not running." : status === "error" ? (s.error ?? undefined) : undefined,
       updatedAt: Date.now(),

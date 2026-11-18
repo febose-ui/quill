@@ -604,3 +604,58 @@ test("stays responsive with a 2,000-word textarea and contenteditable", async ({
     expect((await ids()).maxNodes).toBeLessThanOrEqual(2);
   }
 });
+
+test.describe("double-click synonyms", () => {
+  test.skip(({ engine }) => engine.real, "mock-engine assertions");
+
+  /** Simulate the browser's word-selecting double-click inside a textarea. */
+  async function dblclickWord(page: Page, fieldSel: string, word: string) {
+    await page.locator(fieldSel).evaluate((el, word) => {
+      const ta = el as HTMLTextAreaElement;
+      const idx = ta.value.indexOf(word);
+      if (idx < 0) throw new Error(`word not found: ${word}`);
+      ta.focus();
+      ta.setSelectionRange(idx, idx + word.length);
+      ta.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true, composed: true }));
+    }, word);
+  }
+
+  test("offers curated synonyms and applies one through the editing pipeline", async ({ page, fixture }) => {
+    await page.goto(fixture("basic.html"));
+    await typeInto(page, "#ta", "The plan is very good.");
+    await dblclickWord(page, "#ta", "good");
+    const menu = page.locator(`${QUILL} .q-syn`);
+    await expect(menu).toBeVisible();
+    await expect(menu.locator(".q-syn-item")).toHaveCount(6);
+    await expect(menu.locator(".q-syn-item").first()).toHaveText("fine");
+    // Keyboard: Escape closes without changing the field.
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+    await expect(page.locator("#ta")).toHaveValue("The plan is very good.");
+
+    // Clicking a synonym replaces exactly the word.
+    await dblclickWord(page, "#ta", "good");
+    await expect(menu).toBeVisible();
+    await menu.locator(".q-syn-item").first().click();
+    await expect(menu).toBeHidden();
+    await expect(page.locator("#ta")).toHaveValue("The plan is very fine.");
+  });
+
+  test("inflects replacements to match the clicked form and skips unknown words", async ({ page, fixture }) => {
+    await page.goto(fixture("basic.html"));
+    await typeInto(page, "#ta", "The ideas were good.");
+    await dblclickWord(page, "#ta", "ideas");
+    const menu = page.locator(`${QUILL} .q-syn`);
+    await expect(menu).toBeVisible();
+    // ideas -> thoughts (plural -s copied onto the base synonym "thought").
+    await expect(menu.locator(".q-syn-item").first()).toHaveText("thoughts");
+    await menu.locator(".q-syn-item").first().click();
+    await expect(page.locator("#ta")).toHaveValue("The thoughts were good.");
+
+    // An uncurated word never opens the menu.
+    await page.locator("#ta").fill("The zorblat was odd.");
+    await dblclickWord(page, "#ta", "zorblat");
+    await page.waitForTimeout(150);
+    await expect(page.locator(`${QUILL} .q-syn`)).toHaveCount(0);
+  });
+});

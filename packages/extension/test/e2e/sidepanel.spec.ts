@@ -203,7 +203,8 @@ test.describe("side panel", () => {
     await expect(c).toBeVisible({ timeout: 10_000 });
     await c.locator(".sp-card-head").click();
     await c.getByRole("button", { name: "Learn more" }).click();
-    await expect(c.locator(".sp-explain p")).toHaveText(/\S/);
+    // The why/example rows are classed <p>s; the explanation itself is the classless one.
+    await expect(c.locator(".sp-explain p:not([class])")).toHaveText(/\S/);
 
     await panel.getByRole("tab", { name: "Insights" }).click();
     await expect(panel.locator('[data-stat="words"] dd')).toHaveText("8");
@@ -212,5 +213,106 @@ test.describe("side panel", () => {
     await expect(panel.locator('[data-stat="reading"] dd')).toHaveText("< 1 min");
     await expect(panel.getByTestId("readability")).toContainText(/\d+\/100/, { timeout: 10_000 });
     await expect(panel.locator(".sp-tone").first()).toBeVisible();
+  });
+
+  test("[inline] performance dials arrive with the full check", async ({ page, ext, fixture, engine }) => {
+    await page.goto(fixture("basic.html"));
+    const panel = await openPanel(ext, page);
+    await page.bringToFront();
+    await page.locator("#ta").click();
+    await page.locator("#ta").pressSequentially("I recieve teh letter. It was very good.");
+    await panel.bringToFront();
+    await expect(panel.getByTestId("category-scores")).toBeVisible({ timeout: 15_000 });
+    const cells = panel.getByTestId("category-scores").locator(".sp-perf-cell");
+    await expect(cells).toHaveCount(4);
+    // Correctness and engagement were flagged; both dials sit below the clean 99.
+    if (!engine.real) {
+      await expect(cells.filter({ hasText: "Correctness" }).locator(".sp-perf-value")).toHaveText(/\b([3-9]\d)\b/);
+      await expect(cells.filter({ hasText: "Engagement" }).locator(".sp-perf-value")).not.toHaveText("99");
+      await expect(cells.filter({ hasText: "Clarity" }).locator(".sp-perf-value")).toHaveText("99");
+      await expect(cells.filter({ hasText: "Delivery" }).locator(".sp-perf-value")).toHaveText("99");
+    }
+    for (const name of ["Correctness", "Clarity", "Engagement", "Delivery"]) {
+      await expect(cells.filter({ hasText: name }).locator(".sp-meter")).toHaveAttribute("aria-label", `${name} score`);
+    }
+  });
+
+  test("[inline] AI writing check shows the engine's heuristic signal", async ({ page, ext, fixture }) => {
+    await page.goto(fixture("basic.html"));
+    const panel = await openPanel(ext, page);
+    await page.bringToFront();
+    await page.locator("#ta").click();
+    // Enough words for the heuristic to run; no formulaic markers in human text.
+    await page.locator("#ta").pressSequentially("I wrote this note myself to say that the meeting starts at three instead of two today, so please plan around the new time.");
+    await panel.bringToFront();
+    await panel.getByRole("tab", { name: "Insights" }).click();
+    const ai = panel.getByTestId("ai-writing");
+    await expect(ai).toBeVisible({ timeout: 15_000 });
+    await expect(ai.locator(".sp-aiw-title")).toHaveText(/human|signals/i);
+    await expect(ai.locator(".sp-aiw-disclaimer")).toContainText("Heuristic only");
+  });
+
+  test("originality scan indexes the text and reports matches", async ({ page, ext, fixture, engine }) => {
+    test.skip(engine.real, "exact scan state comes from the mock engine");
+    // Fresh index: nothing scanned yet.
+    const reset = await fetch(`${engine.url}/__mock/reset`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+    expect(reset.ok).toBe(true);
+
+    await page.goto(fixture("basic.html"));
+    const panel = await openPanel(ext, page);
+    await page.bringToFront();
+    await page.locator("#ta").click();
+    const monarch = "The migration of monarch butterflies spans thousands of miles across North America every single year without fail.";
+    await page.locator("#ta").pressSequentially(monarch);
+    await panel.bringToFront();
+    await panel.getByRole("tab", { name: "Insights" }).click();
+    await panel.getByTestId("originality-scan").click();
+    const result = panel.getByTestId("originality-result");
+    await expect(result).toBeVisible({ timeout: 15_000 });
+    await expect(result.locator(".sp-orig-clean")).toContainText("No shared passages");
+    await expect(result).toContainText("added the text to your local originality index");
+
+    // A second scan sharing a long verbatim passage flags the first document.
+    await page.bringToFront();
+    await page.locator("#ta").fill("");
+    await page.locator("#ta").pressSequentially(`My cousin wrote that ${monarch} Which amazed me.`);
+    await panel.bringToFront();
+    await panel.getByTestId("originality-scan").click();
+    await expect(result.locator(".sp-orig-flag")).toBeVisible({ timeout: 15_000 });
+    const match = result.locator(".sp-orig-match").first();
+    // The first scan was titled with the page title (the fixture's <title>).
+    await expect(match.locator(".sp-orig-match-title")).toHaveText(/basic fields|untitled/i);
+    await expect(match.locator(".sp-orig-match-pct")).toHaveText(/% of this text/);
+    await match.locator(".sp-orig-match-head").click();
+    await expect(match.locator(".sp-orig-passages blockquote").first()).toContainText("migration of monarch butterflies");
+  });
+
+  test("citations: cite this page, edit fields, copy an entry", async ({ page, ext, fixture, engine }) => {
+    test.skip(engine.real, "exact citation strings come from the mock engine");
+    await page.goto(fixture("basic.html"));
+    const panel = await openPanel(ext, page);
+    await panel.getByRole("tab", { name: "Insights" }).click();
+    const cite = panel.getByTestId("citations");
+
+    // One click: prefills the page and formats all three styles.
+    await cite.getByTestId("cite-this-page").click();
+    const results = cite.getByTestId("cite-results");
+    await expect(results).toBeVisible({ timeout: 10_000 });
+    await expect(results.locator(".sp-cite-row")).toHaveCount(3);
+    await expect(results.locator('[data-style="apa"] .sp-cite-text')).toContainText("[APA]");
+
+    // Copy buttons report back.
+    await results.locator('[data-style="apa"] [data-copy="bibliography"]').click();
+    await expect(results.locator('[data-style="apa"] [data-copy="bibliography"]')).toHaveText("Copied");
+
+    // Editing fields and re-formatting keeps the entry in sync.
+    await cite.getByLabel("Authors").fill("Jane Doe");
+    await cite.getByTestId("cite-format").click();
+    await expect(results.locator('[data-style="apa"] .sp-cite-text')).toContainText("Jane Doe", { timeout: 10_000 });
+
+    // Journal tab offers the academic fields.
+    await cite.getByRole("tab", { name: "Journal" }).click();
+    await expect(cite.getByLabel("Journal")).toBeVisible();
+    await expect(cite.getByLabel("Pages")).toBeVisible();
   });
 });

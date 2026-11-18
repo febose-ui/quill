@@ -7,8 +7,34 @@ import http from "node:http";
 import { ruleSuggestions, fullCheck, rewrite, reply, explain, countWords } from "./rules.mjs";
 
 const CATS = ["correctness", "clarity", "engagement", "delivery"];
-const MODES = ["improve", "shorten", "expand", "formal", "casual", "confident", "friendly", "simplify", "custom"];
+const MODES = ["improve", "shorten", "expand", "summarize", "formal", "casual", "confident", "friendly", "simplify", "custom"];
 const QUALITIES = ["fast", "best", "think"];
+
+/** 8-word normalized shingles, mirroring the engine's originality index. */
+const normTokens = (t) => (String(t).toLowerCase().match(/[a-z0-9']+/g) ?? []);
+function shingles(t) {
+  const w = normTokens(t);
+  if (w.length < 8) return w.length ? [w.join(" ")] : [];
+  const out = [];
+  for (let i = 0; i + 8 <= w.length; i++) out.push(w.slice(i, i + 8).join(" "));
+  return out;
+}
+
+/** Simplified citation formatting for e2e: stable, recognizable mock strings. */
+function mockCitation(source, fields, styles) {
+  const authors = (fields.authors ?? "").trim();
+  const title = (fields.title ?? "").trim() || "Untitled";
+  const year = (fields.year ?? "n.d.").trim();
+  const all = styles && styles.length ? styles : ["apa", "mla", "chicago"];
+  return {
+    citations: all.map((s) => ({
+      style: s,
+      bibliography: `[${s.toUpperCase()}] ${authors ? `${authors}. ` : ""}${title}. ${source} (${year}).`,
+      inText: authors ? `(${authors.split(/[;]|\band\b/)[0].trim()}, ${year})` : `("${title.slice(0, 40)}", ${year})`,
+    })),
+    notes: authors ? [] : ["No authors given — the title leads the entry."],
+  };
+}
 
 export function createMockEngine(opts = {}) {
   const state = {
@@ -19,6 +45,7 @@ export function createMockEngine(opts = {}) {
     failNext: null, // { path, status, error }
     requests: [],
     stats: { events: [], words: 0 },
+    originality: { docs: [], nextId: 1 }, // in-memory scan index for /originality
   };
 
   /** Mirrors the engine's deterministic buildExplainExtras for e2e flows. */
@@ -160,9 +187,57 @@ export function createMockEngine(opts = {}) {
         const days = new Set(state.requests.filter((r) => r.at >= weekAgo).map((r) => new Date(r.at).toDateString()));
         return json(res, 200, { words, accepted: ev.filter((e) => e.type === "accepted").length, byCategory, streakDays: days.size });
       }
+      if (req.method === "POST" && path === "/originality") {
+        if (typeof body.text !== "string" || !body.text.trim()) return bad(res, "text must be a non-empty string");
+        const title = (typeof body.title === "string" && body.title.trim() ? body.title.trim() : "Untitled document").slice(0, 300);
+        const docId = state.originality.nextId++;
+        const docShingles = new Set(shingles(body.text));
+        const words = countWords(body.text);
+        state.originality.docs.push({ id: docId, title, words, at: Date.now(), shingles: docShingles });
+        const matches = [];
+        for (const doc of state.originality.docs) {
+          if (doc.id === docId) continue;
+          const shared = [...docShingles].filter((s) => doc.shingles.has(s));
+          if (!shared.length) continue;
+          const matchedWords = shared.length + 7;
+          // Report the first shared passage textually; offsets are best-effort in the mock.
+          const probe = shared[0].replace(/'/g, "");
+          const idx = body.text.toLowerCase().replace(/'/g, "").indexOf(probe);
+          const start = idx >= 0 ? idx : 0;
+          matches.push({
+            docId: doc.id,
+            title: doc.title,
+            words: doc.words,
+            scannedAt: doc.at,
+            matchedWords,
+            overlap: Math.min(1, matchedWords / Math.max(1, words)),
+            passages: [{ start, end: start + Math.min(shared[0].length, body.text.length - start), text: shared[0], words: 8 }],
+          });
+        }
+        matches.sort((a, b) => b.matchedWords - a.matchedWords);
+        const summary = matches.length === 0
+          ? "No shared passages with your other scanned documents."
+          : matches.length === 1
+            ? `1 document shares passages with this text (${Math.round(matches[0].overlap * 100)}% of it).`
+            : `${matches.length} documents share passages with this text.`;
+        return json(res, 200, { documentId: docId, title, words, matches, summary });
+      }
+      if (req.method === "POST" && path === "/citation") {
+        if (!["web", "book", "journal"].includes(body.source)) return bad(res, "source must be web, book, or journal");
+        if (!body.fields || typeof body.fields !== "object" || Array.isArray(body.fields)) return bad(res, "fields must be an object");
+        if (body.styles !== undefined && (!Array.isArray(body.styles) || !body.styles.every((s) => ["apa", "mla", "chicago"].includes(s)))) {
+          return bad(res, "styles must be an array of apa, mla, chicago");
+        }
+        return json(res, 200, mockCitation(body.source, body.fields, body.styles));
+      }
       // ---- test helpers (not part of the contract) ----
       if (path === "/__mock/requests") return json(res, 200, state.requests);
-      if (path === "/__mock/reset" && req.method === "POST") { state.requests = []; state.stats.events = []; state.failNext = null; Object.assign(state, body.config ?? {}); return json(res, 200, { ok: true }); }
+      if (path === "/__mock/reset" && req.method === "POST") {
+        state.requests = []; state.stats.events = []; state.failNext = null;
+        state.originality = { docs: [], nextId: 1 };
+        Object.assign(state, body.config ?? {});
+        return json(res, 200, { ok: true });
+      }
       if (path === "/__mock/config" && req.method === "POST") { Object.assign(state, body); return json(res, 200, { ok: true }); }
       return bad(res, `No route for ${req.method} ${path}`, 404);
     } catch (e) {

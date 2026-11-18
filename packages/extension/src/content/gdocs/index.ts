@@ -8,7 +8,7 @@
 import css from "./gdocs.css?inline";
 import { engine } from "../../shared/client";
 import { CATEGORY_META, worstCategory } from "../../shared/categories";
-import type { CheckRequest, CheckStats, Suggestion, Tone } from "../../shared/contract";
+import type { AiWritingResult, Category, CheckRequest, CheckStats, Suggestion, Tone } from "../../shared/contract";
 import { emptyCounts, type DocState, type DocStatus, type PanelCommand } from "../../shared/messages";
 import { addToDictionary, inDictionary, type Settings } from "../../shared/settings";
 import { diffText, shiftSuggestions, validSuggestions } from "../adapters/diff";
@@ -48,6 +48,8 @@ export function startGoogleDocs(ctx: ContentContext): ContentController {
   let score: number | null = null;
   let tone: Tone[] = [];
   let stats: CheckStats | null = null;
+  let aiWriting: AiWritingResult | null = null;
+  let categoryScores: Record<Category, number> | null = null;
   let status: DocStatus = "idle";
   let engineError: string | undefined;
   let opError: string | undefined;
@@ -85,6 +87,8 @@ export function startGoogleDocs(ctx: ContentContext): ContentController {
       tone,
       counts: counts(),
       stats,
+      aiWriting,
+      categoryScores,
       status,
       error: opError ?? engineError ?? readNote,
       source: label + extra,
@@ -164,7 +168,7 @@ export function startGoogleDocs(ctx: ContentContext): ContentController {
         if (destroyed || !r) return;
         if (r.kind === null) {
           source = null; fullText = ""; text = ""; truncatedFrom = 0;
-          suggestions = []; score = null; tone = []; stats = null; checkedText = null;
+          suggestions = []; score = null; tone = []; stats = null; aiWriting = null; categoryScores = null; checkedText = null;
           status = "error"; readNote = r.message;
           publish();
           return;
@@ -188,7 +192,7 @@ export function startGoogleDocs(ctx: ContentContext): ContentController {
     const t = text;
     if (t === checkedText) return;
     if (!t.trim()) {
-      suggestions = []; score = null; tone = []; stats = null; engineError = undefined;
+      suggestions = []; score = null; tone = []; stats = null; aiWriting = null; categoryScores = null; engineError = undefined;
       status = "ok"; checkedText = t;
       publish();
       return;
@@ -221,6 +225,8 @@ export function startGoogleDocs(ctx: ContentContext): ContentController {
     score = full.data.score;
     tone = full.data.tone;
     stats = full.data.stats;
+    aiWriting = full.data.aiWriting ?? null;
+    categoryScores = full.data.categoryScores ?? null;
     status = "ok";
     checkedText = t;
     publish();

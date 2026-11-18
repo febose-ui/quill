@@ -17,6 +17,7 @@ afterAll(() => eng.close());
 beforeEach(() => {
   Object.assign(eng.state, { checkDelayMs: 0, streamDelayMs: 0, ai: true, failNext: null, requests: [] });
   eng.state.stats.events = [];
+  eng.state.originality = { docs: [], nextId: 1 };
 });
 
 const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
@@ -94,12 +95,26 @@ describe("POST /check/fast", () => {
 describe("POST /check", () => {
   const long = "This sentence " + "keeps going and going ".repeat(9) + "until it is far too long to read.";
   const text = `Teh plan is nice. ${long} We should ship it.`;
-  it("returns suggestions, score, tone, counts and stats", async () => {
+  it("returns suggestions, score, tone, counts, stats, aiWriting and categoryScores", async () => {
     const j = await (await post("/check", { text, goals: { audience: "general", formality: "neutral", domain: "general", intent: "inform" } })).json();
-    expect(Object.keys(j).sort()).toEqual(["counts", "score", "stats", "suggestions", "tone"]);
+    expect(Object.keys(j).sort()).toEqual(["aiWriting", "categoryScores", "counts", "score", "stats", "suggestions", "tone"]);
     for (const s of j.suggestions) expectSuggestion(s, text);
     expect(j.suggestions.some((s: Suggestion) => s.source === "ai" && s.category === "clarity")).toBe(true);
     expect(Number.isInteger(j.score) && j.score >= 0 && j.score <= 100).toBe(true);
+    // Additive (2026-11-18): per-category dials mirror the engine's contract.
+    expect(Object.keys(j.categoryScores).sort()).toEqual([...CATEGORIES].sort());
+    for (const c of CATEGORIES) {
+      expect(Number.isInteger(j.categoryScores[c])).toBe(true);
+      expect(j.categoryScores[c]).toBeGreaterThanOrEqual(30);
+      expect(j.categoryScores[c]).toBeLessThanOrEqual(100);
+      if (j.counts[c] === 0) expect(j.categoryScores[c]).toBe(99);
+    }
+    // Additive (2026-11-18): local AI-writing heuristic signal.
+    expect(["low", "medium", "high"]).toContain(j.aiWriting.label);
+    expect(j.aiWriting.likelihood).toBeGreaterThanOrEqual(0);
+    expect(j.aiWriting.likelihood).toBeLessThanOrEqual(1);
+    expect(Array.isArray(j.aiWriting.evidence)).toBe(true);
+    expect(typeof j.aiWriting.disclaimer).toBe("string");
     for (const t of j.tone) {
       expect(Object.keys(t).sort()).toEqual(["confidence", "emoji", "label"]);
       expect(t.confidence >= 0 && t.confidence <= 1).toBe(true);
@@ -203,6 +218,79 @@ describe("stats", () => {
   it("rejects unknown types and categories with 400", async () => {
     expect((await post("/stats/event", { type: "liked" })).status).toBe(400);
     expect((await post("/stats/event", { type: "accepted", category: "style" })).status).toBe(400);
+  });
+});
+
+describe("POST /originality", () => {
+  const monarch = "The migration of monarch butterflies spans thousands of miles across North America every single year without fail.";
+
+  it("indexes a scan and returns no matches the first time", async () => {
+    const r = await post("/originality", { title: "Essay A", text: monarch });
+    expect(r.status).toBe(200);
+    const j = (await r.json()) as Record<string, unknown>;
+    expect(Object.keys(j).sort()).toEqual(["documentId", "matches", "summary", "title", "words"]);
+    expect(j.title).toBe("Essay A");
+    expect(j.matches).toEqual([]);
+    expect(String(j.summary)).toContain("No shared passages");
+  });
+
+  it("reports a shared passage with an earlier scan", async () => {
+    await post("/originality", { title: "Essay A", text: monarch });
+    const r = await post("/originality", {
+      title: "Essay B",
+      text: `My cousin wrote that ${monarch} Which amazed me.`,
+    });
+    const j = (await r.json()) as { matches: Array<{ title: string; overlap: number; passages: Array<{ text: string; words: number }> }> };
+    expect(j.matches).toHaveLength(1);
+    expect(j.matches[0].title).toBe("Essay A");
+    expect(j.matches[0].overlap).toBeGreaterThan(0);
+    expect(j.matches[0].overlap).toBeLessThanOrEqual(1);
+    expect(j.matches[0].passages[0].words).toBeGreaterThanOrEqual(8);
+    expect(j.matches[0].passages[0].text).toContain("migration of monarch butterflies");
+  });
+
+  it("never matches a document against the row it just created", async () => {
+    const r = await post("/originality", { title: "Only", text: monarch });
+    const j = (await r.json()) as { matches: unknown[] };
+    expect(j.matches).toEqual([]);
+  });
+
+  it("rejects empty text with 400", async () => {
+    expect((await post("/originality", { text: "   " })).status).toBe(400);
+  });
+});
+
+describe("POST /citation", () => {
+  it("formats all three styles by default", async () => {
+    const r = await post("/citation", {
+      source: "web",
+      fields: { authors: "Jane Doe", title: "How Bees Navigate", container: "Nature Notes", year: "2026", url: "https://x.example/bees" },
+    });
+    expect(r.status).toBe(200);
+    const j = (await r.json()) as { citations: Array<{ style: string; bibliography: string; inText: string }>; notes: string[] };
+    expect(j.citations.map((c) => c.style)).toEqual(["apa", "mla", "chicago"]);
+    for (const c of j.citations) {
+      expect(c.bibliography).toContain("How Bees Navigate");
+      expect(c.inText).toBe("(Jane Doe, 2026)");
+    }
+    expect(j.notes).toEqual([]);
+  });
+
+  it("notes when no authors are given", async () => {
+    const r = await post("/citation", { source: "book", fields: { title: "Silent Spring", container: "Houghton Mifflin", year: "1962" } });
+    const j = (await r.json()) as { citations: Array<{ inText: string }>; notes: string[] };
+    expect(j.notes.join(" ")).toContain("No authors given");
+    expect(j.citations[0].inText).toContain("Silent Spring");
+  });
+
+  it("honours a styles subset and rejects bad input", async () => {
+    const ok = await post("/citation", { source: "journal", styles: ["apa"], fields: { title: "Sleep and Memory", container: "J. Neurosci", year: "2025", volume: "45", pages: "120-135" } });
+    const j = (await ok.json()) as { citations: Array<{ style: string; bibliography: string }> };
+    expect(j.citations).toHaveLength(1);
+    expect(j.citations[0].style).toBe("apa");
+    expect(j.citations[0].bibliography).toContain("journal");
+    expect((await post("/citation", { source: "podcast", fields: {} })).status).toBe(400);
+    expect((await post("/citation", { source: "web", fields: {}, styles: ["harvard"] })).status).toBe(400);
   });
 });
 

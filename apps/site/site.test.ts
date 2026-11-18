@@ -14,6 +14,8 @@ function normalized(text: string): string {
 }
 
 // The claims the landing page, install guide, and privacy page must all state.
+// ("AI slot coming later"/"AI not connected" were removed 2026-11-18: the local
+// engine now provides AI rewrites, replies and the AI writing check.)
 const requiredPhrases = [
   'free',
   'private',
@@ -22,8 +24,6 @@ const requiredPhrases = [
   'no telemetry',
   'no network',
   'rule-based',
-  'ai slot coming later',
-  'ai not connected',
 ] as const;
 
 const claimFiles = [

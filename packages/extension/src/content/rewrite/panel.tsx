@@ -235,6 +235,7 @@ export const MODES: { id: Exclude<RewriteMode, "custom">; label: string }[] = [
   { id: "improve", label: "Improve" },
   { id: "shorten", label: "Shorten" },
   { id: "expand", label: "Expand" },
+  { id: "summarize", label: "Summarize" },
   { id: "formal", label: "More formal" },
   { id: "casual", label: "More casual" },
   { id: "confident", label: "Confident" },

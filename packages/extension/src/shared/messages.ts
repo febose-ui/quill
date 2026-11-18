@@ -2,9 +2,10 @@
 // extension pages. Content scripts never fetch the engine themselves (page CORS /
 // private-network rules); everything goes through the service worker.
 import type {
-  Category, CheckFastRequest, CheckFastResponse, CheckRequest, CheckResponse, ExplainRequest,
-  ExplainResponse, HealthResponse, ReplyRequest, RewriteRequest, StatsEventRequest,
-  StatsWeeklyResponse, Suggestion, Tone, CheckStats,
+  AiWritingResult, Category, CheckFastRequest, CheckFastResponse, CheckRequest, CheckResponse,
+  CitationRequest, CitationResponse, ExplainRequest, ExplainResponse, HealthResponse, OriginalityRequest,
+  OriginalityResponse, ReplyRequest, RewriteRequest, StatsEventRequest, StatsWeeklyResponse, Suggestion,
+  Tone, CheckStats,
 } from "./contract";
 
 // ---------- one-shot engine calls: chrome.runtime.sendMessage({type:"engine", call}) ----------
@@ -14,7 +15,9 @@ export type EngineCall =
   | { kind: "check"; body: CheckRequest }
   | { kind: "explain"; body: ExplainRequest }
   | { kind: "statsEvent"; body: StatsEventRequest }
-  | { kind: "statsWeekly" };
+  | { kind: "statsWeekly" }
+  | { kind: "originality"; body: OriginalityRequest }
+  | { kind: "citation"; body: CitationRequest };
 
 export type EngineResultMap = {
   health: HealthResponse;
@@ -23,6 +26,8 @@ export type EngineResultMap = {
   explain: ExplainResponse;
   statsEvent: { ok: true };
   statsWeekly: StatsWeeklyResponse;
+  originality: OriginalityResponse;
+  citation: CitationResponse;
 };
 
 /** offline = engine not reachable at all (connection refused / timeout). */
@@ -58,6 +63,10 @@ export type DocState = {
   tone: Tone[];
   counts: Record<Category, number>;
   stats: CheckStats | null;
+  /** Additive optional (engine 2026-11-18): local AI-writing heuristic. */
+  aiWriting?: AiWritingResult | null;
+  /** Additive optional (engine 2026-11-18): per-category dials, 0-99. */
+  categoryScores?: Record<Category, number> | null;
   status: DocStatus;
   error?: string;
   /** How the text was obtained (Google Docs mode only). */

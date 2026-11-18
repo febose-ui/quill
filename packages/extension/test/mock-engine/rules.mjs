@@ -203,6 +203,15 @@ export function fullCheck(text, opts = {}) {
   const weight = counts.correctness * 6 + counts.clarity * 3 + counts.engagement * 2 + counts.delivery * 2;
   const per100 = words ? (weight * 100) / Math.max(words, 50) : 0;
   const score = words ? Math.max(0, Math.min(100, Math.round(100 - per100))) : 100;
+  // Mirrors the engine's per-category dials (2026-11-18): 99 for a clean
+  // category, density-falloff otherwise, floored at 30.
+  const CAT_WEIGHTS = { correctness: 5, clarity: 3, delivery: 2.5, engagement: 2 };
+  const categoryScores = {};
+  for (const c of Object.keys(CAT_WEIGHTS)) {
+    if (words <= 0) categoryScores[c] = 100;
+    else if (counts[c] === 0) categoryScores[c] = 99;
+    else categoryScores[c] = Math.round(Math.max(30, Math.min(99, 100 * Math.exp(-1.45 * (counts[c] * CAT_WEIGHTS[c]) / Math.max(60, words)))));
+  }
   const sentences = countSentences(text);
   const rd = readability(text);
   return {
@@ -210,7 +219,10 @@ export function fullCheck(text, opts = {}) {
     score,
     tone: tone(text),
     counts,
-    // Mirrors the engine's additive stats fields (2026-11-18).
+    // Mirrors the engine's additive AI-writing heuristic signal (2026-11-18).
+    aiWriting: mockAiWriting(text),
+    // Mirrors the engine's additive per-category scores (2026-11-18).
+    categoryScores,
     stats: {
       words,
       readingTimeSec: Math.round((words / 238) * 60),
@@ -218,6 +230,23 @@ export function fullCheck(text, opts = {}) {
       ...(sentences > 0 && words > 0 ? { avgSentenceWords: Math.round((words / sentences) * 10) / 10 } : {}),
       ...(words > 0 ? { gradeBand: fleschGradeBand(rd) } : {}),
     },
+  };
+}
+
+/** Small deterministic stand-in for the engine's local AI-writing heuristic. */
+const AI_MARKERS = ["furthermore", "moreover", "in conclusion", "it is important to note", "delve", "tapestry", "in today's world", "navigating the"];
+function mockAiWriting(text) {
+  const words = countWords(text);
+  const lower = ` ${text.toLowerCase()} `;
+  const hits = AI_MARKERS.filter((m) => lower.includes(m));
+  const likelihood = words < 20 ? 0 : Math.max(0, Math.min(0.9, 0.25 + hits.length * 0.2));
+  const label = likelihood < 0.4 ? "low" : likelihood < 0.7 ? "medium" : "high";
+  return {
+    label,
+    likelihood,
+    evidence: hits.map((m, i) => ({ id: `marker-${i}`, label: "Formulaic phrase", detail: `Contains "${m}"`, weight: 0.2 })),
+    summary: hits.length ? `Found ${hits.length} formulaic phrase${hits.length === 1 ? "" : "s"} common in AI drafts.` : "No strong machine-like markers found.",
+    disclaimer: "Heuristic only — not proof of AI authorship.",
   };
 }
 
@@ -251,6 +280,11 @@ export function rewrite(text, mode, instruction) {
       out = applyAll(text).replace(/\b(very|really|just|actually|basically|quite)\s+/gi, "");
       const sentences = out.match(/[^.!?]+[.!?]*/g) ?? [out];
       if (sentences.length > 2) out = sentences.slice(0, Math.ceil(sentences.length / 2)).join("").trim();
+      break;
+    }
+    case "summarize": {
+      const sentences = applyAll(text).match(/[^.!?]+[.!?]*/g) ?? [text];
+      out = sentences.slice(0, Math.max(1, Math.ceil(sentences.length / 3))).join("").trim();
       break;
     }
     case "expand": out = applyAll(text).replace(/\s*$/, "") + MODE_SUFFIX.expand; break;

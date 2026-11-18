@@ -1,7 +1,162 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { CheckStats, Goals, Tone } from "../../shared/contract";
+import type { AiWritingResult, CheckStats, Goals, OriginalityResponse, Tone } from "../../shared/contract";
+import { CATEGORY_META } from "../../shared/categories";
+import { CATEGORIES } from "../../shared/contract";
+import { engine } from "../../shared/client";
 import { getSettings, updateSettings, type Settings } from "../../shared/settings";
 import { countCharacters, countSentences, countWords, formatNumber, formatReadingTime, readabilityHint, readabilityLabel } from "../format";
+
+// ---------------------------------------------------------------- performance dials
+
+/**
+ * Grammarly-style per-category performance: four 0-99 dials (Correctness,
+ * Clarity, Engagement, Delivery) straight from the engine's full check.
+ */
+export function CategoryScores({ scores }: { scores: Record<string, number> | null | undefined }) {
+  if (!scores) return null;
+  return (
+    <section class="sp-section sp-perf" aria-labelledby="sp-perf-h" data-testid="category-scores">
+      <h2 class="sp-section-title" id="sp-perf-h">Performance</h2>
+      <div class="sp-perf-grid">
+        {CATEGORIES.map((c) => {
+          const v = Math.round(Math.max(0, Math.min(99, scores[c] ?? 99)));
+          const color = v >= 85 ? "#1f9d6b" : v >= 65 ? "#e0a100" : CATEGORY_META[c].color;
+          return (
+            <div key={c} class="sp-perf-cell" data-category={c}>
+              <span class="sp-dot" aria-hidden="true" style={{ "--cat": CATEGORY_META[c].color }} />
+              <span class="sp-perf-label">{CATEGORY_META[c].label}</span>
+              <span class="sp-meter" role="meter" aria-valuemin={0} aria-valuemax={99} aria-valuenow={v} aria-label={`${CATEGORY_META[c].label} score`}>
+                <span class="sp-meter-fill" style={{ width: `${v}%`, background: color }} />
+              </span>
+              <span class="sp-perf-value" style={{ color }}>{v}</span>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------- AI writing check
+
+const AI_SIGNAL: Record<AiWritingResult["label"], { title: string; color: string }> = {
+  low: { title: "Looks human-written", color: "#1f9d6b" },
+  medium: { title: "Some machine-like signals", color: "#e0a100" },
+  high: { title: "Strong machine-like signals", color: "#e5484d" },
+};
+
+export function AiWritingCard({ ai }: { ai: AiWritingResult | null | undefined }) {
+  const [open, setOpen] = useState(false);
+  if (!ai) return null;
+  const pct = Math.round(Math.max(0, Math.min(1, ai.likelihood)) * 100);
+  const signal = AI_SIGNAL[ai.label];
+  return (
+    <section class="sp-section" aria-labelledby="sp-aiw-h" data-testid="ai-writing">
+      <h2 class="sp-section-title" id="sp-aiw-h">AI writing check</h2>
+      <div class="sp-aiw">
+        <div class="sp-aiw-row">
+          <span class="sp-aiw-title" style={{ color: signal.color }}>{signal.title}</span>
+          <span class="sp-aiw-pct">{pct}%</span>
+        </div>
+        <span class="sp-meter sp-meter-lg" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="Machine-like signal">
+          <span class="sp-meter-fill" style={{ width: `${pct}%`, background: signal.color }} />
+        </span>
+        <p class="q-faint sp-aiw-summary">{ai.summary}</p>
+        {ai.evidence.length > 0 && (
+          <>
+            <button type="button" class="sp-link-btn sp-aiw-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+              {open ? "Hide" : "Why this reading"} ({ai.evidence.length})
+            </button>
+            {open && (
+              <ul class="sp-aiw-evidence q-fade-in">
+                {ai.evidence.map((e) => (
+                  <li key={e.id}>
+                    <strong>{e.label}</strong>
+                    <span class="q-faint"> — {e.detail}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+        <p class="sp-aiw-disclaimer q-faint">{ai.disclaimer}</p>
+      </div>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------- originality
+
+type OriginalityState =
+  | { status: "idle" }
+  | { status: "scanning" }
+  | { status: "ok"; data: OriginalityResponse }
+  | { status: "error"; error: string; offline: boolean };
+
+export function OriginalityCard({ text, title }: { text: string; title: string }) {
+  const [state, setState] = useState<OriginalityState>({ status: "idle" });
+  const [expanded, setExpanded] = useState<number | null>(null);
+  const words = countWords(text);
+
+  const scan = async () => {
+    setState({ status: "scanning" });
+    const t = text.trim();
+    if (!t) { setState({ status: "error", error: "There is no text to scan yet.", offline: false }); return; }
+    const r = await engine({ kind: "originality", body: { text: t, title: title.trim() || "Untitled document" } });
+    setState(r.ok ? { status: "ok", data: r.data } : { status: "error", error: r.error, offline: !!r.offline });
+  };
+
+  return (
+    <section class="sp-section" aria-labelledby="sp-orig-h" data-testid="originality">
+      <h2 class="sp-section-title" id="sp-orig-h">Originality</h2>
+      <p class="q-faint sp-section-blurb">
+        Checks this text ({formatNumber(words)} words) against every document you’ve scanned before — the local, private version of a plagiarism check.
+      </p>
+      {state.status === "idle" && (
+        <button type="button" class="q-btn q-btn-primary" data-testid="originality-scan" disabled={words === 0} onClick={() => void scan()}>
+          Scan for reuse
+        </button>
+      )}
+      {state.status === "scanning" && (
+        <div class="sp-tiles" aria-busy="true" role="status">{[0, 1].map((i) => <div key={i} class="sp-tile sp-shimmer" />)}</div>
+      )}
+      {state.status === "error" && (
+        <div class="sp-orig-error" role="alert">
+          <p>{state.offline ? "Start the Quill engine to scan — the scan runs entirely on this Mac." : `Couldn’t scan: ${state.error}`}</p>
+          <button type="button" class="q-btn" onClick={() => void scan()}>Try again</button>
+        </div>
+      )}
+      {state.status === "ok" && (
+        <div class="sp-orig-result q-fade-in" data-testid="originality-result">
+          <p class={state.data.matches.length === 0 ? "sp-orig-clean" : "sp-orig-flag"} role="status">{state.data.summary}</p>
+          {state.data.matches.map((m, i) => (
+            <div key={m.docId} class="sp-orig-match">
+              <button type="button" class="sp-orig-match-head" aria-expanded={expanded === i} onClick={() => setExpanded(expanded === i ? null : i)}>
+                <span class="sp-orig-match-title">{m.title}</span>
+                <span class="sp-orig-match-pct" style={{ color: m.overlap >= 0.25 ? "#e5484d" : "#e0a100" }}>
+                  {Math.round(m.overlap * 100)}% of this text
+                </span>
+              </button>
+              <p class="q-faint">
+                {m.matchedWords} shared word{m.matchedWords === 1 ? "" : "s"} across {m.passages.length} passage{m.passages.length === 1 ? "" : "s"}
+              </p>
+              {expanded === i && (
+                <ul class="sp-orig-passages q-fade-in">
+                  {m.passages.slice(0, 4).map((p, j) => (
+                    <li key={j}><blockquote>“{p.text.length > 220 ? p.text.slice(0, 220).trimEnd() + "…" : p.text}”</blockquote></li>
+                  ))}
+                  {m.passages.length > 4 && <li class="q-faint">…and {m.passages.length - 4} more passage{m.passages.length - 4 === 1 ? "" : "s"}</li>}
+                </ul>
+              )}
+            </div>
+          ))}
+          <p class="q-faint sp-orig-note">This scan added the text to your local originality index, on this Mac only. Nothing is sent anywhere.</p>
+          <button type="button" class="q-btn q-btn-ghost" data-testid="originality-scan" onClick={() => void scan()}>Scan again</button>
+        </div>
+      )}
+    </section>
+  );
+}
 
 // ---------------------------------------------------------------- tone
 export function TonePanel({ tone, pending }: { tone: Tone[]; pending: boolean }) {

@@ -6,7 +6,8 @@ import type { CommandOutcome, PanelConnection } from "./connection";
 import { useConnection, useEngineHealth, useSettings, useWeekly } from "./hooks";
 import { Header } from "./components/Header";
 import { Suggestions } from "./components/Suggestions";
-import { GoalsEditor, TextStats, TonePanel } from "./components/Insights";
+import { AiWritingCard, CategoryScores, GoalsEditor, OriginalityCard, TextStats, TonePanel } from "./components/Insights";
+import { CitationsCard } from "./components/Citations";
 import { Weekly } from "./components/Weekly";
 import { Clean, Disabled, ErrorCard, GdocsBanner, NoField, Offline, Restricted, Skeleton } from "./components/States";
 
@@ -88,7 +89,8 @@ export function App({ connection, weeklyIntervalMs, healthPollMs }: AppProps) {
     main = (
       <>
         {status === "error" && <ErrorCard error={state.error ?? "The check failed."} onRetry={() => send({ kind: "recheck" })} />}
-        {!hasText && nSuggestions === 0 ? <NoField />
+        <CategoryScores scores={state.categoryScores} />
+        {!hasText && nSuggestions === 0 ? (status === "error" ? null : <NoField />)
           : pendingFirst ? <Skeleton />
           : nSuggestions === 0 && status !== "error" ? <Clean score={state.score} onRecheck={() => send({ kind: "recheck" })} />
           : nSuggestions > 0 ? <Suggestions key={state.fieldId} state={state} send={send} onResult={onResult} busy={busy} onNotice={onNotice} />
@@ -119,6 +121,11 @@ export function App({ connection, weeklyIntervalMs, healthPollMs }: AppProps) {
         </div>
         <div role="tabpanel" id="sp-panel-i" aria-labelledby="sp-tab-i" hidden={tab !== "insights"} class="sp-panel">
           <TonePanel tone={state?.tone ?? []} pending={busy} />
+          <AiWritingCard ai={state?.aiWriting} />
+          {!disabled && !offline && state && (
+            <OriginalityCard text={state.text} title={state.title || state.host} />
+          )}
+          {!disabled && !offline && <CitationsCard pageTitle={state?.title ?? ""} pageUrl={snap.tabUrl} />}
           <GoalsEditor settings={settings} />
           <TextStats text={state?.text ?? ""} stats={state?.stats ?? null} />
           <Weekly weekly={weekly} onRefresh={refreshWeekly} />

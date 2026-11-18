@@ -28,11 +28,93 @@ export type Tone = { label: string; emoji: string; confidence: number };
 export type Quality = "fast" | "best" | "think";
 export type Language = "en-US" | "en-GB" | "auto";
 
+// ---------------------------------------------------------------- AI writing
+
+/**
+ * Local heuristic signal that text looks machine-written. The engine computes
+ * it on every check; the panel surfaces it as a premium "AI writing check".
+ * Always shown with its disclaimer — it is evidence, not proof.
+ */
+export type AiWritingEvidence = {
+  id: string;
+  label: string;
+  detail: string;
+  /** Signed contribution to the suspicion score (positive = more AI-like). */
+  weight: number;
+};
+
+export type AiWritingResult = {
+  label: "low" | "medium" | "high";
+  /** Heuristic likelihood in [0, 1]. Not a probability of authorship. */
+  likelihood: number;
+  evidence: AiWritingEvidence[];
+  summary: string;
+  disclaimer: string;
+};
+
+// ---------------------------------------------------------------- originality
+
+/** /originality: opt-in scan that indexes a document and reports shared passages. */
+export type OriginalityRequest = { text: string; title?: string };
+
+export type OriginalityPassage = { start: number; end: number; text: string; words: number };
+
+export type OriginalityMatch = {
+  docId: number;
+  title: string;
+  words: number;
+  scannedAt: number;
+  matchedWords: number;
+  /** matchedWords / words of the scanned document, 0..1. */
+  overlap: number;
+  passages: OriginalityPassage[];
+};
+
+export type OriginalityResponse = {
+  documentId: number;
+  title: string;
+  words: number;
+  matches: OriginalityMatch[];
+  summary: string;
+};
+
+// ---------------------------------------------------------------- citation
+
+export type CitationStyle = "apa" | "mla" | "chicago";
+export type CitationSource = "web" | "book" | "journal";
+
+export type CitationFields = {
+  authors?: string;
+  title?: string;
+  /** Web: site name. Book: publisher. Journal: journal name. */
+  container?: string;
+  year?: string;
+  url?: string;
+  /** Web: when the writer read it, "2026-11-18" or free text. */
+  accessed?: string;
+  volume?: string;
+  issue?: string;
+  pages?: string;
+  doi?: string;
+  edition?: string;
+};
+
+export type CitationRequest = {
+  source: CitationSource;
+  fields: CitationFields;
+  /** Default: all three styles. */
+  styles?: CitationStyle[];
+};
+
+export type CitationResult = { style: CitationStyle; bibliography: string; inText: string };
+
+export type CitationResponse = { citations: CitationResult[]; notes: string[] };
+
 export type RewriteMode =
-  | "improve" | "shorten" | "expand" | "formal" | "casual"
+  | "improve" | "shorten" | "expand" | "summarize" | "formal" | "casual"
   | "confident" | "friendly" | "simplify" | "custom";
 export const REWRITE_MODES: readonly RewriteMode[] = [
-  "improve", "shorten", "expand", "formal", "casual", "confident", "friendly", "simplify", "custom",
+  "improve", "shorten", "expand", "summarize", "formal", "casual", "confident", "friendly", "simplify", "custom",
 ] as const;
 
 export type HealthResponse = { ok: true; version: string; rules: boolean; ai: boolean };
@@ -44,7 +126,7 @@ export type HealthResponse = { ok: true; version: string; rules: boolean; ai: bo
  */
 export type VisibleRange = { start: number; end: number };
 export type CheckFastRequest = { text: string; language?: Language; dictionary?: string[]; visibleRange?: VisibleRange };
-export type CheckFastResponse = { suggestions: Suggestion[] };
+export type CheckFastResponse = { suggestions: Suggestion[]; aiWriting?: AiWritingResult };
 
 export type CheckRequest = { text: string; language?: Language; goals?: Goals; dictionary?: string[] };
 export type CheckStats = {
@@ -62,6 +144,10 @@ export type CheckResponse = {
   tone: Tone[];
   counts: Record<Category, number>;
   stats: CheckStats;
+  /** Additive optional (engine 2026-11-18). */
+  aiWriting?: AiWritingResult;
+  /** Additive optional (engine 2026-11-18): Grammarly-style per-category dials, 0-99. */
+  categoryScores?: Record<Category, number>;
 };
 
 export type RewriteRequest = {

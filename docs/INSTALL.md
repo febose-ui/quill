@@ -1,14 +1,15 @@
 # Installing Quill
 
-Quill is free, private, and open-source. It is local-only: there is no telemetry
-and no network access at runtime. All checks are rule-based and run on your own
-device. An AI slot coming later may host an optional provider; until then AI
-features are not connected and the UI shows "AI not connected".
+Quill is free, private, and open-source. It is local-only: rule-based checks,
+dictionaries, the thesaurus and the optional AI engine all run on your own
+Mac. There is no telemetry, and no network access to anyone else's servers —
+the engine listens on `127.0.0.1`, and the only remote fetch the extension
+ever makes is Google Docs' own text export for Docs support.
 
 ## Browser extension (Chrome / Brave)
 
-Quill ships as a Manifest V3 extension with no host permissions and no network
-access.
+Quill ships as a Manifest V3 extension. It talks only to the local Quill
+engine on `127.0.0.1` (plus Google Docs' own text export for Docs support).
 
 1. Build the extension. From the repository root:
 
@@ -21,13 +22,18 @@ access.
 2. Open `chrome://extensions` (or `brave://extensions`) and enable
    **Developer mode**.
 
-3. Choose **Load unpacked** and select the `apps/extension/dist` directory.
+3. Choose **Load unpacked** and select the `packages/extension/dist`
+   directory (the extension build script writes there; older installs may
+   still point at `apps/extension/dist` — rebuild and reload the new path).
 
 4. Pin Quill from the extensions menu, open any text area or contenteditable
    field, and start typing. Underlines and suggestion cards appear locally.
+   Double-click any word for instant synonyms.
 
 5. Open the popup to choose a locale (`en-GB` or `en-US`), toggle individual
-   check categories, and manage your personal dictionary.
+   check categories, and manage your personal dictionary. The side panel
+   (Alt+Shift+Q) adds tone, goals, per-category performance, the AI writing
+   check, originality scans, citations and weekly stats.
 
 ## macOS menu-bar app
 
