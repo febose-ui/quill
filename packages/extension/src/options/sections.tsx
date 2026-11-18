@@ -82,6 +82,9 @@ export function General({ settings, mutate }: Props) {
         <Row title="Show rewrite button" sub="Appears when you select text in a field.">
           <Switch checked={settings.showRewrite} label="Show rewrite button" testId="opt-rewrite" onChange={(v) => void mutate(() => ({ showRewrite: v }))} />
         </Row>
+        <Row title="Auto-correct common typos" sub="Fixes unambiguous misspellings the moment you finish the word (teh → the). One Undo reverts each fix.">
+          <Switch checked={settings.autoCorrect !== false} label="Auto-correct common typos" testId="opt-autocorrect" onChange={(v) => void mutate(() => ({ autoCorrect: v }))} />
+        </Row>
       </div>
     </Section>
   );

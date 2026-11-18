@@ -32,6 +32,12 @@ describe("normalizeSettings", () => {
     s.goals.audience = "expert";
     expect(DEFAULT_SETTINGS.goals.audience).toBe("general");
   });
+  it("auto-correct defaults on and only an explicit false disables it", () => {
+    expect(normalizeSettings({}).autoCorrect).toBe(true);
+    expect(normalizeSettings({ autoCorrect: false }).autoCorrect).toBe(false);
+    expect(normalizeSettings({ autoCorrect: true }).autoCorrect).toBe(true);
+    expect(normalizeSettings({ autoCorrect: "nope" }).autoCorrect).toBe(true);
+  });
 });
 
 describe("normalizeSnippets", () => {

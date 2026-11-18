@@ -27,6 +27,11 @@ test("a typed ;shortcut expands through the real editing pipeline", async ({ pag
   await page.locator("#ta").pressSequentially("Hi there ;thanks ");
   await expect(page.locator("#ta")).toHaveValue("Hi there Thank you so much! ");
 
+  // The caret lands after the expansion's boundary: continued typing appends
+  // at the end, never inside the boundary space.
+  await page.locator("#ta").pressSequentially("Bye.");
+  await expect(page.locator("#ta")).toHaveValue("Hi there Thank you so much! Bye.");
+
   // The : sigil works too, and contenteditable goes through the same path.
   await page.locator("#ce").click();
   await page.locator("#ce").pressSequentially("note :addr ");

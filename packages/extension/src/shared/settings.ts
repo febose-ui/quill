@@ -29,6 +29,8 @@ export type Settings = {
   showBadge: boolean;
   /** Show the rewrite button when text is selected in a field. */
   showRewrite: boolean;
+  /** Auto-correct unambiguous common typos as you finish typing them. */
+  autoCorrect?: boolean;
   /** Optional additive per-site goal overrides (e.g. casual tone on Slack/X). */
   siteProfiles?: Record<string, Partial<Goals>>;
   /** Short accepted rewrites used by "Sound like me". */
@@ -55,6 +57,7 @@ export const DEFAULT_SETTINGS: Settings = {
   engineUrl: DEFAULT_ENGINE_URL,
   showBadge: true,
   showRewrite: true,
+  autoCorrect: true,
   siteProfiles: {},
   styleSamples: [],
   snippets: [],
@@ -112,6 +115,7 @@ export function normalizeSettings(raw: unknown): Settings {
     disabledSites: Array.isArray(r.disabledSites) ? r.disabledSites : [],
     dictionary: Array.isArray(r.dictionary) ? r.dictionary : [],
     engineUrl: typeof r.engineUrl === "string" && r.engineUrl ? r.engineUrl.replace(/\/+$/, "") : DEFAULT_ENGINE_URL,
+    autoCorrect: r.autoCorrect !== false,
     siteProfiles: r.siteProfiles && typeof r.siteProfiles === "object" && !Array.isArray(r.siteProfiles)
       ? r.siteProfiles
       : {},

@@ -64,11 +64,19 @@ export function startSynonyms(ctx: ContentContext): ContentController {
 
     const sel = read();
     if (sel) show(sel);
-    else requestAnimationFrame(() => {
-      if (destroyed) return;
-      const sel2 = read();
-      if (sel2) show(sel2);
-    });
+    // Editors can deliver the selection a task or two after the dblclick
+    // (observed as a rare flake under suite load); retry for a few frames
+    // before giving up instead of a single next-frame read.
+    else {
+      let tries = 0;
+      const retry = () => {
+        if (destroyed) return;
+        const sel2 = read();
+        if (sel2) show(sel2);
+        else if (++tries < 6) requestAnimationFrame(retry);
+      };
+      requestAnimationFrame(retry);
+    }
   }
 
   function open(session: FieldSessionHandle, sel: Offsets, word: string, list: string[]): void {

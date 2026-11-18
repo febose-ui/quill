@@ -8,6 +8,7 @@ import { startInline, type InlineController } from "./inline/index";
 import { startRewrite } from "./rewrite/index";
 import { startSynonyms } from "./synonyms/index";
 import { startSnippets } from "./snippets/index";
+import { startAutoCorrect } from "./autocorrect/index";
 import { startGoogleDocs } from "./gdocs/index";
 
 declare global {
@@ -78,7 +79,7 @@ async function main() {
     // Checking it would send every keystroke to the engine for nothing; the top frame reads the document instead.
     if (isGoogleDocsChildFrame()) return;
     inline = startInline(ctx);
-    modules = [inline, startRewrite(ctx), startSynonyms(ctx), startSnippets(ctx)];
+    modules = [inline, startRewrite(ctx), startSynonyms(ctx), startSnippets(ctx), startAutoCorrect(ctx)];
   };
   const stop = () => {
     for (const m of modules) { try { m.destroy(); } catch { /* ignore */ } }
