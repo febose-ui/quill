@@ -1,0 +1,3336 @@
+{
+  "kind": "heldout-v2",
+  "date": "2026-11-18T11:58:53.200Z",
+  "datasetVersion": 2,
+  "configs": [
+    "rules"
+  ],
+  "results": [
+    {
+      "config": "rules",
+      "model": "n/a",
+      "itemCount": 200,
+      "overall": {
+        "items": 200,
+        "tp": 20,
+        "fp": 1,
+        "fn": 97,
+        "precision": 0.9523809523809523,
+        "recall": 0.17094017094017094,
+        "f1": 0.2898550724637681
+      },
+      "byCategory": {
+        "spelling": {
+          "items": 12,
+          "tp": 12,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1,
+          "recall": 1,
+          "f1": 1
+        },
+        "grammar_agreement": {
+          "items": 11,
+          "tp": 2,
+          "fp": 0,
+          "fn": 9,
+          "precision": 1,
+          "recall": 0.18181818181818182,
+          "f1": 0.3076923076923077
+        },
+        "tense": {
+          "items": 10,
+          "tp": 0,
+          "fp": 0,
+          "fn": 10,
+          "precision": 1,
+          "recall": 0,
+          "f1": 0
+        },
+        "punctuation": {
+          "items": 10,
+          "tp": 1,
+          "fp": 0,
+          "fn": 9,
+          "precision": 1,
+          "recall": 0.1,
+          "f1": 0.18181818181818182
+        },
+        "apostrophes": {
+          "items": 10,
+          "tp": 0,
+          "fp": 0,
+          "fn": 10,
+          "precision": 1,
+          "recall": 0,
+          "f1": 0
+        },
+        "homophones": {
+          "items": 12,
+          "tp": 0,
+          "fp": 0,
+          "fn": 12,
+          "precision": 1,
+          "recall": 0,
+          "f1": 0
+        },
+        "articles": {
+          "items": 10,
+          "tp": 0,
+          "fp": 1,
+          "fn": 10,
+          "precision": 0,
+          "recall": 0,
+          "f1": 0
+        },
+        "word_choice": {
+          "items": 11,
+          "tp": 0,
+          "fp": 0,
+          "fn": 11,
+          "precision": 1,
+          "recall": 0,
+          "f1": 0
+        },
+        "runon_fragment": {
+          "items": 9,
+          "tp": 1,
+          "fp": 0,
+          "fn": 8,
+          "precision": 1,
+          "recall": 0.1111111111111111,
+          "f1": 0.19999999999999998
+        },
+        "capitalization": {
+          "items": 10,
+          "tp": 1,
+          "fp": 0,
+          "fn": 9,
+          "precision": 1,
+          "recall": 0.1,
+          "f1": 0.18181818181818182
+        },
+        "clarity_wordiness": {
+          "items": 12,
+          "tp": 3,
+          "fp": 0,
+          "fn": 9,
+          "precision": 1,
+          "recall": 0.25,
+          "f1": 0.4
+        }
+      },
+      "offsetValidityPct": 100,
+      "totalSuggestions": 21,
+      "invalidOffsets": 0,
+      "cleanItems": 83,
+      "cleanFlagged": 0,
+      "falseFlagRatePct": 0,
+      "cleanFalsePositives": 0,
+      "p50Ms": 0.07320800000002237,
+      "p95Ms": 2.60870900000009,
+      "meanMs": 0.9735006500000009,
+      "errors": 0,
+      "itemScores": [
+        {
+          "id": "hm-a-001",
+          "clean": false,
+          "category": "spelling",
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 12.020499999999856,
+          "returnedCount": 1,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-002",
+          "clean": false,
+          "category": "spelling",
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 41.890041999999994,
+          "returnedCount": 1,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-003",
+          "clean": false,
+          "category": "spelling",
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 48.433583,
+          "returnedCount": 1,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-004",
+          "clean": false,
+          "category": "spelling",
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 1.5301249999999982,
+          "returnedCount": 1,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-005",
+          "clean": false,
+          "category": "spelling",
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.42179200000009587,
+          "returnedCount": 1,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-006",
+          "clean": false,
+          "category": "spelling",
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.16429199999993216,
+          "returnedCount": 1,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-007",
+          "clean": false,
+          "category": "grammar_agreement",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.08600000000001273,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 12,
+              "end": 20,
+              "wrong": "suggests",
+              "category": "grammar_agreement"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-008",
+          "clean": false,
+          "category": "grammar_agreement",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.07737500000007458,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 19,
+              "end": 24,
+              "wrong": "needs",
+              "category": "grammar_agreement"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-009",
+          "clean": false,
+          "category": "grammar_agreement",
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.16550000000006548,
+          "returnedCount": 1,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-010",
+          "clean": false,
+          "category": "grammar_agreement",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 1.240000000000009,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 6,
+              "end": 8,
+              "wrong": "is",
+              "category": "grammar_agreement"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-011",
+          "clean": false,
+          "category": "grammar_agreement",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.06900000000018736,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 25,
+              "end": 28,
+              "wrong": "are",
+              "category": "grammar_agreement"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-012",
+          "clean": false,
+          "category": "tense",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.6873749999999745,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 25,
+              "end": 30,
+              "wrong": "meets",
+              "category": "tense"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-013",
+          "clean": false,
+          "category": "tense",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.07854199999997036,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 2,
+              "end": 12,
+              "wrong": "am waiting",
+              "category": "tense"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-014",
+          "clean": false,
+          "category": "tense",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.8079159999999774,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 26,
+              "end": 35,
+              "wrong": "transform",
+              "category": "tense"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-015",
+          "clean": false,
+          "category": "tense",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.08154100000001563,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 2,
+              "end": 12,
+              "wrong": "didn't saw",
+              "category": "tense"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-016",
+          "clean": false,
+          "category": "tense",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.07983300000000781,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 12,
+              "end": 27,
+              "wrong": "doesn't support",
+              "category": "tense"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-017",
+          "clean": false,
+          "category": "punctuation",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.060374999999794454,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 3,
+              "end": 7,
+              "wrong": "Mark",
+              "category": "punctuation"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-018",
+          "clean": false,
+          "category": "punctuation",
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.1608329999999114,
+          "returnedCount": 1,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-019",
+          "clean": false,
+          "category": "punctuation",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.06462499999997817,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 28,
+              "end": 29,
+              "wrong": ".",
+              "category": "punctuation"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-020",
+          "clean": false,
+          "category": "punctuation",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.07604199999991579,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 36,
+              "end": 37,
+              "wrong": ";",
+              "category": "punctuation"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-021",
+          "clean": false,
+          "category": "punctuation",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.06887500000016189,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 28,
+              "end": 29,
+              "wrong": ",",
+              "category": "punctuation"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-022",
+          "clean": false,
+          "category": "punctuation",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.1118749999998272,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 24,
+              "end": 25,
+              "wrong": ".",
+              "category": "punctuation"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-023",
+          "clean": false,
+          "category": "apostrophes",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 1.8833329999999933,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 14,
+              "end": 21,
+              "wrong": "friends",
+              "category": "apostrophes"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-024",
+          "clean": false,
+          "category": "apostrophes",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.09104200000001583,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 2,
+              "end": 6,
+              "wrong": "dont",
+              "category": "apostrophes"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-025",
+          "clean": false,
+          "category": "apostrophes",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.0669589999999971,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 14,
+              "end": 21,
+              "wrong": "parents",
+              "category": "apostrophes"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-026",
+          "clean": false,
+          "category": "apostrophes",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.06979200000000674,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 4,
+              "end": 12,
+              "wrong": "companys",
+              "category": "apostrophes"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-027",
+          "clean": false,
+          "category": "apostrophes",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.05633399999987887,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 4,
+              "end": 8,
+              "wrong": "boys",
+              "category": "apostrophes"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-028",
+          "clean": false,
+          "category": "homophones",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.054333000000042375,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 0,
+              "end": 4,
+              "wrong": "Your",
+              "category": "homophones"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-029",
+          "clean": false,
+          "category": "homophones",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.06712500000003274,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 19,
+              "end": 25,
+              "wrong": "effect",
+              "category": "homophones"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-030",
+          "clean": false,
+          "category": "homophones",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.05766700000003766,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 0,
+              "end": 5,
+              "wrong": "There",
+              "category": "homophones"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-031",
+          "clean": false,
+          "category": "homophones",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.057709000000158994,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 20,
+              "end": 24,
+              "wrong": "it's",
+              "category": "homophones"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-032",
+          "clean": false,
+          "category": "homophones",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.07491700000014134,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 4,
+              "end": 10,
+              "wrong": "affect",
+              "category": "homophones"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-033",
+          "clean": false,
+          "category": "homophones",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.10579199999983757,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 14,
+              "end": 20,
+              "wrong": "you're",
+              "category": "homophones"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-034",
+          "clean": false,
+          "category": "articles",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.05158300000016425,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 7,
+              "end": 8,
+              "wrong": "a",
+              "category": "articles"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-035",
+          "clean": false,
+          "category": "articles",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.052042000000028565,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 14,
+              "end": 15,
+              "wrong": "a",
+              "category": "articles"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-036",
+          "clean": false,
+          "category": "articles",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.04025000000001455,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 7,
+              "end": 8,
+              "wrong": "a",
+              "category": "articles"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-037",
+          "clean": false,
+          "category": "articles",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.04295799999999872,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 17,
+              "end": 18,
+              "wrong": "a",
+              "category": "articles"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-038",
+          "clean": false,
+          "category": "articles",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.18354199999998855,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 8,
+              "end": 9,
+              "wrong": "a",
+              "category": "articles"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-039",
+          "clean": false,
+          "category": "word_choice",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 1.0752500000000964,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 10,
+              "end": 14,
+              "wrong": "less",
+              "category": "word_choice"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-040",
+          "clean": false,
+          "category": "word_choice",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.0762920000001941,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 3,
+              "end": 7,
+              "wrong": "laid",
+              "category": "word_choice"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-041",
+          "clean": false,
+          "category": "word_choice",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 1.5193329999999605,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 12,
+              "end": 17,
+              "wrong": "infer",
+              "category": "word_choice"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-042",
+          "clean": false,
+          "category": "word_choice",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 4.261540999999852,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 15,
+              "end": 28,
+              "wrong": "disinterested",
+              "category": "word_choice"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-043",
+          "clean": false,
+          "category": "word_choice",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 5.306083999999828,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 11,
+              "end": 17,
+              "wrong": "insure",
+              "category": "word_choice"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-044",
+          "clean": false,
+          "category": "word_choice",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 2.5788339999999152,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 18,
+              "end": 31,
+              "wrong": "more superior",
+              "category": "word_choice"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-045",
+          "clean": false,
+          "category": "runon_fragment",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.20066700000006676,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 22,
+              "end": 23,
+              "wrong": ",",
+              "category": "runon_fragment"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-046",
+          "clean": false,
+          "category": "runon_fragment",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.06112500000017462,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 21,
+              "end": 22,
+              "wrong": ",",
+              "category": "runon_fragment"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-047",
+          "clean": false,
+          "category": "runon_fragment",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.09520900000006804,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 0,
+              "end": 29,
+              "wrong": "Because the data was limited.",
+              "category": "runon_fragment"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-048",
+          "clean": false,
+          "category": "runon_fragment",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.04595799999992778,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 11,
+              "end": 12,
+              "wrong": ".",
+              "category": "runon_fragment"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-049",
+          "clean": false,
+          "category": "runon_fragment",
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.0961250000000291,
+          "returnedCount": 1,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-050",
+          "clean": false,
+          "category": "capitalization",
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.13687499999991815,
+          "returnedCount": 1,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-051",
+          "clean": false,
+          "category": "capitalization",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.06066699999996672,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 4,
+              "end": 25,
+              "wrong": "industrial revolution",
+              "category": "capitalization"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-052",
+          "clean": false,
+          "category": "capitalization",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.043582999999898675,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 0,
+              "end": 3,
+              "wrong": "hey",
+              "category": "capitalization"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-053",
+          "clean": false,
+          "category": "capitalization",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 2.0061249999998836,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 28,
+              "end": 55,
+              "wrong": "national science foundation",
+              "category": "capitalization"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-054",
+          "clean": false,
+          "category": "capitalization",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 1.9682909999999083,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 7,
+              "end": 13,
+              "wrong": "python",
+              "category": "capitalization"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-055",
+          "clean": false,
+          "category": "clarity_wordiness",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 1.4890839999998207,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 7,
+              "end": 18,
+              "wrong": "return back",
+              "category": "clarity_wordiness"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-056",
+          "clean": false,
+          "category": "clarity_wordiness",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.10733400000003712,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 10,
+              "end": 21,
+              "wrong": "very unique",
+              "category": "clarity_wordiness"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-057",
+          "clean": false,
+          "category": "clarity_wordiness",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.05850000000009459,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 15,
+              "end": 34,
+              "wrong": "completely finished",
+              "category": "clarity_wordiness"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-058",
+          "clean": false,
+          "category": "clarity_wordiness",
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.20687499999985448,
+          "returnedCount": 1,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-059",
+          "clean": false,
+          "category": "clarity_wordiness",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.05054199999995035,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 10,
+              "end": 27,
+              "wrong": "a large number of",
+              "category": "clarity_wordiness"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-a-060",
+          "clean": false,
+          "category": "clarity_wordiness",
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.16054200000007768,
+          "returnedCount": 1,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-01",
+          "clean": false,
+          "category": "spelling",
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.7439580000000205,
+          "returnedCount": 1,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-02",
+          "clean": false,
+          "category": "spelling",
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 1.2139579999998205,
+          "returnedCount": 1,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-03",
+          "clean": false,
+          "category": "spelling",
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.10804200000006858,
+          "returnedCount": 1,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-04",
+          "clean": false,
+          "category": "spelling",
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.0674589999998716,
+          "returnedCount": 1,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-05",
+          "clean": false,
+          "category": "spelling",
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.08629100000007384,
+          "returnedCount": 1,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-06",
+          "clean": false,
+          "category": "spelling",
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.06995800000004238,
+          "returnedCount": 1,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-07",
+          "clean": false,
+          "category": "grammar_agreement",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.6448330000000624,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 4,
+              "end": 9,
+              "wrong": "don't",
+              "category": "grammar_agreement"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-08",
+          "clean": false,
+          "category": "grammar_agreement",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.07420899999988251,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 25,
+              "end": 28,
+              "wrong": "are",
+              "category": "grammar_agreement"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-09",
+          "clean": false,
+          "category": "grammar_agreement",
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.08220800000003692,
+          "returnedCount": 1,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-10",
+          "clean": false,
+          "category": "grammar_agreement",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.04695799999990413,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 6,
+              "end": 8,
+              "wrong": "is",
+              "category": "grammar_agreement"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-11",
+          "clean": false,
+          "category": "grammar_agreement",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.049374999999827196,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 29,
+              "end": 33,
+              "wrong": "have",
+              "category": "grammar_agreement"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-12",
+          "clean": false,
+          "category": "grammar_agreement",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.04525000000012369,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 21,
+              "end": 25,
+              "wrong": "were",
+              "category": "grammar_agreement"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-13",
+          "clean": false,
+          "category": "tense",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.04908300000010968,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 12,
+              "end": 14,
+              "wrong": "go",
+              "category": "tense"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-14",
+          "clean": false,
+          "category": "tense",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.04250000000001819,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 33,
+              "end": 40,
+              "wrong": "started",
+              "category": "tense"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-15",
+          "clean": false,
+          "category": "tense",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.03899999999998727,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 4,
+              "end": 8,
+              "wrong": "work",
+              "category": "tense"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-16",
+          "clean": false,
+          "category": "tense",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.04066600000010112,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 2,
+              "end": 12,
+              "wrong": "am knowing",
+              "category": "tense"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-17",
+          "clean": false,
+          "category": "tense",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.897457999999915,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 10,
+              "end": 20,
+              "wrong": "will leave",
+              "category": "tense"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-18",
+          "clean": false,
+          "category": "punctuation",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 3.0882920000001377,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 0,
+              "end": 7,
+              "wrong": "However",
+              "category": "punctuation"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-19",
+          "clean": false,
+          "category": "punctuation",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.08337500000016007,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 20,
+              "end": 21,
+              "wrong": ";",
+              "category": "punctuation"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-20",
+          "clean": false,
+          "category": "punctuation",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.9076250000000528,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 28,
+              "end": 29,
+              "wrong": ",",
+              "category": "punctuation"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-21",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.08908299999984592,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-22",
+          "clean": false,
+          "category": "runon_fragment",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.048874999999952706,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 13,
+              "end": 14,
+              "wrong": ",",
+              "category": "runon_fragment"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-23",
+          "clean": false,
+          "category": "punctuation",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.04783399999996618,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 20,
+              "end": 24,
+              "wrong": "8;30",
+              "category": "punctuation"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-24",
+          "clean": false,
+          "category": "apostrophes",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.06066699999996672,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 4,
+              "end": 13,
+              "wrong": "childrens",
+              "category": "apostrophes"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-25",
+          "clean": false,
+          "category": "apostrophes",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.05058400000007168,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 4,
+              "end": 12,
+              "wrong": "students",
+              "category": "apostrophes"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-26",
+          "clean": false,
+          "category": "apostrophes",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 1.3884169999998903,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 25,
+              "end": 29,
+              "wrong": "isnt",
+              "category": "apostrophes"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-27",
+          "clean": false,
+          "category": "apostrophes",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 2.50320899999997,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 0,
+              "end": 4,
+              "wrong": "Dont",
+              "category": "apostrophes"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-28",
+          "clean": false,
+          "category": "apostrophes",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 2.5278330000001006,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 4,
+              "end": 9,
+              "wrong": "dog's",
+              "category": "apostrophes"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-29",
+          "clean": false,
+          "category": "homophones",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.10779099999990649,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 0,
+              "end": 4,
+              "wrong": "Your",
+              "category": "homophones"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-30",
+          "clean": false,
+          "category": "homophones",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.19575000000008913,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 10,
+              "end": 15,
+              "wrong": "there",
+              "category": "homophones"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-31",
+          "clean": false,
+          "category": "homophones",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.05387499999983447,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 15,
+              "end": 19,
+              "wrong": "it's",
+              "category": "homophones"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-32",
+          "clean": false,
+          "category": "homophones",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.08045799999990777,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 20,
+              "end": 26,
+              "wrong": "effect",
+              "category": "homophones"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-33",
+          "clean": false,
+          "category": "homophones",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.7882080000001679,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 4,
+              "end": 10,
+              "wrong": "affect",
+              "category": "homophones"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-34",
+          "clean": false,
+          "category": "homophones",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.05708300000014788,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 0,
+              "end": 3,
+              "wrong": "Its",
+              "category": "homophones"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-35",
+          "clean": false,
+          "category": "articles",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.05395799999996598,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 7,
+              "end": 8,
+              "wrong": "a",
+              "category": "articles"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-36",
+          "clean": false,
+          "category": "articles",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.0551660000000993,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 14,
+              "end": 16,
+              "wrong": "an",
+              "category": "articles"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-37",
+          "clean": false,
+          "category": "articles",
+          "tp": 0,
+          "fp": 1,
+          "fn": 1,
+          "latencyMs": 0.5279169999998885,
+          "returnedCount": 1,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 0,
+              "end": 1,
+              "wrong": "A",
+              "category": "articles"
+            }
+          ],
+          "extraOriginals": [
+            "ocean"
+          ]
+        },
+        {
+          "id": "hm-b-38",
+          "clean": false,
+          "category": "articles",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.08833400000003166,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 7,
+              "end": 8,
+              "wrong": "a",
+              "category": "articles"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-39",
+          "clean": false,
+          "category": "articles",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.06933299999991505,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 8,
+              "end": 10,
+              "wrong": "an",
+              "category": "articles"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-40",
+          "clean": false,
+          "category": "word_choice",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.05749999999989086,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 16,
+              "end": 26,
+              "wrong": "complement",
+              "category": "word_choice"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-41",
+          "clean": false,
+          "category": "word_choice",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.06600000000003092,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 16,
+              "end": 21,
+              "wrong": "bored",
+              "category": "word_choice"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-42",
+          "clean": false,
+          "category": "word_choice",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.06370900000001711,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 7,
+              "end": 10,
+              "wrong": "lie",
+              "category": "word_choice"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-43",
+          "clean": false,
+          "category": "word_choice",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.06470899999999347,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 15,
+              "end": 22,
+              "wrong": "weather",
+              "category": "word_choice"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-44",
+          "clean": false,
+          "category": "word_choice",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.049042000000099506,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 20,
+              "end": 27,
+              "wrong": "capable",
+              "category": "word_choice"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-45",
+          "clean": false,
+          "category": "runon_fragment",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.0805000000000291,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 0,
+              "end": 28,
+              "wrong": "Because the weather was bad.",
+              "category": "runon_fragment"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-46",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.2659160000000611,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-47",
+          "clean": false,
+          "category": "runon_fragment",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.07245799999986957,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 0,
+              "end": 23,
+              "wrong": "Despite the heavy rain.",
+              "category": "runon_fragment"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-48",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.06045900000003712,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-49",
+          "clean": false,
+          "category": "runon_fragment",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.05095800000003692,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 22,
+              "end": 24,
+              "wrong": " I",
+              "category": "runon_fragment"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-50",
+          "clean": false,
+          "category": "capitalization",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.053125000000136424,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 10,
+              "end": 16,
+              "wrong": "london",
+              "category": "capitalization"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-51",
+          "clean": false,
+          "category": "capitalization",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.054042000000208645,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 14,
+              "end": 23,
+              "wrong": "microsoft",
+              "category": "capitalization"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-52",
+          "clean": false,
+          "category": "capitalization",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.06837500000006003,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 13,
+              "end": 22,
+              "wrong": "christmas",
+              "category": "capitalization"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-53",
+          "clean": false,
+          "category": "capitalization",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.05808300000012423,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 14,
+              "end": 20,
+              "wrong": "oxford",
+              "category": "capitalization"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-54",
+          "clean": false,
+          "category": "capitalization",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.05270799999993869,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 0,
+              "end": 3,
+              "wrong": "the",
+              "category": "capitalization"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-55",
+          "clean": false,
+          "category": "clarity_wordiness",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.05416600000012295,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 4,
+              "end": 14,
+              "wrong": "end result",
+              "category": "clarity_wordiness"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-56",
+          "clean": false,
+          "category": "clarity_wordiness",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.05383299999994051,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 3,
+              "end": 15,
+              "wrong": "repeat again",
+              "category": "clarity_wordiness"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-57",
+          "clean": false,
+          "category": "clarity_wordiness",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.05604199999993398,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 15,
+              "end": 36,
+              "wrong": "8 a.m. in the morning",
+              "category": "clarity_wordiness"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-58",
+          "clean": false,
+          "category": "clarity_wordiness",
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.14870899999982612,
+          "returnedCount": 1,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-59",
+          "clean": false,
+          "category": "clarity_wordiness",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.1490000000001146,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 4,
+              "end": 16,
+              "wrong": "future plans",
+              "category": "clarity_wordiness"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hm-b-60",
+          "clean": false,
+          "category": "clarity_wordiness",
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "latencyMs": 0.06933299999991505,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [
+            {
+              "start": 8,
+              "end": 19,
+              "wrong": "continue on",
+              "category": "clarity_wordiness"
+            }
+          ],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-001",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.07162499999981264,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-002",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.06116599999995742,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-003",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.06070799999997689,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-004",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.04912500000000364,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-005",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.28099999999994907,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-006",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.2650830000000042,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-007",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.0881249999999909,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-008",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.06595799999990959,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-009",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.06254100000001017,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-010",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.0679170000000795,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-011",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.06666599999994105,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-012",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.06037500000002183,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-013",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.059625000000096406,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-014",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.05916700000011588,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-015",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.061916999999994005,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-016",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.05812500000001819,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-017",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.05579099999999926,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-018",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.11675000000013824,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-019",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.0727919999999358,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-020",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.04987499999992906,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-021",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.10020900000017718,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-022",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 1.1881670000000213,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-023",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.24829199999999219,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-024",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.540000000000191,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-025",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.9158330000000205,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-026",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.06650000000013279,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-027",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.0593749999998181,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-028",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.05562499999996362,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-029",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.057792000000063126,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-030",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.05120899999997164,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-031",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.0625,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-032",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.058209000000033484,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-033",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.06662499999993088,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-034",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.06166599999983191,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-035",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.07524999999986903,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-036",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.06191599999988284,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-037",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.06662499999993088,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-038",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.8787919999999758,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-039",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.8297909999998865,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-040",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.07141599999999926,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-041",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.08945799999992232,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-042",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.06641700000000128,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-043",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.06545899999991889,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-044",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.06466699999987213,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-045",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 1.0060419999999795,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-046",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 5.350582999999915,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-047",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 2.3149160000000393,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-048",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.08241700000007768,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-049",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.9094170000000759,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-050",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.08708400000000438,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-051",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.1969169999999849,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-052",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.06279199999994489,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-053",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.06150000000002365,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-054",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.058250000000043656,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-055",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.060541000000057466,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-056",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 6.770000000000209,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-057",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 1.5320420000000468,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-058",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.08441700000003038,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-059",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.06854199999997945,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-060",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.0753749999998945,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-061",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.07650000000012369,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-062",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.08725000000004002,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-063",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.07320800000002237,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-064",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.1633750000000873,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-065",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 4.215917000000218,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-066",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 3.0973750000000564,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-067",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.9741669999998521,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-068",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 2.357582999999977,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-069",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 2.60870900000009,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-070",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.7777080000000751,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-071",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.08774999999991451,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-072",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.06475000000000364,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-073",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.06220800000005511,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-074",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.058457999999973254,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-075",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.08620799999994233,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-076",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.06437500000015461,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-077",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.06583399999999529,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-078",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 1.6319580000001679,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-079",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.06470899999999347,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        },
+        {
+          "id": "hc-v2-080",
+          "clean": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "latencyMs": 0.06533399999989342,
+          "returnedCount": 0,
+          "invalidOffsets": 0,
+          "missedErrors": [],
+          "extraOriginals": []
+        }
+      ]
+    }
+  ]
+}

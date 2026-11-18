@@ -28,7 +28,7 @@ import {
   type Suggestion,
   type VisibleRange,
 } from "./types.js";
-import { computeStats, splitParagraphs } from "./utils/text.js";
+import { buildExplainExtras, computeStats, splitParagraphs } from "./utils/text.js";
 
 const VALID_LANGUAGES = new Set<LanguageOption>(["en-US", "en-GB", "auto"]);
 const VALID_STATS_TYPES = new Set<StatsEventType>([
@@ -538,7 +538,12 @@ export class QuillEngineServer {
           suggestion: sug,
           signal: controller.signal,
         });
-        sendJson(res, 200, { explanation });
+        const extras = buildExplainExtras(body.text, sug);
+        sendJson(res, 200, {
+          explanation,
+          ...(extras.why ? { why: extras.why } : {}),
+          ...(extras.example ? { example: extras.example } : {}),
+        });
         return;
       }
 

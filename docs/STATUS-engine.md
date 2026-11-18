@@ -2,9 +2,28 @@ ENGINE DONE
 
 # Quill Engine Status
 
-Last update: 2026-11-17. The final continuation section is authoritative;
+Last update: 2026-11-18. The final continuation section is authoritative;
 older measurements below are retained as history, including LANE 5 integration
 verification and the 2026-11-16 engine-lane detail.
+
+## Baseline — 2026-11-18 morning (engine `5158845`, main `e4bcfc7`)
+
+Fresh frozen held-out v2 run (all three configs, serialized, 0 upstream
+failed attempts and 0 retries in each). This is today's starting point:
+
+| Config | Precision | Recall | F1 | Clean false flags | p50 / p95 | Upstream errors |
+|---|---:|---:|---:|---:|---:|---:|
+| Local rules | 95.2% | 17.1% | 29.0% | 0.0% | 0 / 3 ms | 0 |
+| Rules + local LanguageTool | 87.0% | 57.3% | 69.1% | 2.4% | 4 / 15 ms | 0 |
+| Full pipeline (Haiku 5.5) | 89.4% | 86.3% | 87.8% | 4.8% | 2516 / 3939 ms | 0 |
+
+The rules and rules+LT rows are deterministic and match the 2026-11-17
+final exactly. The full pipeline moved within model noise (2026-11-17:
+P90.3/R87.2/F1 88.7, clean 3.6%, p95 4117 ms): the AI path is
+nondeterministic, so per-run variation of about a point is expected.
+The component `/check` p95 of 3939 ms is the eval's direct
+pipeline measure on this host. Raw JSON:
+`docs/engine/evals-history/heldout-v2-2026-11-18T*.json` (three files).
 
 ## Integration verification — 2026-11-17 (LANE 5)
 

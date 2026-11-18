@@ -101,6 +101,8 @@ describe("Full HTTP Contract Tests (real LanguageTool + deterministic fake proxy
   }, 35_000);
 
   afterAll(async () => {
+    const t0 = Date.now();
+    const step = (name: string) => console.log(`[contract teardown] ${name} +${Date.now() - t0}ms`);
     (MODELS_CONFIG as { proxyBaseUrl: string }).proxyBaseUrl = origBaseUrl;
     if (origKey === undefined) {
       delete process.env.QUILL_PROXY_API_KEY;
@@ -108,10 +110,29 @@ describe("Full HTTP Contract Tests (real LanguageTool + deterministic fake proxy
       process.env.QUILL_PROXY_API_KEY = origKey;
     }
     await server.close();
+    step("engine server closed");
     await rules.stop();
+    step("LanguageTool stopped");
     stats.close();
-    await new Promise<void>((resolve) => proxyServer.close(() => resolve()));
-  });
+    // The fake proxy can keep pooled sockets open (the engine's outbound
+    // keep-alives); force them after a short grace period so teardown is
+    // bounded under a full parallel suite.
+    await new Promise<void>((resolve) => {
+      const force = setTimeout(() => {
+        try {
+          (proxyServer as unknown as { closeAllConnections(): void }).closeAllConnections();
+        } catch {
+          /* not available */
+        }
+        resolve();
+      }, 8_000);
+      proxyServer.close(() => {
+        clearTimeout(force);
+        resolve();
+      });
+    });
+    step("fake proxy closed");
+  }, 35_000);
 
   it("allows chrome-extension://* CORS preflight and responses", async () => {
     const extOrigin = "chrome-extension://abcdefghijklmnop";
@@ -183,8 +204,7 @@ describe("Full HTTP Contract Tests (real LanguageTool + deterministic fake proxy
         text: "The colour of the sky is blue.",
         language: "en-US",
       }),
-    });
-    const usData = (await usRes.json()) as CheckFastResponse;
+    });    const usData = (await usRes.json()) as CheckFastResponse;
     expect(usData.suggestions.map((s) => s.original)).toContain("colour");
 
     // Modern tech/workplace words should not produce spelling false positives
@@ -198,6 +218,34 @@ describe("Full HTTP Contract Tests (real LanguageTool + deterministic fake proxy
     });
     const techData = (await techRes.json()) as CheckFastResponse;
     expect(techData.suggestions).toHaveLength(0);
+  });
+
+  it("never corrects quoted material or reference-list entries (citation guard)", async () => {
+    const text = [
+      'She wrote "I definately wont forget this" in her diary.',
+      "",
+      "References",
+      "Smith, J. (2020). Teh Case for Slower News. Example Press.",
+      "",
+      "After the list, checking resumes and teh goverment matters again.",
+    ].join("\n");
+
+    const res = await fetch(`${baseUrl}/check/fast`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, language: "en-US" }),
+    });
+    expect(res.status).toBe(200);
+    const data = (await res.json()) as CheckFastResponse;
+    const originals = data.suggestions.map((s) => s.original).join("|").toLowerCase();
+
+    // Quoted material and the reference entry stay untouched.
+    expect(originals).not.toContain("definately");
+    expect(originals).not.toContain("wont");
+    expect(originals).not.toContain("teh case");
+    // The diary sentence around the quote and the prose after the list are
+    // still checked (the outside mistake is caught).
+    expect(originals).toContain("goverment");
   });
 
   it("POST /check/fast handles 1,000-word document under 300ms on incremental / warm checks", async () => {
@@ -405,8 +453,15 @@ describe("Full HTTP Contract Tests (real LanguageTool + deterministic fake proxy
       }),
     });
     expect(explainRes.status).toBe(200);
-    const explainBody = (await explainRes.json()) as { explanation: string };
+    const explainBody = (await explainRes.json()) as {
+      explanation: string;
+      why?: string;
+      example?: string;
+    };
     expect(explainBody.explanation.length).toBeGreaterThan(5);
+    // Additive optional explain fields (2026-11-18): one-line why + example.
+    expect(explainBody.why).toBe("Possible typo.");
+    expect(explainBody.example).toBe("Ths is broken. → This is broken.");
 
     const evRes = await fetch(`${baseUrl}/stats/event`, {
       method: "POST",

@@ -19,6 +19,7 @@ import {
 } from "../utils/text.js";
 import { drainChildStdout } from "../utils/process-output.js";
 import { runStyleRules } from "./style-rules.js";
+import { findProtectedSpans, intersectsProtected } from "../utils/protected-spans.js";
 
 const DISABLED_RULES = [
   "EN_QUOTES",
@@ -192,6 +193,8 @@ export function shouldIgnoreLanguageToolMatch(text: string, match: LtMatch): boo
       if (start < span.index! + span[0].length && end > span.index!) return true;
     }
   }
+  // Quoted material and reference lists are copied text; never correct them.
+  if (intersectsProtected(start, end, findProtectedSpans(text))) return true;
   const issueType = (match.rule?.issueType ?? "").toLowerCase();
   if (issueType === "misspelling" && BUILTIN_ALLOWED_SPELLING_WORDS.has(original)) return true;
   // This recommendation explicitly exempts short/closely connected clauses;
@@ -846,9 +849,18 @@ export class RulesChecker {
       }
     }
 
+    // Document-level protected spans (reference sections can start on an
+    // earlier line than the paragraph a match belongs to). Quotes inside a
+    // single paragraph are already handled by the shared LT policy; this
+    // catches the spans the per-paragraph view cannot see.
+    const docSpans = findProtectedSpans(text);
+    const guardedSuggestions = allSuggestions.filter(
+      (s) => !intersectsProtected(s.start, s.end, docSpans),
+    );
+
     // A visible-range response is intentionally partial; caching it as the full
     // document would hide the deferred suggestions on the next identical check.
-    if (!partialResult) this.setDocCache(key, allSuggestions);
+    if (!partialResult) this.setDocCache(key, guardedSuggestions);
 
     // Commit the incremental baseline only for a completed, non-cancelled
     // check so a stale request never marks un-checked text as "seen".
@@ -859,7 +871,7 @@ export class RulesChecker {
       );
     }
 
-    const filteredLt = allSuggestions.filter(
+    const filteredLt = guardedSuggestions.filter(
       (s) => !isInDictionary(s.original, dictSet),
     );
     return mergeAndRankSuggestions(filteredLt, styleSuggestions);

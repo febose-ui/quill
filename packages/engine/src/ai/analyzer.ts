@@ -7,6 +7,7 @@ import type {
   Tone,
 } from "../types.js";
 import { sha256, suggestionId } from "../utils/hash.js";
+import { dropProtected, findProtectedSpans } from "../utils/protected-spans.js";
 import {
   countWords,
   isInDictionary,
@@ -143,6 +144,22 @@ export function inferHeuristicTone(text: string): Tone[] {
 const aiCache = new Map<string, { suggestions: Suggestion[]; tone: Tone[] }>();
 const AI_CACHE_MAX = 250;
 
+/**
+ * Drop AI suggestions that fall inside quoted material, reference lists or
+ * mentioned-as-word tokens. Exported so the composition is directly testable.
+ */
+export function filterProtectedAiSuggestions(
+  suggestions: Suggestion[],
+  text: string,
+): Suggestion[] {
+  return dropProtected(suggestions, findProtectedSpans(text));
+}
+
+/** Convenience for tests/diagnostics: the protected spans of a text. */
+export function filterSuggestionsInProtectedSpans(text: string) {
+  return findProtectedSpans(text);
+}
+
 function getAiCache(key: string) {
   const hit = aiCache.get(key);
   if (!hit) return undefined;
@@ -196,7 +213,7 @@ export function buildCheckSystemPrompt(
     "10. Do NOT flag slang, lowercase styling, emojis or casual enthusiasm in tweets and Slack messages unless there is an unambiguous error (a clear typo, wrong word or broken grammar). Leave already-correct casual text alone.",
     "11. When a sentence already contains a clear mistake, return ONLY that clear mistake. Do not add optional stylistic rewrites of otherwise fine phrases (e.g. leave 'possibly', 'made some improvements to', 'makes the argument that' alone unless they are the actual error). Each extra optional flag is a false positive.",
     "",
-    'Boundary examples from independent tuning: "It was chilly, we were unprepared." -> original "chilly, we", replacement "chilly; we", correctness. In formal prose, "Although the measurements were repeated." is a dependent-clause fragment: flag it and request a main clause without inventing facts. "Ready when you are!" and "gonna make tea, back in ten" are valid casual fragments; leave them alone. For a boundary error, the smallest repair span may include words on both sides of the boundary.',
+    'Boundary examples from independent tuning: "It was chilly, we were unprepared." -> original "chilly, we", replacement "chilly; we", correctness. In formal prose, "Although the measurements were repeated." is a dependent-clause fragment: flag it and request a main clause without inventing facts. "Ready when you are!" and "gonna make tea, back in ten" are valid casual fragments; leave them alone. For a boundary error, the smallest repair span may include words on both sides of the boundary. Never change a verb\'s tense without time evidence in the text itself: bare simple present such as "I receive the letter." or "I receive your email." is correct as written; flag tense only when the sentence contains its own past-time marker or a real inconsistency (e.g. "Yesterday I receive your email.", "She has wrote three reports this week.").',
     "JSON schema:",
     '{"suggestions":[{"p":0,"original":"exact substring","replacements":["better"],"category":"clarity|engagement|delivery|correctness","title":"2-4 words","message":"One short sentence."}],"tone":[]}',
     buildGenrePromptSection(goals),
@@ -416,12 +433,16 @@ export async function analyzeWithAI(params: {
   const finalTones =
     validTones.length > 0 ? validTones.slice(0, 3) : inferHeuristicTone(text);
 
+  // Quoted material, reference lists and mentioned-as-word tokens are copied
+  // text: never correct them, even if a model suggests it.
+  const allowedSuggestions = filterProtectedAiSuggestions(validSuggestions, text);
+
   if (!params.skipCache) {
-    setAiCache(cacheKey, { suggestions: validSuggestions, tone: finalTones });
+    setAiCache(cacheKey, { suggestions: allowedSuggestions, tone: finalTones });
   }
 
   return {
-    suggestions: validSuggestions.filter(
+    suggestions: allowedSuggestions.filter(
       (s) => !isInDictionary(s.original, dictSet),
     ),
     tone: finalTones,
