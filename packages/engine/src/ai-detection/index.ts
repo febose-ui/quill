@@ -7,4 +7,6 @@
  * introduced.
  */
 export { detectAiWriting, AI_WRITING_DISCLAIMER } from "./detector.js";
-export type { AiWritingResult, AiWritingEvidence } from "./detector.js";
+export { deepScanAiWriting } from "./deep.js";
+export type { AiWritingResult, AiWritingEvidence, AiWritingSentence } from "./detector.js";
+export type { AiScanResponse } from "./deep.js";

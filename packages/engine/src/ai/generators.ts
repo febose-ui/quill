@@ -16,6 +16,8 @@ const MODE_INSTRUCTIONS: Record<RewriteMode, string> = {
     "Elaborate naturally with helpful supporting detail and smooth transitions while staying faithful to the original point.",
   summarize:
     "Produce a much shorter summary that keeps the key facts, decisions and names. Keep the author's voice; write flowing prose or short bullets only if the original is a list. Never invent details.",
+  humanize:
+    "Rewrite so it reads like a real person wrote it: vary sentence lengths dramatically (mix fragments with longer sentences), use contractions naturally, add concrete specifics and a human voice, cut stock phrases like 'delve', 'pivotal', 'in today's world', 'not just about', em-dash overuse, and tidy three-part cadences. Keep every fact, name and number exactly.",
   formal:
     "Rewrite in a polished, formal register suitable for executive, academic, or official communication.",
   casual:

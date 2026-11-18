@@ -66,6 +66,12 @@ describe("Full HTTP Contract Tests (real LanguageTool + deterministic fake proxy
               : [],
             tone: [{ label: "Informative", emoji: "📘", confidence: 0.88 }],
           });
+        } else if (sys.includes("AI-authorship analyst")) {
+          // Deep AI scan judge (deterministic test response).
+          content = JSON.stringify({
+            aiLikely: 42,
+            reasons: ["Sentence rhythm is unusually even.", "Stock email phrasing appears twice."],
+          });
         } else if (sys.includes("writing coach")) {
           content =
             "This replacement fixes the spelling error so the sentence reads naturally.";
@@ -578,6 +584,59 @@ describe("Full HTTP Contract Tests (real LanguageTool + deterministic fake proxy
       body: JSON.stringify({ source: "web", fields: {}, styles: ["harvard"] }),
     });
     expect(badStyles.status).toBe(400);
+  });
+
+  it("POST /ai-scan fuses the local heuristic with the model judge", async () => {
+    const text =
+      "I am writing to provide an update on the quarterly review. The team has completed the first phase, and I hope this email finds you well. " +
+      "Please don't hesitate to reach out if you have any questions or concerns about the timeline. " +
+      "Thank you for taking the time to read this update; the next milestone is scheduled for Friday, and the report will follow shortly after. " +
+      "I appreciate your understanding as we work through the remaining details together.";
+    const res = await fetch(`${baseUrl}/ai-scan`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text }),
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      verdict: { label: string; likelihood: number; summary: string; disclaimer: string; evidence: unknown[] };
+      local: { likelihood: number };
+      model?: { likelihood: number; reasons: string[]; model: string };
+      offline?: boolean;
+    };
+    // Local heuristic present and shaped like /check's aiWriting.
+    expect(typeof body.local.likelihood).toBe("number");
+    // The judge ran (fake proxy) and its verdict was fused in.
+    expect(body.model).toBeDefined();
+    expect(body.model!.likelihood).toBe(0.42);
+    expect(body.model!.reasons).toHaveLength(2);
+    expect(body.offline).toBeUndefined();
+    expect(body.verdict.label).toBe("medium"); // 0.42-ish fused with a low local
+    expect(body.verdict.disclaimer).toContain("not proof of AI authorship");
+    expect(Array.isArray(body.verdict.evidence)).toBe(true);
+  });
+
+  it("POST /ai-scan degrades to the local heuristic for short text and 400s on empty", async () => {
+    const short = await fetch(`${baseUrl}/ai-scan`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: "Too short to judge." }),
+    });
+    expect(short.status).toBe(200);
+    const shortBody = (await short.json()) as {
+      verdict: { likelihood: number };
+      local: { likelihood: number };
+      model?: unknown;
+    };
+    expect(shortBody.verdict.likelihood).toBe(shortBody.local.likelihood);
+    expect(shortBody.model).toBeUndefined();
+
+    const empty = await fetch(`${baseUrl}/ai-scan`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: "   " }),
+    });
+    expect(empty.status).toBe(400);
   });
 
   it("POST /reply, POST /explain, POST /stats/event, GET /stats/weekly, and error responses follow contract", async () => {

@@ -3,7 +3,7 @@ import type { AddressInfo } from "node:net";
 import { analyzeWithAI, inferHeuristicTone } from "./ai/analyzer.js";
 import { checkProxyHealth, closeProxyAgent } from "./ai/client.js";
 import { generateExplanation, streamReply, streamRewrite } from "./ai/generators.js";
-import { detectAiWriting } from "./ai-detection/index.js";
+import { detectAiWriting, deepScanAiWriting } from "./ai-detection/index.js";
 import {
   CITATION_SOURCES,
   CITATION_STYLES,
@@ -622,6 +622,16 @@ export class QuillEngineServer {
             ? body.title.trim().slice(0, 300)
             : "Untitled document";
         const scan = this.originality().scan(title, body.text);
+        sendJson(res, 200, scan);
+        return;
+      }
+
+      if (req.method === "POST" && pathname === "/ai-scan") {
+        const body = await readJsonBody(req);
+        if (typeof body.text !== "string" || body.text.trim().length === 0) {
+          throw new BadRequestError("text must be a non-empty string");
+        }
+        const scan = await deepScanAiWriting(body.text);
         sendJson(res, 200, scan);
         return;
       }
