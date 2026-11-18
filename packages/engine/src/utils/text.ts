@@ -94,7 +94,24 @@ export function computeStats(text: string): CheckStats {
     words,
     readingTimeSec,
     readability,
+    // Additive optional stats (2026-11-18); older clients ignore them.
+    avgSentenceWords: Math.round(avgWordsPerSentence * 10) / 10,
+    gradeBand: fleschGradeBand(readability),
   };
+}
+
+/**
+ * School-grade band from a Flesch Reading Ease score (the standard published
+ * interpretation of the score). Deterministic, local, display-only.
+ */
+export function fleschGradeBand(readability: number): string {
+  if (readability >= 90) return "Grade 5";
+  if (readability >= 80) return "Grade 6";
+  if (readability >= 70) return "Grade 7";
+  if (readability >= 60) return "Grades 8-9";
+  if (readability >= 50) return "Grades 10-12";
+  if (readability >= 30) return "College";
+  return "College graduate";
 }
 
 /**
@@ -186,3 +203,68 @@ export function resolveExactOffset(
   }
   return { start: firstIdx, end: firstIdx + original.length };
 }
+
+/**
+ * Deterministic "why + example" pair for the explain card (additive optional
+ * fields on ExplainResponse). `why` is the suggestion's own one-line message;
+ * `example` is a before/after of the sentence containing the flagged span with
+ * the first replacement applied. No model, no network.
+ */
+export function buildExplainExtras(
+  text: string,
+  suggestion: {
+    start: number;
+    end: number;
+    original: string;
+    replacements: string[];
+    message: string;
+  },
+): { why: string; example?: string } {
+  const why = suggestion.message.trim();
+  const first = suggestion.replacements[0];
+  const offsetsValid =
+    Number.isInteger(suggestion.start) &&
+    Number.isInteger(suggestion.end) &&
+    suggestion.start >= 0 &&
+    suggestion.end > suggestion.start &&
+    suggestion.end <= text.length &&
+    text.slice(suggestion.start, suggestion.end) === suggestion.original;
+  if (!first || !offsetsValid) {
+    return { why };
+  }
+
+  // Sentence containing the span: nearest [.?!] boundaries (or text edges),
+  // trimmed of surrounding whitespace. Newlines end the "sentence" too so a
+  // list item or a chat line stays atomic.
+  let sentStart = 0;
+  for (let i = suggestion.start - 1; i >= 0; i--) {
+    const ch = text[i];
+    if (ch === "." || ch === "!" || ch === "?" || ch === "\n") {
+      sentStart = i + 1;
+      break;
+    }
+  }
+  let sentEnd = text.length;
+  for (let i = suggestion.end; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === "." || ch === "!" || ch === "?" || ch === "\n") {
+      sentEnd = i + 1;
+      break;
+    }
+  }
+  const before = text.slice(sentStart, sentEnd).trim();
+  if (!before || before.length > 200) return { why };
+
+  const prefix = text.slice(sentStart, suggestion.start).replace(/^\s+/, "");
+  const after = text.slice(suggestion.end, sentEnd).replace(/\s+$/, "");
+  let fixed = prefix + first + after;
+  // Cosmetic guard: a bare-word replacement meeting a following word needs a
+  // space, mirroring how the suggestion would be applied in the text.
+  if (prefix && !/\s$/.test(first) && /^\S/.test(after)) fixed = prefix + first + " " + after;
+  if (fixed === before) return { why };
+  return {
+    why,
+    example: `${before} → ${fixed}`,
+  };
+}
+

@@ -434,8 +434,15 @@ describe("Full HTTP Contract Tests (real LanguageTool + deterministic fake proxy
       }),
     });
     expect(explainRes.status).toBe(200);
-    const explainBody = (await explainRes.json()) as { explanation: string };
+    const explainBody = (await explainRes.json()) as {
+      explanation: string;
+      why?: string;
+      example?: string;
+    };
     expect(explainBody.explanation.length).toBeGreaterThan(5);
+    // Additive optional explain fields (2026-11-18): one-line why + example.
+    expect(explainBody.why).toBe("Possible typo.");
+    expect(explainBody.example).toBe("Ths is broken. → This is broken.");
 
     const evRes = await fetch(`${baseUrl}/stats/event`, {
       method: "POST",

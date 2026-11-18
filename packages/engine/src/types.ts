@@ -80,6 +80,13 @@ export type CheckStats = {
   words: number;
   readingTimeSec: number;
   readability: number;
+  /** Additive optional (2026-11-18): average sentence length in words. */
+  avgSentenceWords?: number;
+  /**
+   * Additive optional (2026-11-18): a school-grade band derived from the
+   * Flesch Reading Ease score, e.g. "Grade 7" or "College".
+   */
+  gradeBand?: string;
 };
 
 export type CheckResponse = {
@@ -114,6 +121,10 @@ export type ExplainRequest = {
 
 export type ExplainResponse = {
   explanation: string;
+  /** Additive optional (2026-11-18): one short sentence on why it is wrong. */
+  why?: string;
+  /** Additive optional (2026-11-18): deterministic before/after example. */
+  example?: string;
 };
 
 export type StatsEventType = "accepted" | "dismissed" | "rewrite";
