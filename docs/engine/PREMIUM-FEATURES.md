@@ -27,12 +27,19 @@ verbatim passages shared with any previously scanned document.
 
 ## POST /citation — the auto-citations counterpart
 
-Deterministic APA 7 / MLA 9 / Chicago 17 formatting for web pages, books and
-journal articles. No network, no model. Authors are parsed from free text
+Deterministic APA 7 / MLA 9 / Chicago 17 / Harvard formatting for web pages,
+books and journal articles — the four styles Grammarly's citation tool offers.
+No network, no model. Authors are parsed from free text
 (`;`/` and ` separated; `Last, First` or `First Last`; `Jr.`/`III` suffixes
 kept). Missing fields degrade gracefully and are explained in `notes[]`
 (e.g. "No authors given — the title leads the entry."). Each citation carries
-a ready-to-paste `bibliography` and an `inText` form.
+a ready-to-paste `bibliography` and an `inText` form. Harvard (added
+2026-11-18, the Grammarly-parity completion) follows the Cite-them-right
+author–date form: every author inverted ("Doe, J."), year bracketed after the
+author list ("edn." editions, "Available at:" web entries with a full
+"(Accessed: d Month yyyy)" date, single-quoted article titles, `doi:` without
+the https prefix, 4+ authors collapsed to "Doe, J. et al." and "(Doe et al.,
+2024)" in text).
 
 ## /check `categoryScores` — the per-category dials
 
