@@ -1,13 +1,34 @@
 /**
- * Local, deterministic heuristic for "AI-written"-looking surface signals.
+ * Quill's local AI-writing detector, v2.
  *
- * This is intentionally transparent and dependency-free: no model, no network,
- * no SDK, no telemetry. It only inspects surface properties of the supplied
- * text. See docs/engine/AI_DETECTION.md for the full rationale and limits.
+ * GPTZero-class detectors lean on model perplexity plus burstiness. Quill's is
+ * transparent and deterministic: 17 surface features (sentence/paragraph
+ * uniformity, connector openers, model-favourite vocabulary, triad cadence,
+ * em-dashes, hedges, flawless register, abstract phrasing, recycled
+ * n-grams — against human noise: burstiness, contractions, typos, slang,
+ * fragments) are fused by a tuned logistic scorer. The output is a calibrated
+ * probability with signed, human-readable evidence and the most suspect
+ * sentences with their spans. Optional deep scan (see deep.ts) blends a model
+ * judge on top; this module alone stays synchronous and free.
+ *
+ * Calibration and thresholds are tuned on evals/ai-detect (tuning split) and
+ * gated on its frozen split — see evals/ai-detect/README.md for the measured
+ * quality numbers and the honest limits.
  */
+import {
+  AI_CLICHES,
+  CONNECTOR_OPENERS,
+  HEDGES,
+  buildFeatureContext,
+  type FeatureContext,
+  type FeatureScore,
+  AI_DIRECTION_FEATURES,
+  HUMAN_DIRECTION_FEATURES,
+} from "./features.js";
 
 /** Exact, user-facing disclaimer. Kept in one place so it cannot drift. */
-export const AI_WRITING_DISCLAIMER = "Heuristic only — not proof of AI authorship.";
+export const AI_WRITING_DISCLAIMER =
+  "Heuristic signal — not proof of AI authorship. Deep scan fuses a local model judge.";
 
 export type AiWritingEvidence = {
   /** Stable machine-readable identifier for the signal. */
@@ -16,283 +37,263 @@ export type AiWritingEvidence = {
   label: string;
   /** Transparent description of what was measured. */
   detail: string;
-  /** Signed contribution to the raw suspicion score (positive = more AI-like). */
+  /** Signed contribution to the score (positive = more AI-like). */
   weight: number;
+};
+
+/** One sentence that contributes strongly to the overall signal. */
+export type AiWritingSentence = {
+  start: number;
+  end: number;
+  text: string;
+  /** 0..1 — how much this sentence alone looks machine-written. */
+  score: number;
+  note: string;
 };
 
 export type AiWritingResult = {
   label: "low" | "medium" | "high";
-  /** Heuristic likelihood in [0, 1]. Not a probability of authorship. */
+  /** Calibrated heuristic probability in [0, 1]. Not proof of authorship. */
   likelihood: number;
   evidence: AiWritingEvidence[];
   summary: string;
   disclaimer: string;
+  /** Additive (v2): the sentences contributing most to the signal. */
+  sentences?: AiWritingSentence[];
+  /** Additive (v2): how much text the verdict rests on. */
+  confidence?: "low" | "medium" | "high";
 };
 
-// Tuning constants. Kept explicit so behaviour is auditable and reproducible.
-const MIN_WORDS = 20;
-const BASELINE = 0.3;
-const SCALE = 2.5;
-const LOW_MAX = 0.4;
-const MEDIUM_MAX = 0.7;
+// -------------------------------------------------------------- tuned weights
 
-const TRANSITIONS = [
-  "furthermore",
-  "moreover",
-  "additionally",
-  "in addition",
-  "however",
-  "nevertheless",
-  "nonetheless",
-  "consequently",
-  "therefore",
-  "thus",
-  "in conclusion",
-  "in summary",
-  "to summarize",
-  "overall",
-  "firstly",
-  "secondly",
-  "finally",
-  "on the other hand",
-  "in contrast",
-  "similarly",
-  "likewise",
-  "as a result",
-  "it is important to note",
-  "it should be noted",
-] as const;
+/**
+ * Logistic fusion. Tuned by evals/ai-detect/tune.ts on the tuning split;
+ * the frozen split gates regression (tests/ai-detect-quality.test.ts).
+ * Positive ids push towards AI; human ids subtract.
+ */
+export const DETECTOR_WEIGHTS: Record<string, number> = {
+  "uniform-sentences": 0,
+  "uniform-paragraphs": 1.6,
+  "connector-openers": 1.6,
+  "ai-cliches": 1.2,
+  "email-cliches": 1.6,
+  "contrast-frames": 1.6,
+  "punch-phrases": 1.05,
+  "colon-density": 1.3,
+  "triad-cadence": 0.45,
+  "em-dashes": 1,
+  "impersonal-immaculate": 1.6,
+  hedging: 0.3,
+  "abstract-generics": 0.45,
+  "opener-repetition": 0.6,
+  "clause-uniformity": 0.3,
+  "phrase-repetition": 0.4,
+  burstiness: 0.9,
+  contractions: 0.4,
+  typos: 0.8,
+  slang: 0.9,
+  fragments: 0,
+};
 
-const HEDGES = [
-  "perhaps",
-  "possibly",
-  "arguably",
-  "generally",
-  "typically",
-  "often",
-  "usually",
-  "may",
-  "might",
-  "could",
-  "seems",
-  "appears",
-  "suggests",
-  "tends to",
-  "in some cases",
-  "to some extent",
-  "relatively",
-  "somewhat",
-  "likely",
-  "unlikely",
-] as const;
+/** Prior towards human: weak stray features must not flip a verdict. */
+export const DETECTOR_BIAS = -0.55;
+/** Logistic slope. Calibrated so 0.5 lands between clear human and clear AI corpora. */
+export const DETECTOR_SLOPE = 3.2;
 
-const CONTRACTIONS = [
-  "don't", "doesn't", "didn't", "can't", "won't", "isn't", "aren't",
-  "wasn't", "weren't", "haven't", "hasn't", "hadn't", "shouldn't",
-  "wouldn't", "couldn't", "it's", "that's", "there's", "here's",
-  "i'm", "you're", "we're", "they're", "i've", "we've", "you've",
-  "they've", "i'd", "we'd", "you'd", "they'd", "i'll", "we'll",
-  "you'll", "they'll", "let's", "ain't",
-] as const;
+export const LOW_MAX = 0.4;
+export const MEDIUM_MAX = 0.7;
 
-const INFORMAL_MARKERS = [
-  "gonna", "wanna", "gotta", "yeah", "yep", "nope", "lol", "lmao",
-  "idk", "tbh", "imo", "thx", "btw", "smh", "teh", "recieve",
-  "definately", "seperate", "occured", "alot",
-] as const;
+/** Below this word count any verdict would be noise. */
+export const MIN_WORDS = 30;
 
-function clamp(value: number, min = 0, max = 1): number {
-  if (!Number.isFinite(value)) return min;
-  return Math.min(max, Math.max(min, value));
+const clamp = (v: number, min = 0, max = 1) =>
+  Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : min;
+
+const sigmoid = (x: number) => 1 / (1 + Math.exp(-x));
+
+function round(v: number, places = 2): number {
+  const f = 10 ** places;
+  return Math.round(v * f) / f;
 }
 
-function round(value: number, places = 2): number {
-  const factor = 10 ** places;
-  return Math.round(value * factor) / factor;
-}
+// -------------------------------------------------------------- scoring core
 
-/** Normalize curly apostrophes so contraction matching is deterministic. */
-function normalizeApostrophes(text: string): string {
-  return text.replace(/[\u2018\u2019\u201B]/g, "'");
-}
+export type ScoreParts = {
+  ctx: FeatureContext;
+  /** Positive (AI-direction) feature scores. */
+  ai: FeatureScore[];
+  /** Negative (human-direction) feature scores. */
+  human: FeatureScore[];
+  /** Signed weighted sum before the logistic. */
+  net: number;
+};
 
-function wordsOf(text: string): string[] {
-  const matches = text.match(/[\p{L}\p{N}]+(?:['][\p{L}\p{N}]+)?/gu);
-  return matches ?? [];
-}
+/** Extract every feature and produce the signed weighted sum. */
+export function scoreParts(text: string): ScoreParts | null {
+  const ctx = buildFeatureContext(text);
+  if (ctx.wordCount < MIN_WORDS) return null;
 
-function sentencesOf(text: string): string[] {
-  return text
-    .split(/[.!?]+(?:\s+|$)/)
-    .map((s) => s.trim())
-    .filter((s) => s.length > 0);
-}
-
-function countPhrases(haystack: string, phrases: readonly string[]): number {
-  let total = 0;
-  for (const phrase of phrases) {
-    const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    // Treat any non-letter/digit as a word boundary so phrases ending at
-    // punctuation (e.g. "lol." or "Furthermore,") are still counted.
-    const re = new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, "gu");
-    total += (haystack.match(re) ?? []).length;
+  const ai: FeatureScore[] = [];
+  for (const feature of AI_DIRECTION_FEATURES) {
+    const s = feature(ctx);
+    if (s) ai.push(s);
   }
-  return total;
+  const human: FeatureScore[] = [];
+  for (const feature of HUMAN_DIRECTION_FEATURES) {
+    const s = feature(ctx);
+    if (s) human.push(s);
+  }
+
+  let net = DETECTOR_BIAS;
+  for (const s of ai) net += (DETECTOR_WEIGHTS[s.id] ?? 0.5) * s.value;
+  for (const s of human) net -= (DETECTOR_WEIGHTS[s.id] ?? 0.5) * s.value;
+  return { ctx, ai, human, net };
 }
 
-function wordCountPerSentence(sentence: string): number {
-  return wordsOf(sentence).length;
+// -------------------------------------------------------------- sentences
+
+/**
+ * Per-sentence suspicion (0..1) with a note naming the reason. Only sentences
+ * with a concrete trigger are returned.
+ */
+export function suspectSentences(ctx: FeatureContext): AiWritingSentence[] {
+  if (ctx.wordCount < 60 || ctx.sentences.length < 4) return [];
+  const meanLen =
+    ctx.sentenceWordCounts.reduce((a, b) => a + b, 0) /
+    Math.max(1, ctx.sentenceWordCounts.length);
+
+  const out: AiWritingSentence[] = [];
+  for (const s of ctx.sentences) {
+    const lower = s.text.toLowerCase();
+    const words = s.text.match(/[\p{L}\p{N}']+/gu) ?? [];
+    if (words.length < 4) continue;
+    let score = 0;
+    const reasons: string[] = [];
+
+    let clicheHits = 0;
+    for (const c of AI_CLICHES) {
+      if (lower.includes(c)) clicheHits++;
+    }
+    if (clicheHits > 0) {
+      score += Math.min(0.5, 0.3 * clicheHits);
+      reasons.push("model-favourite vocabulary");
+    }
+
+    const first = words[0]?.toLowerCase() ?? "";
+    if (CONNECTOR_OPENERS.some((c) => first === c || first === `${c},`)) {
+      score += 0.2;
+      reasons.push("stock opener");
+    }
+
+    if (/\bnot only\b/i.test(s.text) || /, and /i.test(s.text)) {
+      score += 0.12;
+      reasons.push("tidy cadence");
+    }
+
+    const hedges = HEDGES.filter((h) => lower.includes(h)).length;
+    if (hedges >= 2) {
+      score += 0.12;
+      reasons.push("stacked hedges");
+    }
+
+    if (/[—–]/.test(s.text)) {
+      score += 0.15;
+      reasons.push("em-dash");
+    }
+
+    if (
+      Math.abs(words.length - meanLen) <= Math.max(2, meanLen * 0.12) &&
+      meanLen >= 10
+    ) {
+      score += 0.1;
+      reasons.push("textbook-length sentence");
+    }
+
+    if (/[\p{L}'’]+n't\b/iu.test(s.text)) score -= 0.25;
+    if (/\bi\b/.test(s.text)) score -= 0.15;
+
+    score = clamp(score);
+    if (score >= 0.45 && reasons.length > 0) {
+      out.push({ start: s.start, end: s.end, text: s.text, score: round(score), note: reasons.slice(0, 2).join(" + ") });
+    }
+  }
+
+  return out.sort((a, b) => b.score - a.score).slice(0, 4);
 }
 
-/** Coefficient of variation of sentence lengths in words (0 = perfectly uniform). */
-function sentenceLengthCv(lengths: number[]): number | null {
-  if (lengths.length < 2) return null;
-  const mean = lengths.reduce((a, b) => a + b, 0) / lengths.length;
-  if (mean <= 0) return null;
-  const variance =
-    lengths.reduce((sum, n) => sum + (n - mean) ** 2, 0) / lengths.length;
-  return Math.sqrt(variance) / mean;
+// -------------------------------------------------------------- summary text
+
+function buildSummary(
+  label: AiWritingResult["label"],
+  likelihood: number,
+  top: { label: string; weight: number }[],
+  human: FeatureScore[],
+  words: number,
+): string {
+  const pct = Math.round(likelihood * 100);
+  if (label === "low") {
+    const lead = human.length > 0 ? "Reads like a person wrote it" : "No strong machine-like markers found";
+    const why = human[0] ? ` — ${human[0].label.toLowerCase()} point that way` : "";
+    return `${lead}${why}. AI likelihood ${pct}%.`;
+  }
+  const drivers = top
+    .filter((t) => t.weight > 0)
+    .slice(0, 2)
+    .map((t) => t.label.toLowerCase());
+  const driverText = drivers.length ? `: ${drivers.join(", ")}` : "";
+  if (label === "medium") {
+    return `Some machine-like patterns${driverText}. AI likelihood ${pct}% across ${words} words — worth a closer look.`;
+  }
+  return `Strong machine-written signal${driverText}. AI likelihood ${pct}% — treat as likely AI-generated unless you know otherwise.`;
 }
+
+function confidenceOf(words: number, likelihood: number): "low" | "medium" | "high" {
+  if (words < 60) return "low";
+  if (words < 120) return Math.abs(likelihood - 0.5) > 0.2 ? "medium" : "low";
+  return Math.abs(likelihood - 0.5) > 0.15 ? "high" : "medium";
+}
+
+// -------------------------------------------------------------- entry point
 
 function emptyResult(): AiWritingResult {
   return {
     label: "low",
     likelihood: 0,
     evidence: [],
-    summary:
-      "Too little text to assess surface signals (fewer than 20 words).",
+    summary: `Too little text to judge (fewer than ${MIN_WORDS} words) — the AI check needs a few sentences to work with.`,
     disclaimer: AI_WRITING_DISCLAIMER,
   };
 }
 
 /**
- * Compute a heuristic "AI-written"-looking signal for the given text.
- *
- * Deterministic, local, synchronous. Never claims certainty; the result is a
- * transparent score built from surface signals with explicit weights.
+ * Compute the calibrated AI-writing signal for the given text.
+ * Deterministic, local, synchronous. Never claims certainty: the result is
+ * a transparent probability with signed evidence.
  */
 export function detectAiWriting(text: string): AiWritingResult {
-  if (typeof text !== "string") return emptyResult();
-  const normalized = normalizeApostrophes(text);
-  const words = wordsOf(normalized);
-  const wordCount = words.length;
-  if (wordCount < MIN_WORDS) return emptyResult();
+  if (typeof text !== "string" || text.trim().length === 0) return emptyResult();
+  const parts = scoreParts(text);
+  if (!parts) return emptyResult();
 
-  const lower = normalized.toLowerCase();
-  const sentences = sentencesOf(lower);
-  const sentenceCount = Math.max(1, sentences.length);
-  const evidence: AiWritingEvidence[] = [];
-  let raw = 0;
-
-  const add = (
-    id: string,
-    label: string,
-    detail: string,
-    weight: number,
-  ): void => {
-    const w = round(weight);
-    if (w === 0) return;
-    evidence.push({ id, label, detail, weight: w });
-    raw += w;
-  };
-
-  // 1. Sentence-length uniformity: low variation in word counts per sentence.
-  const lengths = sentences.map(wordCountPerSentence).filter((n) => n > 0);
-  const cv = sentenceLengthCv(lengths);
-  // Require several sentences: short texts produce coincidentally uniform
-  // lengths, which would otherwise create false positives.
-  if (cv !== null && lengths.length >= 4) {
-    const intensity = clamp(1 - cv / 0.8);
-    if (intensity > 0.35) {
-      add(
-        "sentence-uniformity",
-        "Uniform sentence length",
-        `Sentence lengths are tightly clustered (coefficient of variation ${round(cv)} across ${lengths.length} sentences).`,
-        0.9 * intensity,
-      );
-    }
-  }
-
-  // 2. Formulaic transitions: discourse markers relative to sentence count.
-  const transitions = countPhrases(lower, TRANSITIONS);
-  const transitionRatio = transitions / sentenceCount;
-  const transitionIntensity = clamp(transitionRatio / 0.5);
-  if (transitionIntensity > 0.1) {
-    add(
-      "formulaic-transitions",
-      "Formulaic transitions",
-      `${transitions} transition phrase(s) across ${sentences.length} sentence(s) (ratio ${round(transitionRatio)}).`,
-      1.0 * transitionIntensity,
-    );
-  }
-
-  // 3. Hedging: cautious/qualifying language relative to sentence count.
-  const hedges = countPhrases(lower, HEDGES);
-  const hedgeRatio = hedges / sentenceCount;
-  const hedgeIntensity = clamp(hedgeRatio / 0.5);
-  if (hedgeIntensity > 0.1) {
-    add(
-      "hedging",
-      "Frequent hedging",
-      `${hedges} hedge term(s) across ${sentences.length} sentence(s) (ratio ${round(hedgeRatio)}).`,
-      0.7 * hedgeIntensity,
-    );
-  }
-
-  // 4. Lexical uniformity: type-token ratio of word forms.
-  const unique = new Set(words.map((w) => w.toLowerCase())).size;
-  const ttr = unique / wordCount;
-  const lexicalIntensity = clamp((0.55 - ttr) / 0.35);
-  if (lexicalIntensity > 0.35) {
-    add(
-      "lexical-uniformity",
-      "Limited vocabulary variety",
-      `Type-token ratio ${round(ttr)} (${unique} unique / ${wordCount} words).`,
-      0.6 * lexicalIntensity,
-    );
-  }
-
-  // 5. Negative signals: contractions push toward human-like informal prose.
-  const contractions = countPhrases(lower, CONTRACTIONS);
-  const contractionRatio = contractions / sentenceCount;
-  const contractionIntensity = clamp(contractionRatio);
-  if (contractionIntensity > 0) {
-    add(
-      "contractions",
-      "Contractions",
-      `${contractions} contraction(s) across ${sentences.length} sentence(s).`,
-      -0.8 * contractionIntensity,
-    );
-  }
-
-  // 6. Negative signals: slang and common typos.
-  const informal = countPhrases(lower, INFORMAL_MARKERS);
-  const informalIntensity = clamp(informal / 3);
-  if (informalIntensity > 0) {
-    add(
-      "slang-typos",
-      "Slang or typos",
-      `${informal} informal marker(s) detected.`,
-      -0.9 * informalIntensity,
-    );
-  }
-
-  // Map the signed raw score onto a bounded, finite likelihood.
-  const likelihood = round(clamp(BASELINE + raw / SCALE), 4);
+  const { ctx, ai, human } = parts;
+  const likelihood = round(clamp(sigmoid(DETECTOR_SLOPE * parts.net), 0.01, 0.97), 4);
   const label: AiWritingResult["label"] =
-    likelihood < LOW_MAX
-      ? "low"
-      : likelihood < MEDIUM_MAX
-        ? "medium"
-        : "high";
+    likelihood < LOW_MAX ? "low" : likelihood < MEDIUM_MAX ? "medium" : "high";
 
-  const strength =
-    label === "high"
-      ? "Several"
-      : label === "medium"
-        ? "Some"
-        : "Few";
-  const summary = `${strength} surface signals associated with AI-like writing were detected (heuristic likelihood ${likelihood}).`;
+  // Evidence: the strongest signed contributions, most influential first.
+  const contributions = [
+    ...ai.map((s) => ({ ...s, weight: round((DETECTOR_WEIGHTS[s.id] ?? 0.5) * s.value) })),
+    ...human.map((s) => ({ ...s, weight: -round((DETECTOR_WEIGHTS[s.id] ?? 0.5) * s.value) })),
+  ].sort((a, b) => Math.abs(b.weight) - Math.abs(a.weight));
+  const evidence: AiWritingEvidence[] = contributions.slice(0, 6).map((c) => ({
+    id: c.id,
+    label: c.label,
+    detail: c.detail,
+    weight: c.weight,
+  }));
+
+  const sentences = suspectSentences(ctx);
+  const summary = buildSummary(label, likelihood, contributions, human, ctx.wordCount);
 
   return {
     label,
@@ -300,5 +301,7 @@ export function detectAiWriting(text: string): AiWritingResult {
     evidence,
     summary,
     disclaimer: AI_WRITING_DISCLAIMER,
+    ...(sentences.length > 0 ? { sentences } : {}),
+    confidence: confidenceOf(ctx.wordCount, likelihood),
   };
 }

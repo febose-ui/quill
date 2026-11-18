@@ -39,6 +39,7 @@ export type RewriteMode =
   | "shorten"
   | "expand"
   | "summarize"
+  | "humanize"
   | "formal"
   | "casual"
   | "confident"
@@ -167,6 +168,33 @@ export type HealthResponse = {
   ai: boolean;
 };
 
+// ------------------------------------------------------------------ AI scan
+
+/** POST /ai-scan: fuse the local heuristic with a model judge (deep scan). */
+export type AiScanRequest = {
+  text: string;
+};
+
+export type AiScanModelVerdict = {
+  /** The judge's own 0..1 likelihood. */
+  likelihood: number;
+  /** The judge's stated reasons, shown verbatim. */
+  reasons: string[];
+  /** Sanctioned model id that produced the verdict. */
+  model: string;
+};
+
+export type AiScanResponse = {
+  /** Fused verdict (heuristic + judge). */
+  verdict: AiWritingResult;
+  /** The raw local heuristic, for comparison. */
+  local: AiWritingResult;
+  /** Present when the model judge ran. */
+  model?: AiScanModelVerdict;
+  /** True when the engine's AI is unavailable (verdict == local). */
+  offline?: boolean;
+};
+
 // ------------------------------------------------------------------ originality
 
 /** /originality: index a document (opt-in) and report shared passages. */
@@ -256,6 +284,7 @@ export const REWRITE_MODES: readonly RewriteMode[] = [
   "shorten",
   "expand",
   "summarize",
+  "humanize",
   "formal",
   "casual",
   "confident",
