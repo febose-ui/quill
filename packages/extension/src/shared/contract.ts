@@ -105,7 +105,7 @@ export type OriginalityResponse = {
 
 // ---------------------------------------------------------------- citation
 
-export type CitationStyle = "apa" | "mla" | "chicago";
+export type CitationStyle = "apa" | "mla" | "chicago" | "harvard";
 export type CitationSource = "web" | "book" | "journal";
 
 export type CitationFields = {

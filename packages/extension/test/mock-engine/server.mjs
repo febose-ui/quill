@@ -25,7 +25,7 @@ function mockCitation(source, fields, styles) {
   const authors = (fields.authors ?? "").trim();
   const title = (fields.title ?? "").trim() || "Untitled";
   const year = (fields.year ?? "n.d.").trim();
-  const all = styles && styles.length ? styles : ["apa", "mla", "chicago"];
+  const all = styles && styles.length ? styles : ["apa", "mla", "chicago", "harvard"];
   return {
     citations: all.map((s) => ({
       style: s,
@@ -225,8 +225,8 @@ export function createMockEngine(opts = {}) {
       if (req.method === "POST" && path === "/citation") {
         if (!["web", "book", "journal"].includes(body.source)) return bad(res, "source must be web, book, or journal");
         if (!body.fields || typeof body.fields !== "object" || Array.isArray(body.fields)) return bad(res, "fields must be an object");
-        if (body.styles !== undefined && (!Array.isArray(body.styles) || !body.styles.every((s) => ["apa", "mla", "chicago"].includes(s)))) {
-          return bad(res, "styles must be an array of apa, mla, chicago");
+        if (body.styles !== undefined && (!Array.isArray(body.styles) || !body.styles.every((s) => ["apa", "mla", "chicago", "harvard"].includes(s)))) {
+          return bad(res, "styles must be an array of apa, mla, chicago, harvard");
         }
         return json(res, 200, mockCitation(body.source, body.fields, body.styles));
       }

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   addToDictionary, DEFAULT_GOALS, DEFAULT_SETTINGS, getSettings, goalsForHost, hostOf, inDictionary, isSiteEnabled, normalizeSettings,
-  onSettingsChanged, styleInstruction, updateSettings, withStyleSample,
+  normalizeSnippets, onSettingsChanged, snippetShortcuts, styleInstruction, updateSettings, withStyleSample,
 } from "../../src/shared/settings";
 import { DEFAULT_ENGINE_URL } from "../../src/shared/contract";
 
@@ -31,6 +31,64 @@ describe("normalizeSettings", () => {
     expect([s.theme, s.quality, s.showBadge]).toEqual(["dark", "best", false]);
     s.goals.audience = "expert";
     expect(DEFAULT_SETTINGS.goals.audience).toBe("general");
+  });
+});
+
+describe("normalizeSnippets", () => {
+  it("drops malformed entries and keeps well-formed ones in order", () => {
+    const s = normalizeSnippets([
+      { id: "a", name: "Thanks", text: "Thank you so much!", shortcut: ";thanks" },
+      { id: "b", name: "", text: "no name" },
+      { id: "c", name: "No text", text: "   " },
+      42,
+      null,
+      { id: "d", name: "Address", text: "12 Quill Lane", shortcut: "addr" },
+    ]);
+    expect(s).toEqual([
+      { id: "a", name: "Thanks", text: "Thank you so much!", shortcut: "thanks" },
+      { id: "d", name: "Address", text: "12 Quill Lane", shortcut: "addr" },
+    ]);
+  });
+
+  it("drops a duplicate shortcut and a malformed shortcut, keeping the snippet insertable", () => {
+    const s = normalizeSnippets([
+      { id: "a", name: "First", text: "one", shortcut: "thanks" },
+      { id: "b", name: "Second", text: "two", shortcut: "thanks" },
+      { id: "c", name: "Third", text: "three", shortcut: "not valid!" },
+    ]);
+    expect(s).toEqual([
+      { id: "a", name: "First", text: "one", shortcut: "thanks" },
+      { id: "b", name: "Second", text: "two" },
+      { id: "c", name: "Third", text: "three" },
+    ]);
+  });
+
+  it("de-duplicates ids and caps the list at 50", () => {
+    const raw = Array.from({ length: 60 }, (_, i) => ({ name: `Snip ${i}`, text: `t${i}` }));
+    const s = normalizeSnippets(raw);
+    expect(s).toHaveLength(50);
+    const ids = new Set(s.map((x) => x.id));
+    expect(ids.size).toBe(50);
+  });
+
+  it("builds the shortcut -> snippet-text map for the content module", () => {
+    const s = normalizeSettings({
+      snippets: [
+        { name: "Thanks", text: "Thank you!", shortcut: "thanks" },
+        { name: "Plain", text: "no shortcut" },
+      ],
+    });
+    const map = snippetShortcuts(s);
+    expect(map.size).toBe(1);
+    expect(map.get("thanks")).toBe("Thank you!");
+  });
+
+  it("returns [] for junk input and never leaks into other settings", () => {
+    for (const raw of [undefined, null, "x", {}, 42]) {
+      const s = normalizeSettings({ snippets: raw });
+      expect(s.snippets).toEqual([]);
+      expect(s.dictionary).toEqual([]);
+    }
   });
 });
 

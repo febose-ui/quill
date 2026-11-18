@@ -3,6 +3,16 @@ import { DEFAULT_ENGINE_URL } from "./contract";
 
 export type Theme = "system" | "light" | "dark";
 
+/** A saved canned phrase — the Grammarly "snippets" counterpart: insert it
+ * from the side panel, or type `;shortcut` + space in any text field. */
+export type Snippet = {
+  id: string;
+  name: string;
+  text: string;
+  /** Typed as `;shortcut` (or `:shortcut`) followed by a space to expand. */
+  shortcut?: string;
+};
+
 export type Settings = {
   /** Master switch. */
   enabled: boolean;
@@ -23,6 +33,8 @@ export type Settings = {
   siteProfiles?: Record<string, Partial<Goals>>;
   /** Short accepted rewrites used by "Sound like me". */
   styleSamples?: string[];
+  /** Saved canned phrases: side-panel insert + `;shortcut` expansion. */
+  snippets?: Snippet[];
 };
 
 export const DEFAULT_GOALS: Goals = {
@@ -45,9 +57,51 @@ export const DEFAULT_SETTINGS: Settings = {
   showRewrite: true,
   siteProfiles: {},
   styleSamples: [],
+  snippets: [],
 };
 
 const KEY = "settings";
+
+const MAX_SNIPPETS = 50;
+const SHORTCUT_RE = /^[a-z0-9][a-z0-9_-]*$/;
+
+/** Keep only well-formed snippets: named, non-empty text, unique ids and
+ * unique lowercase shortcuts; a duplicate or malformed shortcut simply drops
+ * (the snippet stays insertable from the panel). */
+export function normalizeSnippets(raw: unknown): Snippet[] {
+  if (!Array.isArray(raw)) return [];
+  const seenIds = new Set<string>();
+  const seenShortcuts = new Set<string>();
+  const out: Snippet[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const s = item as Partial<Snippet>;
+    const name = typeof s.name === "string" ? s.name.trim().replace(/\s+/g, " ").slice(0, 60) : "";
+    const text = typeof s.text === "string" ? s.text.replace(/\r\n/g, "\n").slice(0, 5000) : "";
+    if (!name || !text.trim()) continue;
+    let id = typeof s.id === "string" && s.id.trim() ? s.id.trim().slice(0, 60) : `snip-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "snippet"}`;
+    while (seenIds.has(id)) id = `${id}-2`;
+    seenIds.add(id);
+    let shortcut: string | undefined;
+    if (typeof s.shortcut === "string") {
+      const sc = s.shortcut.trim().replace(/^[:;]/, "").toLowerCase().slice(0, 24);
+      if (sc && SHORTCUT_RE.test(sc) && !seenShortcuts.has(sc)) {
+        seenShortcuts.add(sc);
+        shortcut = sc;
+      }
+    }
+    out.push(shortcut ? { id, name, text, shortcut } : { id, name, text });
+    if (out.length >= MAX_SNIPPETS) break;
+  }
+  return out;
+}
+
+/** shortcut (bare, lowercase) -> snippet text, for the content module's fast path. */
+export function snippetShortcuts(s: Pick<Settings, "snippets">): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const snip of s.snippets ?? []) if (snip.shortcut) map.set(snip.shortcut, snip.text);
+  return map;
+}
 
 export function normalizeSettings(raw: unknown): Settings {
   const r = (raw && typeof raw === "object" ? raw : {}) as Partial<Settings>;
@@ -64,6 +118,7 @@ export function normalizeSettings(raw: unknown): Settings {
     styleSamples: Array.isArray(r.styleSamples)
       ? r.styleSamples.filter((s): s is string => typeof s === "string").slice(0, 8)
       : [],
+    snippets: normalizeSnippets(r.snippets),
   };
 }
 

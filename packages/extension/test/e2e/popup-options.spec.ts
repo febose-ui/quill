@@ -224,6 +224,40 @@ test.describe("options", () => {
     await expect(count).toHaveText("1 word");
   });
 
+  test("snippets: add with a shortcut, reject duplicates and bad shortcuts, remove with undo", async ({ page, ext }) => {
+    await page.goto(ext.url("options.html"));
+    const count = page.getByTestId("snip-count");
+    await expect(count).toHaveText("0 snippets");
+
+    await page.getByTestId("snip-name").fill("Email signoff");
+    await page.getByTestId("snip-shortcut").fill(";signoff");
+    await page.getByTestId("snip-text").fill("Best,\nAlex from Quill");
+    await page.getByTestId("snip-add").click();
+    await expect(count).toHaveText("1 snippet");
+    await expect(page.getByTestId("snip-sc")).toHaveText(";signoff");
+    await expect
+      .poll(async () => (await ext.getSettings()).snippets)
+      .toEqual([{ id: "snip-email-signoff", name: "Email signoff", text: "Best,\nAlex from Quill", shortcut: "signoff" }]);
+
+    // Duplicate names and malformed shortcuts are refused with a note.
+    await page.getByTestId("snip-name").fill("email signoff");
+    await page.getByTestId("snip-text").fill("dup");
+    await page.getByTestId("snip-add").click();
+    await expect(page.locator(".o-field-note.is-shown")).toContainText("already exists");
+    await page.getByTestId("snip-name").fill("Other");
+    await page.getByTestId("snip-shortcut").fill("not valid!");
+    await page.getByTestId("snip-add").click();
+    await expect(page.locator(".o-field-note.is-shown")).toContainText("Shortcuts are letters");
+    await expect(count).toHaveText("1 snippet");
+
+    await page.getByRole("button", { name: "Remove Email signoff" }).click();
+    await expect(count).toHaveText("0 snippets");
+    await expect(page.getByTestId("toast")).toContainText("Removed “Email signoff”");
+    await page.getByTestId("toast").getByRole("button", { name: "Undo" }).click();
+    await expect(count).toHaveText("1 snippet");
+    await expect.poll(async () => (await ext.getSettings()).snippets).toHaveLength(1);
+  });
+
   test("sites: add with validation, duplicate, remove", async ({ page, ext }) => {
     await page.goto(ext.url("options.html"));
     const input = page.getByTestId("site-input");

@@ -22,7 +22,7 @@ async function until(fn: () => boolean, ms = 2000) {
   }
 }
 
-function type(input: HTMLInputElement, value: string) {
+function type(input: HTMLInputElement | HTMLTextAreaElement, value: string) {
   input.value = value;
   input.dispatchEvent(new Event("input", { bubbles: true }));
 }
@@ -121,6 +121,39 @@ describe("<Options>", () => {
     await act(async () => { (document.querySelector('[data-testid="toast"] button') as HTMLButtonElement).click(); });
     await until(() => root.querySelector('[data-testid="dict-count"]')!.textContent === "1 word");
     expect(((await flushed(), await getSettings())).dictionary).toEqual(["Quillify"]);
+  });
+
+  it("snippets: add with a shortcut, reject duplicates, remove with undo", async () => {
+    await mount();
+    const name = root.querySelector('[data-testid="snip-name"]') as HTMLInputElement;
+    const sc = root.querySelector('[data-testid="snip-shortcut"]') as HTMLInputElement;
+    const text = root.querySelector('[data-testid="snip-text"]') as HTMLTextAreaElement;
+
+    await act(async () => {
+      type(name, "Thanks");
+      type(sc, ";thanks");
+      type(text, "Thank you so much!");
+    });
+    await act(async () => { (root.querySelector('[data-testid="snip-add"]') as HTMLButtonElement).click(); });
+    await until(() => root.querySelector('[data-testid="snip-count"]')!.textContent === "1 snippet");
+    expect(((await flushed(), await getSettings())).snippets).toEqual([
+      { id: "snip-thanks", name: "Thanks", text: "Thank you so much!", shortcut: "thanks" },
+    ]);
+    await until(() => !!root.querySelector('[data-testid="snip-sc"]'));
+
+    // A duplicate name is refused with a note, and nothing is saved.
+    await act(async () => { type(name, "thanks"); type(text, "again"); });
+    await act(async () => { (root.querySelector('[data-testid="snip-add"]') as HTMLButtonElement).click(); });
+    await until(() => !!((root.querySelector('.o-snips-actions [role="status"]') as HTMLElement | null)?.textContent ?? "").includes("already exists"));
+    expect(((await flushed(), await getSettings())).snippets).toHaveLength(1);
+
+    // Remove, then undo from the toast.
+    await act(async () => { (root.querySelector('[aria-label="Remove Thanks"]') as HTMLButtonElement).click(); });
+    await until(() => root.querySelector('[data-testid="snip-count"]')!.textContent === "0 snippets");
+    expect(document.querySelector('[data-testid="toast"]')!.textContent).toContain("Removed “Thanks”");
+    await act(async () => { (document.querySelector('[data-testid="toast"] button') as HTMLButtonElement).click(); });
+    await until(() => root.querySelector('[data-testid="snip-count"]')!.textContent === "1 snippet");
+    expect(((await flushed(), await getSettings())).snippets).toHaveLength(1);
   });
 
   it("rejects invalid sites and adds valid ones", async () => {

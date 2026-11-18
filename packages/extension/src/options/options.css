@@ -84,6 +84,22 @@ html, body { background: var(--q-bg-sunken); }
 .o-word-x:hover { background: var(--q-border); color: var(--q-text); }
 .o-word-x:focus-visible { outline: none; box-shadow: var(--q-focus); }
 
+/* Snippets */
+.o-snips-add { display: flex; gap: 8px; }
+.o-snips-add .q-input { flex: 1; min-width: 0; }
+.o-snip-sc-input { flex: 0 0 200px !important; }
+.o-snip-text { margin-top: 8px; resize: vertical; min-height: 64px; font: inherit; line-height: 1.45; }
+.o-snips-actions { display: flex; align-items: flex-start; justify-content: flex-end; gap: 12px; margin-top: 10px; }
+.o-snips-actions .o-field-note { flex: 1; margin: 8px 0 0; }
+.o-snips-actions .q-btn { height: 34px; }
+.o-snips-list { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 8px; }
+.o-snip { padding: 10px 12px; border: 1px solid var(--q-border); border-radius: var(--q-radius-sm); background: var(--q-bg-sunken); }
+.o-snip-head { display: flex; align-items: center; gap: 8px; }
+.o-snip-name { font-weight: 600; font-size: 13.5px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.o-snip-chip { font: 12px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 3px 7px; border-radius: 999px;
+  background: var(--q-bg); border: 1px solid var(--q-border); color: var(--q-text-soft); flex: none; }
+.o-snip-text { margin: 6px 0 0; font-size: 12.5px; color: var(--q-text-soft); overflow-wrap: anywhere; }
+
 /* Sites */
 .o-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; }
 .o-list-item { display: flex; align-items: center; gap: 10px; padding: 8px 0; }

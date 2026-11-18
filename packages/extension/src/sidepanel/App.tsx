@@ -8,6 +8,7 @@ import { Header } from "./components/Header";
 import { Suggestions } from "./components/Suggestions";
 import { AiWritingCard, CategoryScores, GoalsEditor, OriginalityCard, TextStats, TonePanel } from "./components/Insights";
 import { CitationsCard } from "./components/Citations";
+import { SnippetsCard } from "./components/Snippets";
 import { Weekly } from "./components/Weekly";
 import { Clean, Disabled, ErrorCard, GdocsBanner, NoField, Offline, Restricted, Skeleton } from "./components/States";
 
@@ -126,6 +127,7 @@ export function App({ connection, weeklyIntervalMs, healthPollMs }: AppProps) {
             <OriginalityCard text={state.text} title={state.title || state.host} />
           )}
           {!disabled && !offline && <CitationsCard pageTitle={state?.title ?? ""} pageUrl={snap.tabUrl} />}
+          <SnippetsCard snippets={settings?.snippets ?? []} hasField={!!state} send={send} />
           <GoalsEditor settings={settings} />
           <TextStats text={state?.text ?? ""} stats={state?.stats ?? null} />
           <Weekly weekly={weekly} onRefresh={refreshWeekly} />

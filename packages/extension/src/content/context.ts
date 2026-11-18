@@ -1,6 +1,7 @@
 // Shared contract between the content-script modules:
 //   inline/   underlines, badge, hover card, check scheduling   (startInline)
 //   rewrite/  selection toolbar, AI rewrite, generate reply     (startRewrite)
+//   snippets/ `;shortcut` snippet expansion in any field       (startSnippets)
 //   gdocs/    Google Docs sidebar mode                          (startGoogleDocs)
 import type { FieldAdapter } from "./adapters/types";
 import type { DocState, PanelCommand } from "../shared/messages";

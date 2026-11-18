@@ -62,6 +62,7 @@ const STYLE_LABEL: Record<CitationStyle, string> = {
   apa: "APA 7",
   mla: "MLA 9",
   chicago: "Chicago 17",
+  harvard: "Harvard",
 };
 
 type Result = { status: "idle" } | { status: "loading" } | { status: "ok"; data: CitationResponse } | { status: "error"; error: string; offline: boolean };
@@ -107,7 +108,7 @@ export function CitationsCard({ pageTitle, pageUrl }: { pageTitle: string; pageU
   return (
     <section class="sp-section" aria-labelledby="sp-cite-h" data-testid="citations">
       <h2 class="sp-section-title" id="sp-cite-h">Citations</h2>
-      <p class="q-faint sp-section-blurb">Formatted APA, MLA and Chicago entries — generated locally, no lookup sites.</p>
+      <p class="q-faint sp-section-blurb">Formatted APA, MLA, Chicago and Harvard entries — generated locally, no lookup sites.</p>
       <div class="sp-seg sp-cite-tabs" role="tablist" aria-label="Source type">
         {SOURCE_TABS.map((t) => (
           <button

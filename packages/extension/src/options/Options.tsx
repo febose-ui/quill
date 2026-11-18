@@ -3,12 +3,14 @@ import { useFlash, useSettings } from "../popup/hooks";
 import { IconCheck, Logo } from "../popup/ui";
 import { Dictionary } from "./Dictionary";
 import { About, EngineSection, General, Section, Shortcuts, Sites, WritingGoals } from "./sections";
+import { Snippets } from "./Snippets";
 import { Toast, useToast } from "./toast";
 
 export const NAV: { id: string; label: string }[] = [
   { id: "general", label: "General" },
   { id: "goals", label: "Writing goals" },
   { id: "dictionary", label: "Personal dictionary" },
+  { id: "snippets", label: "Snippets" },
   { id: "sites", label: "Sites" },
   { id: "shortcuts", label: "Keyboard shortcuts" },
   { id: "engine", label: "Engine" },
@@ -72,6 +74,11 @@ export function Options() {
             <Section id="dictionary" title="Personal dictionary" blurb="Words Quill should never flag: names, jargon, product terms.">
               <div class="q-card o-card o-pad">
                 <Dictionary words={settings.dictionary} mutate={mutate} toast={show} />
+              </div>
+            </Section>
+            <Section id="snippets" title="Snippets" blurb="Canned phrases you can drop into any text field — click one in the side panel, or type its shortcut.">
+              <div class="q-card o-card o-pad">
+                <Snippets snippets={settings.snippets ?? []} mutate={mutate} toast={show} />
               </div>
             </Section>
             <Sites settings={settings} mutate={mutate} />

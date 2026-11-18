@@ -344,8 +344,9 @@ test.describe("side panel", () => {
     await cite.getByTestId("cite-this-page").click();
     const results = cite.getByTestId("cite-results");
     await expect(results).toBeVisible({ timeout: 10_000 });
-    await expect(results.locator(".sp-cite-row")).toHaveCount(3);
+    await expect(results.locator(".sp-cite-row")).toHaveCount(4);
     await expect(results.locator('[data-style="apa"] .sp-cite-text')).toContainText("[APA]");
+    await expect(results.locator('[data-style="harvard"] .sp-cite-style')).toHaveText("Harvard");
 
     // Copy buttons report back.
     await results.locator('[data-style="apa"] [data-copy="bibliography"]').click();

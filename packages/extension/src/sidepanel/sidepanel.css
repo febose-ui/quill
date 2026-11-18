@@ -184,6 +184,18 @@ code { font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
 .sp-saved { font-size: 11.5px; color: var(--q-accent-strong); opacity: 0; transition: opacity .2s var(--q-ease); }
 .sp-saved.is-on { opacity: 1; }
 
+/* ---------------------------------------------------------------- Snippets */
+.sp-snips { display: flex; flex-direction: column; gap: 6px; }
+.sp-snip { display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; cursor: pointer;
+  padding: 8px 10px; border: 1px solid var(--q-border); border-radius: var(--q-radius-sm); background: var(--q-bg-sunken);
+  font-size: 12.5px; transition: border-color .15s var(--q-ease), background .15s var(--q-ease); }
+.sp-snip:hover:not(:disabled) { border-color: var(--q-accent); background: var(--q-bg); }
+.sp-snip:focus-visible { outline: none; box-shadow: var(--q-focus); }
+.sp-snip:disabled { opacity: .55; cursor: default; }
+.sp-snip-name { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.sp-snip-sc { font: 11px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 3px 7px; border-radius: 999px; flex: none;
+  background: var(--q-bg); border: 1px solid var(--q-border); color: var(--q-text-soft); }
+
 .sp-tones { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .sp-tone { display: grid; grid-template-columns: 24px minmax(70px, auto) 1fr 38px; align-items: center; gap: 8px; font-size: 13px; }
 .sp-tone-emoji { font-size: 18px; line-height: 1; }

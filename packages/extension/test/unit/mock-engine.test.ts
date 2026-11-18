@@ -307,7 +307,7 @@ describe("POST /citation", () => {
     });
     expect(r.status).toBe(200);
     const j = (await r.json()) as { citations: Array<{ style: string; bibliography: string; inText: string }>; notes: string[] };
-    expect(j.citations.map((c) => c.style)).toEqual(["apa", "mla", "chicago"]);
+    expect(j.citations.map((c) => c.style)).toEqual(["apa", "mla", "chicago", "harvard"]);
     for (const c of j.citations) {
       expect(c.bibliography).toContain("How Bees Navigate");
       expect(c.inText).toBe("(Jane Doe, 2026)");
@@ -329,7 +329,8 @@ describe("POST /citation", () => {
     expect(j.citations[0].style).toBe("apa");
     expect(j.citations[0].bibliography).toContain("journal");
     expect((await post("/citation", { source: "podcast", fields: {} })).status).toBe(400);
-    expect((await post("/citation", { source: "web", fields: {}, styles: ["harvard"] })).status).toBe(400);
+    expect((await post("/citation", { source: "web", fields: {}, styles: ["turabian"] })).status).toBe(400);
+    expect((await post("/citation", { source: "web", fields: {}, styles: ["harvard"] })).status).toBe(200);
   });
 });
 
