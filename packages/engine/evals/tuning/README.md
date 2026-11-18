@@ -84,6 +84,34 @@ shared prompt for every genre) and `tests/tuning-tense-present.test.ts`
 (item well-formedness + exact non-overlap with held-out text). The behavioral
 regression is the real-engine sidepanel spec (Fix all correctness).
 
+### Run-on/fragment recall rules (2026-11-18)
+
+`targeted-runon2.ts` holds fresh positives and clean near-misses for three
+uncovered student patterns: comma splices with `consequently`/`nevertheless`/
+`nonetheless` lacking the trailing comma; comma splices with a determiner
+subject ("The bus was late, we missed the first class."); and standalone
+subordinate-clause fragments in formal prose ("Although the survey was
+completed."). Three rules were added: `COMMA_SPLICE_CONJUNCT_NOTRAIL`,
+`NOUN_SUBJECT_COPULAR_SPLICE`, and `SUBORDINATE_CLAUSE_FRAGMENT` (advisory,
+no replacement). Two deliberate exclusions with reasons: `hence` (valid
+verbless elliptical "hence the delay"), and `thus`/`instead`/`otherwise`
+(valid "thus far", "instead of", "otherwise interesting").
+
+An intermediate `NOUN_SUBJECT_COPULAR_SPLICE` pattern that allowed bare
+capitalized words as subjects false-flagged the existing clean control
+"Although it was chilly, we were unprepared." (caught by
+`tuning-clause-boundaries.test.ts`); the final pattern is anchored to a
+closed determiner/pronoun list, which subordinators can never match.
+
+Acceptance: tuning gate — every positive flagged, every clean near-miss
+clean in both formal and casual goals. Frozen held-out v2 (morning baseline
+-> final): rules P 95.2 -> 95.5 / R 17.1 -> 17.9 / clean 0.0% held;
+rules+LT P 87.0 -> 87.2 / R 57.3 -> 58.1 / clean 2.4% held; full
+P 89.4 -> 91.0 / R 86.3 (parity) / F1 87.8 -> 88.6 / clean 4.8 -> 2.4%.
+Deterministic run-on/fragment recall rose 1/9 -> 2/9; the full pipeline's
+run-on recall stays AI-noisy (4-6/9 across the day's runs). Zero upstream
+errors.
+
 ### Continuation: rejected prompt compression (2026-11-17)
 
 A shorter shared prompt with fresh clause-boundary examples was rejected.

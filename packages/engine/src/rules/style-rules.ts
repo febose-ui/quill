@@ -599,6 +599,54 @@ const STYLE_RULES: PatternRule[] = [
     replacements: (m) => [m.replace(/,\s+$/, "; ")],
     when: ({ goals }) => goals?.domain !== "casual" && goals?.formality !== "informal",
   },
+  // --- Targeted splices (tuning: targeted-runon2.ts). "consequently",
+  // "nevertheless" and "nonetheless" are only ever conjunctive adverbs with
+  // full clauses; "hence"/"thus"/"instead"/"otherwise" are deliberately
+  // excluded because each has a valid non-splice reading ("hence the delay",
+  // "thus far", "instead of", "otherwise interesting").
+  {
+    id: "COMMA_SPLICE_CONJUNCT_NOTRAIL",
+    pattern: /\b([a-z]{3,}),\s+(consequently|nevertheless|nonetheless)\s+([a-z]{2,})\b/gi,
+    category: "correctness",
+    title: "Comma splice",
+    message: "Use a semicolon before this connective and a comma after it.",
+    explanation:
+      "Two independent clauses joined by a conjunctive adverb need a semicolon, not a comma.",
+    replacements: (_m, [word, adv, nextWord]) => [`${word}; ${adv}, ${nextWord}`],
+  },
+  // Determiner/pronoun-anchored subjects ("The bus was late, we missed the
+  // class."), with a following subject+verb lookahead so comma+conjunction
+  // ("late, but the teacher"), comma+preposition ("long, with three") and
+  // subordinate openers ("Although it was chilly, we...") cannot match:
+  // the sentence-initial lookbehind plus the closed subject list keeps
+  // subordinators ("Although", "While", ...) out entirely.
+  {
+    id: "NOUN_SUBJECT_COPULAR_SPLICE",
+    pattern: /(?<=(?:^|[.!?]\s+))(?:[Tt]he|[Tt]his|[Tt]hat|[Tt]hese|[Tt]hose|[Oo]ur|[Tt]heir|[Mm]y|[Hh]er|[Hh]is|[Ii]t|[Ww]e|[Tt]hey|[Hh]e|[Ss]he)(?:\s+[a-z]{2,})?\s+(?:was|were|is|are)\s+(?:late|early|ready|tired|exhausted|restless|chilly|nervous|impatient|unprepared|small|clear|busy|full|overdue|short),\s+(?=(?:the|this|that|these|those|we|they|he|she|it|our|their|[A-Z][a-z]+)\s+(?:[a-z]{2,}(?:ed|s)?\s+){0,2}[a-z]{3,}(?:ed|s|ing)?\b)/g,
+    category: "correctness",
+    title: "Comma splice",
+    message: "Separate these complete clauses with a semicolon or a period.",
+    explanation:
+      "A comma alone cannot join two independent clauses in formal prose.",
+    replacements: (m) => [m.replace(/,\s+$/, "; ")],
+    when: ({ goals }) => goals?.domain !== "casual" && goals?.formality !== "informal",
+  },
+  // Standalone subordinate clauses in formal prose ("Although the survey was
+  // completed."). Only Although/Though/While/Whereas: "because/if/since/when"
+  // all have common valid sentence-initial readings (time phrases, questions,
+  // idioms). A comma anywhere in the sentence means a main clause follows and
+  // the sentence is complete.
+  {
+    id: "SUBORDINATE_CLAUSE_FRAGMENT",
+    pattern: /(?<=(?:^|[.!?]\s+))(?:Although|Though|While|Whereas)\s+[^,.!?]{5,90}[.](?=\s|$)/g,
+    category: "correctness",
+    title: "Sentence fragment",
+    message: "This looks like a fragment: finish the thought with a main clause.",
+    explanation:
+      "A subordinate clause cannot stand alone as a sentence in formal prose.",
+    replacements: () => [],
+    when: ({ goals }) => goals?.domain !== "casual" && goals?.formality !== "informal",
+  },
   {
     id: "COMPOUND_SUBJECT_IMPROVES",
     pattern: /\band\s+(?:[a-z]+\s+){0,2}[a-z]+\s+improves\b/gi,
