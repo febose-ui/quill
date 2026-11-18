@@ -7,6 +7,7 @@ import type {
   Tone,
 } from "../types.js";
 import { sha256, suggestionId } from "../utils/hash.js";
+import { dropProtected, findProtectedSpans } from "../utils/protected-spans.js";
 import {
   countWords,
   isInDictionary,
@@ -142,6 +143,22 @@ export function inferHeuristicTone(text: string): Tone[] {
 
 const aiCache = new Map<string, { suggestions: Suggestion[]; tone: Tone[] }>();
 const AI_CACHE_MAX = 250;
+
+/**
+ * Drop AI suggestions that fall inside quoted material, reference lists or
+ * mentioned-as-word tokens. Exported so the composition is directly testable.
+ */
+export function filterProtectedAiSuggestions(
+  suggestions: Suggestion[],
+  text: string,
+): Suggestion[] {
+  return dropProtected(suggestions, findProtectedSpans(text));
+}
+
+/** Convenience for tests/diagnostics: the protected spans of a text. */
+export function filterSuggestionsInProtectedSpans(text: string) {
+  return findProtectedSpans(text);
+}
 
 function getAiCache(key: string) {
   const hit = aiCache.get(key);
@@ -416,12 +433,16 @@ export async function analyzeWithAI(params: {
   const finalTones =
     validTones.length > 0 ? validTones.slice(0, 3) : inferHeuristicTone(text);
 
+  // Quoted material, reference lists and mentioned-as-word tokens are copied
+  // text: never correct them, even if a model suggests it.
+  const allowedSuggestions = filterProtectedAiSuggestions(validSuggestions, text);
+
   if (!params.skipCache) {
-    setAiCache(cacheKey, { suggestions: validSuggestions, tone: finalTones });
+    setAiCache(cacheKey, { suggestions: allowedSuggestions, tone: finalTones });
   }
 
   return {
-    suggestions: validSuggestions.filter(
+    suggestions: allowedSuggestions.filter(
       (s) => !isInDictionary(s.original, dictSet),
     ),
     tone: finalTones,

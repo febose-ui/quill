@@ -1,6 +1,7 @@
 import type { Category, Goals, Suggestion } from "../types.js";
 import { suggestionId } from "../utils/hash.js";
 import { isInDictionary } from "../utils/text.js";
+import { findProtectedSpans } from "../utils/protected-spans.js";
 import { runDocumentContextRules } from "./document-context.js";
 
 type RuleContext = {
@@ -38,7 +39,9 @@ function preserveCaseList(source: string, options: string[]): string[] {
 
 /**
  * Computes UTF-16 ranges that should not be flagged by style rules
- * (fenced code blocks, inline code, URLs, and quoted dialogue).
+ * (fenced code blocks, inline code, URLs, quoted material and reference
+ * lists). Delegates quotation/reference detection to the shared
+ * protected-spans module so rules, LanguageTool and the AI layer agree.
  */
 function getProtectedRanges(text: string): Array<[number, number]> {
   const ranges: Array<[number, number]> = [];
@@ -46,14 +49,15 @@ function getProtectedRanges(text: string): Array<[number, number]> {
     /```[\s\S]*?```/g,
     /`[^`\n]+`/g,
     /https?:\/\/[^\s)>\]]+/g,
-    /"[^"\n]{2,}"/g,
-    /“[^”\n]{2,}”/g,
   ];
   for (const re of patterns) {
     let m: RegExpExecArray | null;
     while ((m = re.exec(text)) !== null) {
       ranges.push([m.index, m.index + m[0].length]);
     }
+  }
+  for (const span of findProtectedSpans(text)) {
+    ranges.push([span.start, span.end]);
   }
   return ranges;
 }

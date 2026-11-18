@@ -111,7 +111,9 @@ describe("Full HTTP Contract Tests (real LanguageTool + deterministic fake proxy
     await rules.stop();
     stats.close();
     await new Promise<void>((resolve) => proxyServer.close(() => resolve()));
-  });
+    // Same budget as the start hook: the JVM can start or stop slowly when
+    // the full suite runs in parallel.
+  }, 35_000);
 
   it("allows chrome-extension://* CORS preflight and responses", async () => {
     const extOrigin = "chrome-extension://abcdefghijklmnop";
@@ -183,8 +185,7 @@ describe("Full HTTP Contract Tests (real LanguageTool + deterministic fake proxy
         text: "The colour of the sky is blue.",
         language: "en-US",
       }),
-    });
-    const usData = (await usRes.json()) as CheckFastResponse;
+    });    const usData = (await usRes.json()) as CheckFastResponse;
     expect(usData.suggestions.map((s) => s.original)).toContain("colour");
 
     // Modern tech/workplace words should not produce spelling false positives
@@ -198,6 +199,34 @@ describe("Full HTTP Contract Tests (real LanguageTool + deterministic fake proxy
     });
     const techData = (await techRes.json()) as CheckFastResponse;
     expect(techData.suggestions).toHaveLength(0);
+  });
+
+  it("never corrects quoted material or reference-list entries (citation guard)", async () => {
+    const text = [
+      'She wrote "I definately wont forget this" in her diary.',
+      "",
+      "References",
+      "Smith, J. (2020). Teh Case for Slower News. Example Press.",
+      "",
+      "After the list, checking resumes and teh goverment matters again.",
+    ].join("\n");
+
+    const res = await fetch(`${baseUrl}/check/fast`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, language: "en-US" }),
+    });
+    expect(res.status).toBe(200);
+    const data = (await res.json()) as CheckFastResponse;
+    const originals = data.suggestions.map((s) => s.original).join("|").toLowerCase();
+
+    // Quoted material and the reference entry stay untouched.
+    expect(originals).not.toContain("definately");
+    expect(originals).not.toContain("wont");
+    expect(originals).not.toContain("teh case");
+    // The diary sentence around the quote and the prose after the list are
+    // still checked (the outside mistake is caught).
+    expect(originals).toContain("goverment");
   });
 
   it("POST /check/fast handles 1,000-word document under 300ms on incremental / warm checks", async () => {
