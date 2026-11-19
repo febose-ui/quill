@@ -34,11 +34,54 @@ test("the Options toggle switches auto-correct off", async ({ page, ext, fixture
   await page.goto(fixture("basic.html"));
   await page.locator("#ta").click();
   await page.locator("#ta").pressSequentially("we beleive ");
-  await expect(page.locator("#ta")).toHaveValue("we believe ");
+  await expect(page.locator("#ta")).toHaveValue("We believe ");
 
   await ext.setSettings({ autoCorrect: false });
   await page.locator("#ta").pressSequentially("in teh plan ");
-  await expect(page.locator("#ta")).toHaveValue("we believe in teh plan ");
+  await expect(page.locator("#ta")).toHaveValue("We believe in teh plan ");
+});
+
+test("capitalizes sentence starts as you type, with abbreviation and search-box precision", async ({ page, ext, fixture }) => {
+  await ext.setSettings({ autoCorrect: true });
+  await page.goto(fixture("basic.html"));
+  await page.locator("#ta").click();
+  await page.locator("#ta").pressSequentially("hello world. this is ");
+  await expect(page.locator("#ta")).toHaveValue("Hello world. This is ");
+  await page.locator("#ta").pressSequentially("nice and we ");
+  await expect(page.locator("#ta")).toHaveValue("Hello world. This is nice and we ");
+
+  // A period after an abbreviation does not start a sentence.
+  await page.locator("#ta").pressSequentially("compared e.g. the two ");
+  await expect(page.locator("#ta")).toHaveValue("Hello world. This is nice and we compared e.g. the two ");
+
+  // Mid-sentence words and lowercase brands stay lowercase.
+  await page.locator("#inp").click();
+  await page.locator("#inp").pressSequentially("i love my iphone ");
+  await expect(page.locator("#inp")).toHaveValue("I love my iphone ");
+
+  // Search boxes are queries, not prose: no forced capitalization.
+  await page.locator("#inp").evaluate((el) => el.setAttribute("type", "search"));
+  await page.locator("#inp").fill("");
+  await page.locator("#inp").pressSequentially("how to fix ");
+  await expect(page.locator("#inp")).toHaveValue("how to fix ");
+});
+
+test("collapses double spaces as you type, never indentation or paragraph breaks", async ({ page, ext, fixture }) => {
+  await ext.setSettings({ autoCorrect: true });
+  await page.goto(fixture("basic.html"));
+  await page.locator("#ta").click();
+  await page.locator("#ta").pressSequentially("hello  world");
+  await expect(page.locator("#ta")).toHaveValue("Hello world");
+
+  // A leading space at the very start is indentation, not a double space.
+  await page.locator("#ta").fill("");
+  await page.locator("#ta").pressSequentially(" two");
+  await expect(page.locator("#ta")).toHaveValue(" two");
+
+  // A paragraph break is a new sentence (capitalized) and stays intact.
+  await page.locator("#ta").fill("line one\n\n");
+  await page.locator("#ta").pressSequentially("the next one ");
+  await expect(page.locator("#ta")).toHaveValue("line one\n\nThe next one ");
 });
 
 test("the options page exposes the auto-correct switch", async ({ page, ext }) => {

@@ -5,7 +5,7 @@
 // source of truth for everything debatable.
 import type { ContentContext, ContentController } from "../context";
 import { quickEdit } from "../adapters/quickEdit";
-import { matchAutoCorrect } from "./table";
+import { matchAutoCorrect, matchDoubleSpace } from "./table";
 
 export function startAutoCorrect(ctx: ContentContext): ContentController {
   let enabled = ctx.settings.autoCorrect !== false;
@@ -27,8 +27,12 @@ export function startAutoCorrect(ctx: ContentContext): ContentController {
     a.read();
     const sel = a.getSelection();
     if (!sel) return;
-    const hit = matchAutoCorrect(a.text.slice(0, sel.end));
+    const head = a.text.slice(0, sel.end);
+    const hit = matchDoubleSpace(head) ?? matchAutoCorrect(head);
     if (!hit) return;
+    // Search boxes are queries, not prose: no forced capitalization there
+    // (curated typo fixes and space collapse still apply).
+    if (hit.kind === "case" && a.kind === "input" && (a.el.getAttribute("type") ?? "").toLowerCase() === "search") return;
 
     // The caret goes back where the writer was — after the boundary that
     // triggered us, adjusted for the length change.
