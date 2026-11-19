@@ -127,6 +127,41 @@ describe("Grammarly-grade style rules & calibrated scoring", () => {
     expect(merged[0].explanation).toBe("Rule explanation.");
   });
 
+  it("deterministically catches the classic misspellings anywhere they sit — including Capitalized at a sentence start (the LT layer leaves capitalized tokens to names)", () => {
+    for (const [text, original, replacement] of [
+      ["Teh report arrived on time.", "Teh", "The"],
+      ["We recieve teh package weekly.", "teh", "the"],
+      ["Recieve the package today.", "Recieve", "Receive"],
+      ["Thier report arrived on time.", "Thier", "Their"],
+      ["Goverment response was slow.", "Goverment", "Government"],
+      ["Dont start without me.", "Dont", "Don't"],
+      ["Im going to the store.", "Im", "I'm"],
+      ["Theyre going to win.", "Theyre", "They're"],
+      ["we wont be late", "wont", "won't"],
+    ] as const) {
+      const hit = runStyleRules({ text }).find((s) => s.original === original);
+      expect(hit, `${text} -> ${original}`).toBeDefined();
+      expect(hit!.replacements).toContain(replacement);
+      expect(text.slice(hit!.start, hit!.end)).toBe(original);
+    }
+  });
+
+  it("owns the its/it's class deterministically: unambiguous contexts flagged, possessive left alone", () => {
+    for (const [text, original, replacement] of [
+      ["Its a beautiful day today.", "Its a", "It's a"],
+      ["Its not fair to blame the team.", "Its not", "It's not"],
+      ["Its the best option we have.", "Its the", "It's the"],
+      ["Its been a long week for everyone.", "Its been", "It's been"],
+      ["Its time to go home.", "Its time to", "It's time to"],
+    ] as const) {
+      const hit = runStyleRules({ text }).find((s) => s.original === original);
+      expect(hit, `${text} -> ${original}`).toBeDefined();
+      expect(hit!.replacements[0]).toBe(replacement);
+    }
+    // Possessive its before a noun is correct and stays silent.
+    expect(runStyleRules({ text: "Its legs were surprisingly strong for such a small creature." })).toEqual([]);
+  });
+
   it("leaves all 44 already-correct casual/slang/code/non-native texts alone (no false alarms)", () => {
     expect(CLEAN_NEGATIVE_CONTROLS.length).toBeGreaterThanOrEqual(40);
     const offenders: string[] = [];

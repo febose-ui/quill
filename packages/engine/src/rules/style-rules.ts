@@ -38,6 +38,39 @@ function preserveCaseList(source: string, options: string[]): string[] {
 }
 
 /**
+ * Apostrophe-less contractions: unambiguous errors wherever they sit — and
+ * the class the deterministic layer must own, because the LanguageTool layer
+ * treats every Capitalized/ALL-CAPS token as a name and stays silent (see
+ * isProperNounShape). Case-insensitive; matchCase preserves the writer's
+ * capitalization ("Dont" → "Don't", "im" → "I'm").
+ */
+const CONTRACTION_FIXES: Record<string, string> = {
+  dont: "don't",
+  cant: "can't",
+  wont: "won't",
+  im: "I'm",
+  ive: "I've",
+  isnt: "isn't",
+  arent: "aren't",
+  wasnt: "wasn't",
+  werent: "weren't",
+  didnt: "didn't",
+  doesnt: "doesn't",
+  hasnt: "hasn't",
+  havent: "haven't",
+  hadnt: "hadn't",
+  couldnt: "couldn't",
+  shouldnt: "shouldn't",
+  wouldnt: "wouldn't",
+  theyre: "they're",
+  youre: "you're",
+  thats: "that's",
+  whats: "what's",
+  hes: "he's",
+  shes: "she's",
+};
+
+/**
  * Computes UTF-16 ranges that should not be flagged by style rules
  * (fenced code blocks, inline code, URLs, quoted material and reference
  * lists). Delegates quotation/reference detection to the shared
@@ -166,7 +199,7 @@ const STYLE_RULES: PatternRule[] = [
   },
   {
     id: "ITS_CONTRACTION_CONTEXT",
-    pattern: /\b(its)\s+(important|wild|blocking|an exciting|going to|clear that|time to|hard to|easy to|helpful to)\b/gi,
+    pattern: /\b(its)\s+(a|an|the|not|been|important|wild|blocking|an exciting|going to|clear that|time to|hard to|easy to|helpful to)\b/gi,
     category: "correctness",
     title: "Its vs. it's",
     message: 'Use "it\'s" (it is) here instead of the possessive "its."',
@@ -187,6 +220,16 @@ const STYLE_RULES: PatternRule[] = [
     replacements: (_m, [w, rest]) => [
       `${w[0] === "T" ? "They're" : "they're"} ${rest}`,
     ],
+  },
+  {
+    id: "CONTRACTION_MISSING",
+    pattern: new RegExp(`\\b(${Object.keys(CONTRACTION_FIXES).join("|")})\\b`, "gi"),
+    category: "correctness",
+    title: "Missing apostrophe",
+    message: (m) => `Write "${CONTRACTION_FIXES[m.toLowerCase()]}" — the apostrophe is missing.`,
+    explanation:
+      "Contractions need an apostrophe where letters were removed (do not → don't).",
+    replacements: (m) => preserveCaseList(m, [CONTRACTION_FIXES[m.toLowerCase()]]),
   },
   {
     id: "CONFUSED_WEATHER_WHETHER",
@@ -220,7 +263,16 @@ const STYLE_RULES: PatternRule[] = [
     title: "Spelling",
     message: 'Write "receive" — i before e, except after c.',
     explanation: '"Receive" keeps the "ei" after the letter "c".',
-    replacements: (m) => [m.replace(/^reciev/i, "receiv")],
+    replacements: (m) => [m.replace(/^reciev/i, (h) => (h[0] === "R" ? "Receiv" : "receiv"))],
+  },
+  {
+    id: "MISSPELLED_TEH",
+    pattern: /\bteh\b/gi,
+    category: "correctness",
+    title: "Spelling",
+    message: 'Write "the" — the letters got swapped.',
+    explanation: '"The" is spelled t-h-e; "teh" is a transposition.',
+    replacements: (m) => preserveCaseList(m, ["the"]),
   },
   {
     id: "MISSPELLED_SEPERATE",
@@ -247,7 +299,7 @@ const STYLE_RULES: PatternRule[] = [
     title: "Spelling",
     message: 'Write "transferred" with a double "r".',
     explanation: 'The past tense of "transfer" doubles the final "r": transferred.',
-    replacements: (m) => [m.replace(/^transfered$/i, "transferred")],
+    replacements: (m) => preserveCaseList(m, ["transferred"]),
   },
   {
     id: "MISSPELLED_THIER",
@@ -256,7 +308,7 @@ const STYLE_RULES: PatternRule[] = [
     title: "Spelling",
     message: 'Write "their" (t-h-e-i-r).',
     explanation: '"Their" is the possessive form of "they".',
-    replacements: (m) => [m.replace(/^thier$/i, "their")],
+    replacements: (m) => preserveCaseList(m, ["their"]),
   },
   {
     id: "MISSPELLED_ENVIROMENT",
@@ -265,7 +317,7 @@ const STYLE_RULES: PatternRule[] = [
     title: "Spelling",
     message: 'Write "environment" with a "n" before the "m".',
     explanation: 'The correct spelling is e-n-v-i-r-o-n-m-e-n-t.',
-    replacements: (m) => [m.replace(/^enviroment$/i, "environment")],
+    replacements: (m) => preserveCaseList(m, ["environment"]),
   },
   {
     id: "MISSPELLED_WIERD",

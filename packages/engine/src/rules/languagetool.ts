@@ -95,6 +95,7 @@ const BUILTIN_ALLOWED_SPELLING_WORDS = new Set([
   "sdk",
   "ngl",
   "repro",
+  "npm",
 ]);
 
 type LtMatch = {
@@ -126,26 +127,42 @@ type LtCheckResponse = {
 type RelativeSuggestion = Omit<Suggestion, "id">;
 
 /**
- * A single-capitalized, non-sentence-initial word is almost always a name —
- * a club, a product, a person (Benfica, Notion, Kowalski). Hunspell's
- * suggestions for such words are guesses ("Benefice" for "Benfica"), never
- * corrections, and the deterministic rules already cover the common
- * capitalized misspellings (Goverment, Recieve) with their own
- * case-insensitive patterns — so the LT misspelling layer reads these as
- * names and leaves them alone.
+ * A Capitalized word or ALL-CAPS token is a name first (Benfica, Notion,
+ * BENFICA): Hunspell's suggestions for names are dictionary guesses
+ * ("Benefice"), never corrections — and the guesses sit within normal typo
+ * edit distance, so distance cannot separate them from real fixes. The LT
+ * misspelling layer therefore leaves every Capitalized/ALL-CAPS token alone,
+ * and recall is carried where it belongs: the deterministic rules cover the
+ * known misspellable words case-insensitively (teh, recieve, goverment,
+ * thier, its-context, their-going-to...), wherever they sit in a sentence.
  */
-export function isMidSentenceProperNoun(text: string, start: number, end: number): boolean {
-  const word = text.slice(start, end).trim();
-  if (!/^[A-Z][a-z'’]+$/.test(word)) return false;
-  // Walk back past spaces/tabs. Start-of-text is sentence-initial by
-  // definition, so those stay flagged (that is where a capitalized common
-  // word is plausibly a typo).
-  let i = start - 1;
-  while (i >= 0 && (text[i] === " " || text[i] === "\t")) i--;
-  if (i < 0) return false;
-  // Sentence enders reset the "proper noun" reading. Quotes deliberately do
-  // not: a name inside quotes mid-sentence stays protected.
-  return !/[.!?…\n]/.test(text[i]!);
+export function isProperNounShape(token: string): boolean {
+  return /^[A-Z](?:[A-Z'’]+|[a-z'’]+)$/.test(token);
+}
+
+/** Strip diacritics: "café" -> "cafe". */
+const stripAccents = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+/**
+ * An accent-only suggestion ("cafe" -> "café", "entree" -> "entrée") is never
+ * an error: the unaccented spellings are standard English. Case-sensitive and
+ * the replacement must actually differ — a case-only suggestion
+ * ("microsoft" -> "Microsoft") is a real catch, not an accent nicety.
+ */
+export function isAccentOnly(original: string, replacements: Array<{ value: string }>): boolean {
+  if (replacements.length === 0) return false;
+  return replacements.every((r) => r.value !== original && stripAccents(r.value) === original);
+}
+
+/**
+ * A "correction" that only appends a parenthetical annotation
+ * ("5 pounds" -> "5 pounds (2.27 kg)") does not fix anything — it annotates.
+ * Real corrections change the text, not decorate it.
+ */
+export function isParentheticalAnnotation(original: string, replacements: Array<{ value: string }>): boolean {
+  if (replacements.length === 0) return false;
+  const head = `${original} (`;
+  return replacements.every((r) => r.value.startsWith(head));
 }
 
 export function mapLanguageToolCategory(match: LtMatch): Category {
@@ -219,14 +236,26 @@ export function shouldIgnoreLanguageToolMatch(text: string, match: LtMatch): boo
   // Quoted material and reference lists are copied text; never correct them.
   if (intersectsProtected(start, end, findProtectedSpans(text))) return true;
   const issueType = (match.rule?.issueType ?? "").toLowerCase();
+  const replacements = match.replacements ?? [];
+  const token = text.slice(start, end).trim();
   if (issueType === "misspelling" && BUILTIN_ALLOWED_SPELLING_WORDS.has(original)) return true;
-  // Capitalized names mid-sentence (Benfica, Notion) are not typos; their
-  // Hunspell suggestions are guesses. See isMidSentenceProperNoun.
-  if (issueType === "misspelling" && isMidSentenceProperNoun(text, start, end)) return true;
+  // Hunspell name-guessing (category TYPOS, e.g. MORFOLOGIK) on Capitalized
+  // or ALL-CAPS tokens is never a correction ("Benfica" -> "Benefice").
+  // Confused-word rules (your/you're, there/their) are grammar, not
+  // name-guessing, and keep their flags. The deterministic rules own the
+  // known-typo recall case-insensitively (teh, recieve, dont...).
+  const catId = (match.rule?.category?.id ?? "").toUpperCase();
+  if (issueType === "misspelling" && catId.includes("TYPO") && isProperNounShape(token)) return true;
+  // Accent-only suggestions (cafe -> café) are never errors in English.
+  if ((issueType === "misspelling" || issueType === "typographical") && isAccentOnly(token, replacements)) return true;
+  // Suggestions that only append a parenthetical ("5 pounds" -> "5 pounds
+  // (2.27 kg)") annotate rather than correct — never wanted in prose.
+  if (isParentheticalAnnotation(token, replacements)) return true;
   // This recommendation explicitly exempts short/closely connected clauses;
   // it is optional house style, unlike missing clause-boundary punctuation.
   if (match.message.includes("unless they are closely connected and short")) return true;
-  if (original === "gonna" && match.message.includes("informal")) return true;
+  // Informal contractions are casual English, not errors (gonna, wanna, kinda).
+  if (["gonna", "wanna", "kinda"].includes(original) && match.message.includes("informal")) return true;
   // Both the musical noun and conversational idiom are valid without a hyphen.
   if (original === "low key" && match.replacements?.some(r => r.value === "low-key")) return true;
   return false;
