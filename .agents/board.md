@@ -6,6 +6,14 @@
 
 ## Handoff log
 
+### 2026-11-19 21:20 — last-miss tense rule; prompt experiment reverted on evidence (claims released)
+- Continuation of the smarter-engine pass: closing the frozen misses. Engine 0a22906, merged into main.
+- New deterministic rule PRESENT_WITH_PAST_WHEN: a present-tense capability verb (support/work/function/run/allow/include/handle…) before a "when it/they/he/she was/were" clause is a tense error ("doesn't support … when it was first released" → "didn't support"). The verb whitelist keeps mental verbs and indirect questions correct — "doesn't remember when they were young" and "doesn't mention when it was released" stay silent (live-verified CLEAN, plus "doesn't support legacy browsers even today" without a past clause).
+- Prompt experiment, honestly reverted: teaching the general genre the comma-splice and a-before-superlative classes (2 few-shots + precision guards) DID catch the article item, but the "never flag after an introductory clause" guard made the model conservative and flipped 4 previously-stable catches off (fn 3 → 5, R 97.4 → 95.7 on the frozen run). Reverted on that measurement; only the tense rule ships. Negative result recorded so it is not retried blind.
+- Frozen-v2 HTTP validation, twice, identical: **P 92.0 / R 98.3 / F1 95.0, clean flags 2.41% exactly baseline, errors 0, FN 18 → 2 across the smarter-engine passes** (from the recorded 90.7/90.6/91.0 baseline). The two remaining misses are the article-before-superlative and comma-after-"following" classes — both need clause analysis for a deterministic treatment; the AI layer catches them only variably.
+- Verified: engine build + 35 files/311 tests PASS (+1 tense block: positive case, three mental-verb/indirect-question negatives); frozen twice identical; root pnpm check 77 files/894 tests; format:check; both headless smokes; live probes on 8730 as quoted.
+- Open: the two AI-only misses (recorded); autocorrect still does not fire in Google Docs mode (the Find/paste machinery is the separate heavier path); snippets .txt import/export candidate; synonyms dblclick flake worth a positionMenu hardening only if it recurs. No subagents, no pushes, no protected home configs touched.
+
 ### 2026-11-19 12:55 — smarter engine: recall 97.4, AI variance fixed (claims released)
 - The operator asked to make it smarter. Two measurable moves, both landed (engine 805806b, merged into main):
 - **AI variance root-caused and fixed**: /check's analyzer had inherited the interactive /rewrite 2s first-token deadline — any Haiku warm-up hiccup silently degraded the whole check to the weaker fallback (the 4-5.5s eval outliers), and which items degraded varied run to run (the recorded R 84.6-90.6 swing). The check now waits 4s (12s override) for the primary's first token within a 12s total budget (extension /check timeout is 25s); the deep-scan judge waits 8s. Frozen-v2 ran IDENTICAL back-to-back after the fix: P 91.9 / R 97.4 / F1 94.6 both runs.
