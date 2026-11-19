@@ -8,7 +8,7 @@ for (const item of LT_PRECISION_CONTROLS)
         offset: item.text.indexOf(item.original),
         length: item.original.length,
         message: item.message,
-        rule: { issueType: item.issueType },
+        rule: { issueType: item.issueType, ...(item.category ? { category: { id: item.category } } : {}) },
         replacements: item.replacement ? [{ value: item.replacement }] : [],
       }),
     ).toBe(true);
@@ -57,34 +57,170 @@ it("ignores a capitalized mid-sentence name whose suggestions are guesses", () =
       offset: text.indexOf("Benfica"),
       length: 7,
       message: "Possible spelling mistake found.",
-      rule: { issueType: "misspelling" },
+      rule: { issueType: "misspelling", category: { id: "TYPOS" } },
       replacements: [{ value: "Benefice" }],
     }),
   ).toBe(true);
 });
 
-it("still flags a capitalized unknown at a sentence start", () => {
-  const text = "Teh report arrived on time.";
+it("ignores Hunspell name-guessing (TYPOS) on Capitalized and ALL-CAPS tokens everywhere; known-typo recall is deterministic", () => {
+  for (const [text, token] of [
+    ["I support Benfica in the league.", "Benfica"],
+    ["Benfica won the league this year.", "Benfica"],
+    ["WE SUPPORT BENFICA AND THE TEAM.", "BENFICA"],
+    ["We won. Benfica celebrated the title.", "Benfica"],
+    // Even a near-fix suggestion does not change the name-first reading;
+    // the deterministic rules own the known typos (see style-rules tests).
+    ["Teh report arrived on time.", "Teh"],
+    ["Recieve the package today.", "Recieve"],
+    ["TAHT WAS A GREAT GAME.", "TAHT"],
+  ] as const) {
+    expect(
+      shouldIgnoreLanguageToolMatch(text, {
+        offset: text.indexOf(token),
+        length: token.length,
+        message: "Possible spelling mistake found.",
+        rule: { issueType: "misspelling", category: { id: "TYPOS" } },
+        replacements: [{ value: "Benefice" }, { value: "The" }],
+      }),
+      token,
+    ).toBe(true);
+  }
+});
+
+it("keeps confused-word flags on Capitalized words — grammar, not name-guessing", () => {
+  const text = "Your going to love the new design.";
   expect(
     shouldIgnoreLanguageToolMatch(text, {
-      offset: text.indexOf("Teh"),
+      offset: 0,
+      length: 4,
+      message: "Did you mean \"you're\"?",
+      rule: { issueType: "misspelling", category: { id: "CONFUSED_WORDS" }, id: "YOUR" },
+      replacements: [{ value: "You're" }],
+    }),
+  ).toBe(false);
+});
+
+it("keeps case-only suggestions (microsoft -> Microsoft) while ignoring accent-only ones", () => {
+  // Capitalization suggestions are real catches.
+  expect(
+    shouldIgnoreLanguageToolMatch("She works for microsoft in Seattle.", {
+      offset: 14,
+      length: 9,
+      message: "Possible spelling mistake found.",
+      rule: { issueType: "misspelling", category: { id: "TYPOS" } },
+      replacements: [{ value: "Microsoft" }],
+    }),
+  ).toBe(false);
+  expect(
+    shouldIgnoreLanguageToolMatch("hey, are you coming?", {
+      offset: 0,
       length: 3,
+      message: "This sentence does not start with an uppercase letter.",
+      rule: { issueType: "typographical", category: { id: "CASING" } },
+      replacements: [{ value: "Hey" }],
+    }),
+  ).toBe(false);
+});
+
+it("still flags lowercase misspellings and mixed-case tokens are not names-only", () => {
+  // Lowercase typos keep their LT flags.
+  expect(
+    shouldIgnoreLanguageToolMatch("We recieve teh package weekly.", {
+      offset: 3,
+      length: 7,
+      message: "Possible spelling mistake found.",
+      rule: { issueType: "misspelling" },
+      replacements: [{ value: "receive" }],
+    }),
+  ).toBe(false);
+  // Mixed-case (McDonalds-style) tokens are not name-shaped by this guard.
+  expect(
+    shouldIgnoreLanguageToolMatch("We deploy the cacheFoo service.", {
+      offset: 14,
+      length: 8,
       message: "Possible spelling mistake found.",
       rule: { issueType: "misspelling" },
     }),
   ).toBe(false);
 });
 
-it("still flags a capitalized unknown right after a sentence end", () => {
+it("ignores accent-only suggestions and keeps real fixes beside them", () => {
+  for (const [text, token, replacement, issueType] of [
+    ["We met at the cafe today.", "cafe", "café", "typographical"],
+    ["The entree menu looked good.", "entree", "entrée", "misspelling"],
+    ["Her resume was impressive.", "resume", "résumé", "misspelling"],
+  ] as const) {
+    expect(
+      shouldIgnoreLanguageToolMatch(text, {
+        offset: text.indexOf(token),
+        length: token.length,
+        message: "Possible spelling mistake found.",
+        rule: { issueType },
+        replacements: [{ value: replacement }],
+      }),
+      token,
+    ).toBe(true);
+  }
+  // A suggestion that also changes letters is a real correction.
+  expect(
+    shouldIgnoreLanguageToolMatch("I want a cafee latte.", {
+      offset: 9,
+      length: 5,
+      message: "Possible spelling mistake found.",
+      rule: { issueType: "misspelling" },
+      replacements: [{ value: "café" }],
+    }),
+  ).toBe(false);
+});
+
+it("ignores suggestions that only append a parenthetical annotation", () => {
+  const text = "The ticket costs 5 pounds at the door.";
+  expect(
+    shouldIgnoreLanguageToolMatch(text, {
+      offset: text.indexOf("5 pounds"),
+      length: 8,
+      message: "Consider converting the unit.",
+      rule: { issueType: "style" },
+      replacements: [{ value: "5 pounds (2.27 kg)" }, { value: "5 pounds (2.27 kilogram)" }],
+    }),
+  ).toBe(true);
+  // A suggestion that actually changes the text is a real correction.
+  expect(
+    shouldIgnoreLanguageToolMatch(text, {
+      offset: text.indexOf("5 pounds"),
+      length: 8,
+      message: "Add a currency symbol.",
+      rule: { issueType: "typographical" },
+      replacements: [{ value: "5 pounds (GBP)" }, { value: "£5" }],
+    }),
+  ).toBe(false);
+});
+
+it("ignores wanna and kinda like gonna when flagged as informal", () => {
+  for (const word of ["gonna", "wanna", "kinda"]) {
+    expect(
+      shouldIgnoreLanguageToolMatch(`I ${word} go home.`, {
+        offset: 2,
+        length: word.length,
+        message: `The word ${word} is informal.`,
+        rule: { issueType: "style" },
+      }),
+      word,
+    ).toBe(true);
+  }
+});
+
+it("ignores a Capitalized name after a sentence end even with no suggestions at all", () => {
   const text = "We won. Benfica celebrated.";
   expect(
     shouldIgnoreLanguageToolMatch(text, {
       offset: text.indexOf("Benfica"),
       length: 7,
       message: "Possible spelling mistake found.",
-      rule: { issueType: "misspelling" },
+      rule: { issueType: "misspelling", category: { id: "TYPOS" } },
     }),
-  ).toBe(false);
+  ).toBe(true);
 });
 
 it("protects quoted names mid-sentence and lowercase typos beside them", () => {
@@ -108,14 +244,25 @@ it("protects quoted names mid-sentence and lowercase typos beside them", () => {
   ).toBe(false);
 });
 
-it("leaves all-caps and multi-word spans alone (the guard is for names only)", () => {
-  const caps = "We use CACHEFOO at work.";
+it("the shape guard is for misspellings only and leaves multi-word spans alone", () => {
+  // A multi-word misspelling span is not a name shape and keeps its flag.
+  const multi = "We recieved teh order form.";
   expect(
-    shouldIgnoreLanguageToolMatch(caps, {
-      offset: caps.indexOf("CACHEFOO"),
-      length: 8,
+    shouldIgnoreLanguageToolMatch(multi, {
+      offset: multi.indexOf("recieved teh"),
+      length: 12,
       message: "Possible spelling mistake found.",
       rule: { issueType: "misspelling" },
+    }),
+  ).toBe(false);
+  // Non-misspelling issue types on capitalized words are unaffected.
+  const grammar = "Benfica are playing good today.";
+  expect(
+    shouldIgnoreLanguageToolMatch(grammar, {
+      offset: grammar.indexOf("good"),
+      length: 4,
+      message: "Use the adverb 'well' after a verb.",
+      rule: { issueType: "grammar" },
     }),
   ).toBe(false);
 });

@@ -148,6 +148,18 @@ const AI_CACHE_MAX = 250;
  * Drop AI suggestions that fall inside quoted material, reference lists or
  * mentioned-as-word tokens. Exported so the composition is directly testable.
  */
+/**
+ * The its/it's class is owned deterministically (ITS_CONTRACTION_CONTEXT,
+ * precision-first curated contexts). The model layer misjudges possessive
+ * "Its legs were strong" as a contraction error often enough that its
+ * suggestions in this class are dropped wholesale.
+ */
+export function isItsItSSuggestion(original: string, replacements: string[]): boolean {
+  if (!/^(?:its|it's)$/i.test(original)) return false;
+  const other = original.toLowerCase() === "its" ? "it's" : "its";
+  return replacements.every((r) => r.toLowerCase() === other);
+}
+
 export function filterProtectedAiSuggestions(
   suggestions: Suggestion[],
   text: string,
@@ -370,6 +382,10 @@ export async function analyzeWithAI(params: {
     if (replacements.length === 0 && !raw.message) {
       continue;
     }
+
+    // The its/it's class is deterministic-only (precision-first); the model
+    // layer is dropped here (see isItsItSSuggestion).
+    if (isItsItSSuggestion(raw.original, replacements)) continue;
 
     const spanKey = `${resolved.start}:${resolved.end}:${category}`;
     if (seenSpans.has(spanKey)) continue;
