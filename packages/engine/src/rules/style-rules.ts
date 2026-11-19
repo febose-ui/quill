@@ -1145,6 +1145,16 @@ const STYLE_RULES: PatternRule[] = [
     replacements: (m) => [m[0] === "F" ? "Plans" : "plans"],
   },
 
+  {
+    id: "PRESENT_WITH_PAST_WHEN",
+    pattern: /\b(doesn't|don't)\s+(support|work|function|run|exist|allow|include|handle|recognize|accept|contain|provide|offer|feature)\b(?=[^.!?]{0,40}?\bwhen\s+(?:it|they|he|she)\s+(?:was|were)\b)/gi,
+    category: "correctness",
+    title: "Tense",
+    message: 'A present-tense verb cannot sit with "when it was" — use the past tense.',
+    explanation: 'The "when it was…" clause places the action in the past, so the main verb needs the past tense too ("didn\'t support when it was released").',
+    replacements: (m) => [m.replace(/\b(?:doesn't|don't)\b/i, (h) => (h[0] === "D" ? "Didn't" : "didn't"))],
+  },
+
   // ---- ENGAGEMENT ----
   {
     id: "WAS_RESPONSIBLE_FOR_MANAGING",

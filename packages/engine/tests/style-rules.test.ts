@@ -199,6 +199,8 @@ describe("Grammarly-grade style rules & calibrated scoring", () => {
       ["We must continue on with the trial next week.", "continue on with", "continue with"],
       // Confused whether.
       ["I can't decide weather to accept the offer.", "decide weather", "decide whether"],
+      // Present-tense capability verb with a past "when" clause.
+      ["The old API doesn't support streaming when it was first released.", "doesn't support", "didn't support"],
       // Proper-phrase capitalization.
       ["The study was funded by the national science foundation.", "national science foundation", "National Science Foundation"],
       // Disinterested/uninterested.
@@ -257,6 +259,11 @@ describe("Grammarly-grade style rules & calibrated scoring", () => {
       "The train leaves at 8:30 every morning.",          // correct time
       "If I were in their position, I would choose differently.", // subjunctive
       "A disinterested observer reviewed the results.",   // correct disinterested
+      // Present tense is right when the when-clause is an indirect question or
+      // a mental verb — the tense rule's verb whitelist must not fire.
+      "He doesn't remember when they were young.",
+      "The changelog doesn't mention when it was released.",
+      "The API doesn't state when it was deprecated.",
     ]) {
       expect(runStyleRules({ text }).filter((s) => s.source === "rules"), text).toEqual([]);
     }
