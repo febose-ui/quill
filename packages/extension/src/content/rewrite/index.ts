@@ -7,7 +7,7 @@ import type { ContentContext, ContentController } from "../context";
 import type { Offsets } from "../adapters/types";
 import { editableRoot } from "../adapters/fields";
 import { engine } from "../../shared/client";
-import { updateSettings, withStyleSample, goalsForHost, styleInstruction, type Settings } from "../../shared/settings";
+import { updateSettings, withStyleSample, goalsForHost, voiceInstruction, type Settings } from "../../shared/settings";
 import type { Quality, RewriteMode } from "../../shared/contract";
 import { FieldAccess, type Field } from "./fields";
 import { ReplyPanel, RewritePanel } from "./panel";
@@ -318,9 +318,10 @@ export function startRewrite(ctx: ContentContext): ContentController {
       singleLine,
       quality: ctx.settings.quality,
       goals: goalsForHost(ctx.settings, location.hostname),
-      styleInstruction: ctx.settings.styleSamples?.length
-        ? styleInstruction(ctx.settings.styleSamples)
-        : undefined,
+      styleInstruction: voiceInstruction(ctx.settings.voice, ctx.settings.styleSamples),
+      styleLabel: ctx.settings.voice === "academic" ? "Academic voice"
+        : ctx.settings.voice === "none" ? undefined
+        : "Human voice",
       onQuality: rememberQuality,
       replace: (result) => apply((_cur, loc) => ({
         start: loc.start, end: loc.end,
@@ -371,6 +372,7 @@ export function startRewrite(ctx: ContentContext): ContentController {
       sourceLabel: info.source === "gmail" && info.mode === "compose" ? "From this email" : SOURCE_LABEL[info.source],
       quality: ctx.settings.quality,
       goals: goalsForHost(ctx.settings, location.hostname),
+      styleInstruction: voiceInstruction(ctx.settings.voice, ctx.settings.styleSamples),
       onQuality: rememberQuality,
       insert,
       copy: copyText,
@@ -549,9 +551,7 @@ export function startRewrite(ctx: ContentContext): ContentController {
       singleLine,
       quality: ctx.settings.quality,
       goals: goalsForHost(ctx.settings, location.hostname),
-      styleInstruction: ctx.settings.styleSamples?.length
-        ? styleInstruction(ctx.settings.styleSamples)
-        : undefined,
+      styleInstruction: voiceInstruction(ctx.settings.voice, ctx.settings.styleSamples),
       autoMode: mode,
       onQuality: rememberQuality,
       replace: (result) => apply((_cur, loc) => ({

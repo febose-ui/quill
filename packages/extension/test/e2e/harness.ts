@@ -88,9 +88,10 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     if (!sw) sw = await context.waitForEvent("serviceworker");
     await sw.evaluate(async (url) => {
       // autoCorrect is off for e2e: the specs deliberately type misspellings
-      // and expect them to stay. The product default (on) is pinned by unit
-      // tests and exercised by test/e2e/autocorrect.spec.ts opting back in.
-      await chrome.storage.local.set({ settings: { engineUrl: url, autoCorrect: false } });
+      // and expect them to stay (test/e2e/autocorrect.spec.ts opts back in).
+      // voice is "none" so request bodies stay mode-pure (voice.spec.ts opts
+      // in and asserts the voice instruction end to end).
+      await chrome.storage.local.set({ settings: { engineUrl: url, autoCorrect: false, voice: "none" } });
     }, engine.url);
     if (engine.mock) {
       engine.mock.state.requests = [];

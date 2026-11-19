@@ -4,7 +4,7 @@ import type { PanelCommand } from "../../shared/messages";
 import { CATEGORY_META } from "../../shared/categories";
 import { CATEGORIES } from "../../shared/contract";
 import { engine } from "../../shared/client";
-import { getSettings, updateSettings, type Settings } from "../../shared/settings";
+import { getSettings, updateSettings, presetGoals, type Settings, type WritingVoice } from "../../shared/settings";
 import { countCharacters, countSentences, countWords, formatNumber, formatReadingTime, readabilityHint, readabilityLabel } from "../format";
 
 // ---------------------------------------------------------------- performance dials
@@ -301,6 +301,12 @@ export const GOALS: { [K in GoalKey]: { title: string; options: Opt<K>[] } } = {
 };
 const GOAL_KEYS: GoalKey[] = ["audience", "formality", "domain", "intent"];
 
+const VOICE_OPTIONS: { value: WritingVoice; label: string; help: string }[] = [
+  { value: "human", label: "Human", help: "Every rewrite and drafted reply sounds like a real person — plain, direct, varied rhythm, no AI cadence." },
+  { value: "academic", label: "Academic", help: "Essay-grade scholarly voice, and the checker turns academic too (expert audience, formal register, academic domain)." },
+  { value: "none", label: "Default", help: "No voice instruction — rewrites follow the mode and your goals alone." },
+];
+
 export function GoalsEditor({ settings }: { settings: Settings | null }) {
   const [local, setLocal] = useState<Goals | null>(settings?.goals ?? null);
   const [saved, setSaved] = useState(false);
@@ -320,6 +326,22 @@ export function GoalsEditor({ settings }: { settings: Settings | null }) {
     timer.current = setTimeout(() => setSaved(false), 1600);
   };
 
+  const chooseVoice = async (voice: WritingVoice) => {
+    if (!local || settings?.voice === voice) return;
+    // One click: the voice plus the goals it implies (intent is kept as chosen).
+    const snap = presetGoals(voice);
+    const goals = snap ? { ...local, ...snap } : local;
+    setLocal(goals);
+    const stored = await getSettings();
+    await updateSettings({
+      voice,
+      ...(snap ? { goals: { ...stored.goals, ...snap } } : {}),
+    });
+    setSaved(true);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setSaved(false), 1600);
+  };
+
   return (
     <section class="sp-section" aria-labelledby="sp-goals-h" data-testid="goals">
       <div class="sp-section-row">
@@ -329,7 +351,24 @@ export function GoalsEditor({ settings }: { settings: Settings | null }) {
       <p class="q-faint sp-section-blurb">Suggestions adapt to who you’re writing for and why.</p>
       {!local ? (
         <div class="sp-skel-lines"><span /><span /></div>
-      ) : GOAL_KEYS.map((k) => <GoalRow key={k} k={k} value={local[k]} onChoose={(v) => void choose(k, v)} />)}
+      ) : (
+        <>
+          <div class="sp-goal" data-goal="voice">
+            <div class="sp-goal-label" id="sp-goal-voice">Writing voice</div>
+            <div class="sp-seg" role="radiogroup" aria-labelledby="sp-goal-voice">
+              {VOICE_OPTIONS.map((o) => (
+                <button
+                  key={o.value} type="button" role="radio" aria-checked={(settings?.voice ?? "human") === o.value}
+                  tabIndex={(settings?.voice ?? "human") === o.value ? 0 : -1}
+                  class="sp-seg-btn" data-value={o.value} onClick={() => void chooseVoice(o.value)}
+                >{o.label}</button>
+              ))}
+            </div>
+            <p class="sp-goal-help q-faint">{VOICE_OPTIONS.find((o) => o.value === (settings?.voice ?? "human"))?.help}</p>
+          </div>
+          {GOAL_KEYS.map((k) => <GoalRow key={k} k={k} value={local[k]} onChoose={(v) => void choose(k, v)} />)}
+        </>
+      )}
     </section>
   );
 }

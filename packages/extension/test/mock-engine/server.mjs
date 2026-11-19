@@ -7,7 +7,7 @@ import http from "node:http";
 import { ruleSuggestions, fullCheck, rewrite, reply, explain, countWords, mockAiWriting } from "./rules.mjs";
 
 const CATS = ["correctness", "clarity", "engagement", "delivery"];
-const MODES = ["improve", "shorten", "expand", "summarize", "humanize", "formal", "casual", "confident", "friendly", "simplify", "custom"];
+const MODES = ["improve", "shorten", "expand", "summarize", "humanize", "academic", "formal", "casual", "confident", "friendly", "simplify", "custom"];
 const QUALITIES = ["fast", "best", "think"];
 
 /** 8-word normalized shingles, mirroring the engine's originality index. */

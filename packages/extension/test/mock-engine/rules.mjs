@@ -327,6 +327,16 @@ export function rewrite(text, mode, instruction) {
       out = `${t.trim()} (And honestly, that's the gist of it.)`;
       break;
     }
+    case "academic": {
+      // Deterministic stand-in: a formal scholarly register — no contractions,
+      // measured stance, formal framing.
+      const formal = Object.entries(CONTRACTIONS).reduce((t, [c, f]) => t.replace(new RegExp(`\\b${escapeRe(c)}\\b`, "gi"), f), applyAll(text))
+        .replace(/\bkinda\b/gi, "somewhat")
+        .replace(/\bstuff\b/gi, "material")
+        .replace(/\bshows\b/gi, "suggests");
+      out = `It is submitted that ${formal.replace(/\.\s*$/, "").toLowerCase()} This argument is consistent with the evidence presented.`;
+      break;
+    }
     case "expand": out = applyAll(text).replace(/\s*$/, "") + MODE_SUFFIX.expand; break;
     case "formal": out = Object.entries(CONTRACTIONS).reduce((t, [c, f]) => t.replace(new RegExp(`\\b${escapeRe(c)}\\b`, "gi"), f), applyAll(text)).replace(/\bhi\b/gi, "Dear colleague"); break;
     case "casual": out = Object.entries(CONTRACTIONS).reduce((t, [c, f]) => t.replace(new RegExp(`\\b${escapeRe(f)}\\b`, "g"), c), applyAll(text)); break;

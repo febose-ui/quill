@@ -3,6 +3,14 @@ import { DEFAULT_ENGINE_URL } from "./contract";
 
 export type Theme = "system" | "light" | "dark";
 
+/**
+ * The writing voice applied to every AI rewrite and drafted reply.
+ * "human" (the default) keeps Quill's output natural and human-sounding;
+ * "academic" writes in a rigorous scholarly register; "none" leaves
+ * rewrites to the mode and goals alone.
+ */
+export type WritingVoice = "human" | "academic" | "none";
+
 /** A saved canned phrase — the Grammarly "snippets" counterpart: insert it
  * from the side panel, or type `;shortcut` + space in any text field. */
 export type Snippet = {
@@ -31,6 +39,8 @@ export type Settings = {
   showRewrite: boolean;
   /** Auto-correct unambiguous common typos as you finish typing them. */
   autoCorrect?: boolean;
+  /** The writing voice applied to every AI rewrite and drafted reply. */
+  voice?: WritingVoice;
   /** Optional additive per-site goal overrides (e.g. casual tone on Slack/X). */
   siteProfiles?: Record<string, Partial<Goals>>;
   /** Short accepted rewrites used by "Sound like me". */
@@ -58,6 +68,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showBadge: true,
   showRewrite: true,
   autoCorrect: true,
+  voice: "human",
   siteProfiles: {},
   styleSamples: [],
   snippets: [],
@@ -116,6 +127,7 @@ export function normalizeSettings(raw: unknown): Settings {
     dictionary: Array.isArray(r.dictionary) ? r.dictionary : [],
     engineUrl: typeof r.engineUrl === "string" && r.engineUrl ? r.engineUrl.replace(/\/+$/, "") : DEFAULT_ENGINE_URL,
     autoCorrect: r.autoCorrect !== false,
+    voice: r.voice === "academic" || r.voice === "none" ? r.voice : "human",
     siteProfiles: r.siteProfiles && typeof r.siteProfiles === "object" && !Array.isArray(r.siteProfiles)
       ? r.siteProfiles
       : {},
@@ -134,6 +146,34 @@ export function goalsForHost(s: Pick<Settings, "goals" | "siteProfiles">, host: 
 
 /** Known chat/social hosts that default to a casual tone. */
 export const CASUAL_HOSTS = ["slack.com", "app.slack.com", "x.com", "twitter.com"];
+
+const HUMAN_VOICE_INSTRUCTION = [
+  "Write in a natural human voice, as a real person would: plain, direct wording; sentence lengths that vary naturally (mix short and long); contractions where a person would use them; concrete, specific phrasing.",
+  "Never sound like AI prose: no 'delve', 'pivotal', 'in today's world', 'it is important to note', 'not just about', 'whether you're', no em-dash overuse, no tidy three-part cadences, no immaculate impersonal polish.",
+  "Keep every fact, name and number exactly.",
+].join(" ");
+
+const ACADEMIC_VOICE_INSTRUCTION = [
+  "Write in a rigorous scholarly register, as in an academic essay or paper: precise, discipline-appropriate vocabulary; full formal sentences with no contractions, colloquialisms or chatty phrasing; an objective, measured stance with claims qualified exactly as the evidence warrants ('suggests', 'is consistent with' — never overclaiming); clear logical flow between sentences without mechanical connectives; disciplined first person only where it is standard.",
+  "Keep every fact, name, number and citation exactly as given. Never invent sources or details.",
+].join(" ");
+
+/** The instruction line every rewrite and drafted reply carries for a voice. */
+export function voiceInstruction(voice: WritingVoice | undefined, samples: readonly string[] = []): string | undefined {
+  const samplePart = samples.length ? styleInstruction(samples) : undefined;
+  if (voice === "academic") {
+    return samplePart ? `${ACADEMIC_VOICE_INSTRUCTION}\nAlso match my own writing from these samples:\n${samplePart}` : ACADEMIC_VOICE_INSTRUCTION;
+  }
+  if (voice === "none" || !voice) return samplePart;
+  return samplePart ? `${HUMAN_VOICE_INSTRUCTION}\nAlso match my own writing from these samples:\n${samplePart}` : HUMAN_VOICE_INSTRUCTION;
+}
+
+/** Goals a writing-voice preset snaps to (intent is kept as chosen). */
+export function presetGoals(voice: WritingVoice): Partial<Goals> | null {
+  if (voice === "academic") return { audience: "expert", formality: "formal", domain: "academic" };
+  if (voice === "human") return { audience: "general", formality: "neutral", domain: "general" };
+  return null;
+}
 
 /** Turn "Sound like me" into a concrete custom-rewrite instruction. */
 export function styleInstruction(samples: readonly string[] = []): string {

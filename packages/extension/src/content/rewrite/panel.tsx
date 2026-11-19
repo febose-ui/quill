@@ -237,6 +237,7 @@ export const MODES: { id: Exclude<RewriteMode, "custom">; label: string }[] = [
   { id: "expand", label: "Expand" },
   { id: "summarize", label: "Summarize" },
   { id: "humanize", label: "Sound human" },
+  { id: "academic", label: "Academic" },
   { id: "formal", label: "More formal" },
   { id: "casual", label: "More casual" },
   { id: "confident", label: "Confident" },
@@ -257,8 +258,10 @@ export type RewritePanelProps = {
   stream?: StreamFn;
   /** Start a mode immediately (full-text "Improve it"). */
   autoMode?: RewriteMode;
-  /** Instruction built from the user's accepted rewrites ("Sound like me"). */
+  /** The writing-voice instruction (voice + accepted-rewrite samples). */
   styleInstruction?: string;
+  /** Label for the style chip ("Human voice", "Academic voice", "Sound like me"). */
+  styleLabel?: string;
 };
 
 export function RewritePanel(p: RewritePanelProps) {
@@ -272,7 +275,15 @@ export function RewritePanel(p: RewritePanelProps) {
 
   const go = (mode: RewriteMode, instr?: string) => {
     setReq({ mode, instruction: instr });
-    start({ kind: "rewrite", body: { text: p.selected, mode, ...(instr ? { instruction: instr } : {}), goals: p.goals, quality } });
+    // The writing voice rides along on every rewrite; a custom instruction is
+    // combined with it (never duplicated, never replaced, never "undefined").
+    const voice = p.styleInstruction;
+    const instruction = !instr
+      ? voice
+      : !voice || instr === voice
+        ? instr
+        : `${instr}\n${voice}`;
+    start({ kind: "rewrite", body: { text: p.selected, mode, ...(instruction ? { instruction } : {}), goals: p.goals, quality } });
   };
   const pickQuality = (q: Quality) => { setQuality(q); p.onQuality(q); };
   const submitCustom = () => {
@@ -305,7 +316,7 @@ export function RewritePanel(p: RewritePanelProps) {
             {p.styleInstruction && (
               <button type="button" class="q-rw-chip q-rw-chip-style" data-mode="sound-like-me"
                 title={p.styleInstruction.slice(0, 240)}
-                onClick={() => go("custom", p.styleInstruction)}>Sound like me</button>
+                onClick={() => go("custom", p.styleInstruction)}>{p.styleLabel ?? "Sound like me"}</button>
             )}
           </div>
           <div class="q-rw-field">
@@ -348,6 +359,8 @@ export type ReplyPanelProps = {
   sourceLabel: string;
   quality: Quality;
   goals: Goals;
+  /** The writing-voice instruction, so drafted replies match the chosen voice. */
+  styleInstruction?: string;
   onQuality(q: Quality): void;
   insert(result: string): Promise<string | null>;
   copy(result: string): Promise<boolean>;
@@ -369,7 +382,7 @@ export function ReplyPanel(p: ReplyPanelProps) {
     const want = i.trim();
     if (!want) { setHint(true); intentRef.current?.focus(); return; }
     setSent(want);
-    start({ kind: "reply", body: { context: context.trim(), intent: want, goals: p.goals, quality } });
+    start({ kind: "reply", body: { context: context.trim(), intent: want, ...(p.styleInstruction ? { instruction: p.styleInstruction } : {}), goals: p.goals, quality } });
   };
   const pickQuality = (q: Quality) => { setQuality(q); p.onQuality(q); };
   const back = () => { reset(); setSent(null); requestAnimationFrame(() => intentRef.current?.focus()); };

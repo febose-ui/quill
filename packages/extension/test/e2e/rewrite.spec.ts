@@ -9,7 +9,7 @@ const PANEL = `${QUILL} .q-rw-panel`;
 const RESULT = `${PANEL} .q-rw-result`;
 
 const TA_TEXT = "I recieve teh package yesterday and it was very good. Second sentence stays the same.";
-const MODES = ["improve", "shorten", "expand", "summarize", "humanize", "formal", "casual", "confident", "friendly", "simplify"] as const;
+const MODES = ["improve", "shorten", "expand", "summarize", "humanize", "academic", "formal", "casual", "confident", "friendly", "simplify"] as const;
 
 /** Focus a field and select the first occurrence of `text` in it (value fields or a single text node in contenteditable). */
 async function selectText(page: Page, selector: string, text: string) {
@@ -130,7 +130,7 @@ test.describe("selection button", () => {
     expect(await page.locator("#inp").evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd])).toEqual([0, 40]);
     await page.mouse.up();
     await expect(page.locator(PANEL)).toBeVisible();
-    await expect(page.locator(`${PANEL} [data-mode]`)).toHaveCount(10);
+    await expect(page.locator(`${PANEL} [data-mode]`)).toHaveCount(11);
     await expect(page.locator(`${PANEL} .q-rw-instruction`)).toBeVisible();
   });
 

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   addToDictionary, DEFAULT_GOALS, DEFAULT_SETTINGS, getSettings, goalsForHost, hostOf, inDictionary, isSiteEnabled, normalizeSettings,
-  normalizeSnippets, onSettingsChanged, snippetShortcuts, styleInstruction, updateSettings, withStyleSample,
+  normalizeSnippets, onSettingsChanged, presetGoals, snippetShortcuts, styleInstruction, updateSettings, voiceInstruction, withStyleSample,
 } from "../../src/shared/settings";
 import { DEFAULT_ENGINE_URL } from "../../src/shared/contract";
 
@@ -37,6 +37,41 @@ describe("normalizeSettings", () => {
     expect(normalizeSettings({ autoCorrect: false }).autoCorrect).toBe(false);
     expect(normalizeSettings({ autoCorrect: true }).autoCorrect).toBe(true);
     expect(normalizeSettings({ autoCorrect: "nope" }).autoCorrect).toBe(true);
+  });
+});
+
+describe("writing voice", () => {
+  it("defaults to human; academic and none round-trip; junk falls back to human", () => {
+    expect(DEFAULT_SETTINGS.voice).toBe("human");
+    expect(normalizeSettings({}).voice).toBe("human");
+    expect(normalizeSettings({ voice: "academic" }).voice).toBe("academic");
+    expect(normalizeSettings({ voice: "none" }).voice).toBe("none");
+    expect(normalizeSettings({ voice: "robotic" }).voice).toBe("human");
+  });
+
+  it("voiceInstruction builds the instruction for every rewrite and reply", () => {
+    const human = voiceInstruction("human");
+    expect(human).toContain("natural human voice");
+    expect(human).toContain("no 'delve'");
+    const academic = voiceInstruction("academic");
+    expect(academic).toContain("scholarly register");
+    expect(academic).toContain("Never invent sources");
+    expect(voiceInstruction("none")).toBeUndefined();
+    expect(voiceInstruction(undefined)).toBeUndefined();
+  });
+
+  it("voiceInstruction combines the voice with the user's own samples", () => {
+    const samples = ["I ship small things weekly and I write like this."];
+    const out = voiceInstruction("academic", samples);
+    expect(out).toContain("scholarly register");
+    expect(out).toContain("I ship small things weekly");
+    expect(voiceInstruction("none", samples)).toContain("I ship small things weekly");
+  });
+
+  it("presetGoals snaps goals for each voice and keeps intent as chosen", () => {
+    expect(presetGoals("academic")).toEqual({ audience: "expert", formality: "formal", domain: "academic" });
+    expect(presetGoals("human")).toEqual({ audience: "general", formality: "neutral", domain: "general" });
+    expect(presetGoals("none")).toBeNull();
   });
 });
 

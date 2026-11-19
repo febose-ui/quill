@@ -136,10 +136,10 @@ export type CitationResult = { style: CitationStyle; bibliography: string; inTex
 export type CitationResponse = { citations: CitationResult[]; notes: string[] };
 
 export type RewriteMode =
-  | "improve" | "shorten" | "expand" | "summarize" | "humanize" | "formal" | "casual"
+  | "improve" | "shorten" | "expand" | "summarize" | "humanize" | "academic" | "formal" | "casual"
   | "confident" | "friendly" | "simplify" | "custom";
 export const REWRITE_MODES: readonly RewriteMode[] = [
-  "improve", "shorten", "expand", "summarize", "humanize", "formal", "casual", "confident", "friendly", "simplify", "custom",
+  "improve", "shorten", "expand", "summarize", "humanize", "academic", "formal", "casual", "confident", "friendly", "simplify", "custom",
 ] as const;
 
 export type HealthResponse = { ok: true; version: string; rules: boolean; ai: boolean };
