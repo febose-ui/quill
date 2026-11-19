@@ -306,7 +306,12 @@ export async function analyzeWithAI(params: {
     ],
     temperature: 0.15,
     maxTokens: params.modelOverride?.includes("xhigh") ? 4096 : 1000,
-    totalTimeoutMs: params.modelOverride ? 35_000 : 5500,
+    // The check is not a keystroke path: wait for the primary model's first
+    // token (the 2s interactive /rewrite deadline caused silent fallback to
+    // the weaker model on any warm-up hiccup — the measured run-to-run
+    // recall variance), and leave the fallback room inside the total budget.
+    ttftTimeoutMs: params.modelOverride ? 12_000 : 4_000,
+    totalTimeoutMs: params.modelOverride ? 35_000 : 12_000,
     signal: params.signal,
   });
 
@@ -386,6 +391,16 @@ export async function analyzeWithAI(params: {
     // The its/it's class is deterministic-only (precision-first); the model
     // layer is dropped here (see isItsItSSuggestion).
     if (isItsItSSuggestion(raw.original, replacements)) continue;
+    // The subjunctive ("If I were you…") is correct English; the model layer
+    // misreads it as an agreement error.
+    if (
+      /^were$/i.test(raw.original) &&
+      /(?:^|[.!?\n]\s*|,\s*)if\s+(?:i|he|she|it|we|they)\s+$/i.test(
+        text.slice(Math.max(0, resolved.start - 16), resolved.start),
+      )
+    ) {
+      continue;
+    }
 
     const spanKey = `${resolved.start}:${resolved.end}:${category}`;
     if (seenSpans.has(spanKey)) continue;

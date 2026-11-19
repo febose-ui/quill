@@ -162,6 +162,106 @@ describe("Grammarly-grade style rules & calibrated scoring", () => {
     expect(runStyleRules({ text: "Its legs were surprisingly strong for such a small creature." })).toEqual([]);
   });
 
+  it("catches the precision-safe recall classes the AI layer used to miss unstably", () => {
+    for (const [text, original, replacement] of [
+      // Greeting comma.
+      ["Hi Mark thanks for getting back to me.", "Hi Mark", "Hi Mark,"],
+      // Historical term capitalization.
+      ["The industrial revolution transformed British society.", "industrial revolution", "Industrial Revolution"],
+      // Tech-name capitalization.
+      ["We use python for all our data scripts.", "use python", "use Python"],
+      // Time colon.
+      ["The train leaves at 8;30 every morning.", "at 8;30", "at 8:30"],
+      // Lie/lay both directions.
+      ["He laid down for a nap after lunch.", "laid down for a nap", "lay down for a nap"],
+      ["Please lie the documents on my desk.", "lie the", "lay the"],
+      // Bored/boring.
+      ["The lecture was bored and everyone yawned.", "lecture was bored", "lecture was boring"],
+      // Complement/compliment.
+      ["I would like to complement the chef on the meal.", "complement the chef", "compliment the chef"],
+      // Infer/imply.
+      ["The results infer that the treatment worked.", "results infer", "results imply"],
+      // Insure/ensure.
+      ["We need to insure that the data is backed up.", "insure that", "ensure that"],
+      // Capable/compatible.
+      ["The new software is capable with older systems.", "capable with", "compatible with"],
+      // Indefinite pronoun agreement.
+      ["Everyone who applied were invited to interview.", "Everyone who applied were", "Everyone who applied was"],
+      // Past-time markers.
+      ["Yesterday I go to the museum with my sister.", "Yesterday I go", "Yesterday I went"],
+      ["The train will leave at 8:15 yesterday morning.", "will leave", "left"],
+      // Plural possessive.
+      ["The students books were left in the classroom.", "students books", "students' books"],
+      ["We visited my parents house over the weekend.", "parents house", "parents' house"],
+      // Wordiness.
+      ["The system was completely finished ahead of schedule.", "completely finished", "finished"],
+      ["The end result of the experiment was disappointing.", "end result", "result"],
+      ["We must continue on with the trial next week.", "continue on with", "continue with"],
+      // Confused whether.
+      ["I can't decide weather to accept the offer.", "decide weather", "decide whether"],
+      // Proper-phrase capitalization.
+      ["The study was funded by the national science foundation.", "national science foundation", "National Science Foundation"],
+      // Disinterested/uninterested.
+      ["I'm completely disinterested in that topic.", "disinterested in", "uninterested in"],
+      // Wordiness.
+      ["The future plans for the project are ambitious.", "future plans", "plans"],
+    ] as const) {
+      const hit = runStyleRules({ text }).find((s) => s.original === original);
+      expect(hit, `${text} -> ${original}`).toBeDefined();
+      expect(hit!.replacements[0], `${text} -> ${original}`).toBe(replacement);
+      expect(text.slice(hit!.start, hit!.end)).toBe(original);
+    }
+  });
+
+  it("flags a sentence boundary followed by a lowercase word, never after abbreviations", () => {
+    for (const [text, boundaryAt] of [
+      ["It was a cold, rainy day. and we decided to stay inside.", "day."],
+      ["I was tired. so I went home early.", "tired."],
+      ["Because the weather was bad. we cancelled the picnic.", "bad."],
+      ["Despite the heavy rain. the match continued.", "rain."],
+      ["Wow! that was close.", "Wow!"],
+    ] as const) {
+      const hit = runStyleRules({ text }).find((s) => s.title === "Sentence boundary");
+      expect(hit, text).toBeDefined();
+      expect(hit!.original).toBe(boundaryAt.slice(-1));
+      expect(hit!.replacements).toEqual([","]);
+      expect(text.slice(hit!.start, hit!.end)).toBe(boundaryAt.slice(-1));
+    }
+    // Abbreviation periods and decimals never end sentences.
+    for (const text of [
+      "Compare e.g. the two options before deciding.",
+      "We tried vs. the other approach last quarter.",
+      "Please bring pens, paper etc. and arrive early.",
+      "A. J. Kowalski arrived early.",
+      "The value is 3.14 in this configuration.",
+      "Dr. smith will see you now.",
+    ]) {
+      expect(runStyleRules({ text }).find((s) => s.title === "Sentence boundary"), text).toBeUndefined();
+    }
+  });
+
+  it("leaves the new recall rules silent on their correct counterparts (precision)", () => {
+    for (const text of [
+      "The wine complements the cheese on the board.",   // complement + on, no person
+      "I infer from the data that the trend is real.",    // the reader infers
+      "We insure the car against theft.",                 // actual insurance
+      "The children were bored by the long film.",        // people are bored
+      "I lay the documents on your desk every morning.",  // correct lay
+      "He lay down for a nap after lunch.",               // correct lie, past
+      "Everyone who applied was invited to interview.",   // correct agreement
+      "Yesterday I went to the museum with my sister.",   // correct past
+      "The train left at 8:15 yesterday morning.",        // correct past
+      "The students' books were left in the classroom.",  // correct possessive
+      "The software is compatible with older systems.",   // correct word
+      "We use Python for all our data scripts.",          // correct capitalization
+      "The train leaves at 8:30 every morning.",          // correct time
+      "If I were in their position, I would choose differently.", // subjunctive
+      "A disinterested observer reviewed the results.",   // correct disinterested
+    ]) {
+      expect(runStyleRules({ text }).filter((s) => s.source === "rules"), text).toEqual([]);
+    }
+  });
+
   it("leaves all 44 already-correct casual/slang/code/non-native texts alone (no false alarms)", () => {
     expect(CLEAN_NEGATIVE_CONTROLS.length).toBeGreaterThanOrEqual(40);
     const offenders: string[] = [];

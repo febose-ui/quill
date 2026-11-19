@@ -146,6 +146,9 @@ export async function deepScanAiWriting(text: string): Promise<AiScanResponse> {
               ],
         temperature: attempt === 0 ? 0.1 : 0,
         maxTokens: 320,
+        // A button-triggered scan can wait for the primary model's first
+        // token instead of silently degrading on a warm-up hiccup.
+        ttftTimeoutMs: 8_000,
         totalTimeoutMs: 20_000,
       });
       const parsed = parseJudge(res.text);

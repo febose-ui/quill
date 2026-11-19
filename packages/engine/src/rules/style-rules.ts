@@ -233,7 +233,7 @@ const STYLE_RULES: PatternRule[] = [
   },
   {
     id: "CONFUSED_WEATHER_WHETHER",
-    pattern: /\b(confirm|asked|wonder|wondering|know|check|see|unsure)\s+weather\b/gi,
+    pattern: /\b(confirm|asked|wonder|wondering|know|check|see|unsure|decide|decided|deciding|debate|debating|doubt|doubted|determine|determined|figure|figured|question|depends|depending|ask|asks)\s+weather\b/gi,
     category: "correctness",
     title: "Commonly confused word",
     message: 'Use "whether" to introduce alternatives or indirect questions.',
@@ -520,7 +520,7 @@ const STYLE_RULES: PatternRule[] = [
   },
   {
     id: "THERE_THEIR_POSSESSIVE",
-    pattern: /\bthere\s+(ranking|models|team|system|approach|data|results|strategy|policy|efforts)\b/gi,
+    pattern: /\bthere\s+(ranking|models|team|system|approach|data|results|strategy|policy|efforts|bags|keys|coats|shoes|books|lunches|phones|laptops|things|stuff|homework|umbrellas|suitcases|backpacks)\b/gi,
     category: "correctness",
     title: "Commonly confused word",
     message: 'Use the possessive "their" before a noun.',
@@ -927,6 +927,224 @@ const STYLE_RULES: PatternRule[] = [
     replacements: (_m, [reason]) => [`the reason ${reason} is that`],
   },
 
+  // ---- PRECISION-SAFE RECALL RULES (2026-11-19) ----
+  // Each rule is context-anchored so it only fires where the wrong reading is
+  // the only sensible one. Regression: tests/style-rules.test.ts + the frozen
+  // clean controls.
+
+  {
+    id: "GREETING_NAME_COMMA",
+    pattern: /(^|\n)(Hi|Hey|Hello|Dear)\s+([A-Z][a-z]+)(?=\s+[a-z])/g,
+    category: "correctness",
+    title: "Punctuation",
+    message: 'Put a comma after the name in a greeting.',
+    explanation: 'A greeting like "Hi Mark," needs a comma before the sentence continues.',
+    replacements: (_m, [lead, greet, name]) => [`${lead}${greet} ${name},`],
+  },
+  {
+    id: "HISTORICAL_TERM_CAPITALIZED",
+    pattern: /\bindustrial revolution\b/g,
+    category: "correctness",
+    title: "Capitalisation",
+    message: 'Capitalize "Industrial Revolution" — it is a named historical period.',
+    explanation: 'Named historical periods and events take capital letters, like "the Renaissance".',
+    replacements: () => ["Industrial Revolution"],
+  },
+  {
+    id: "TECH_PYTHON_CAPITALIZED",
+    pattern: /\b(?:use|uses|used|using|write|writes|wrote|written|writing|run|runs|ran|running|install|installs|installed|installing|prefer|prefers|built|build|building|love|loves)\s+python\b|\bpython\s+(?:script|scripts|code|package|packages|library|libraries|module|modules|app|apps|program|programs|project|projects|file|files|developer|developers)\b/g,
+    category: "correctness",
+    title: "Capitalisation",
+    message: 'Capitalize "Python" when it names the programming language.',
+    explanation: 'Programming-language names are proper nouns: Python, JavaScript, Rust.',
+    replacements: (m) => [m.replace(/\bpython\b/, "Python")],
+  },
+  {
+    id: "TIME_SEMICOLON_TO_COLON",
+    pattern: /\b(?:at|by|before|after|from|until|around)\s+(\d{1,2});(\d{2})\b/gi,
+    category: "correctness",
+    title: "Punctuation",
+    message: "Times use a colon: “8:30”, not “8;30”.",
+    explanation: 'A semicolon never separates hours from minutes; use a colon in times.',
+    replacements: (m) => [m.replace(";", ":")],
+  },
+  {
+    id: "LAID_DOWN_INTRANSITIVE",
+    pattern: /\b(laid|layed)\s+down\s+(?:for a nap|to sleep|to rest|for the night|in bed|on the bed|on the couch|after lunch|after work)\b/gi,
+    category: "correctness",
+    title: "Lie vs. lay",
+    message: 'Use "lay down" (the past of "lie") when nobody is laying anything down.',
+    explanation: '"Lie" needs no object ("he lay down"); "lay" places something ("she laid the book down").',
+    replacements: (m) => [m.replace(/^(laid|layed)/i, (v) => (v[0] === "L" ? "Lay" : "lay"))],
+  },
+  {
+    id: "LIE_TRANSITIVE_OBJECT",
+    pattern: /\blie(s)?\s+(the|a|an|my|your|his|her|their|our|its|this|that|these|those)\b/gi,
+    category: "correctness",
+    title: "Lie vs. lay",
+    message: 'Use "lay" before a thing being placed: "lay the documents".',
+    explanation: '"Lie" takes no object; "lay" does — "lie down" but "lay the book down".',
+    replacements: (m) => [m.replace(/^lie(s)?/i, (_v, s: string) => (m[0] === "L" ? `Lay${s ? "s" : ""}` : `lay${s ? "s" : ""}`))],
+  },
+  {
+    id: "SUBJECT_WAS_BORED",
+    pattern: /\b(lecture|film|movie|talk|presentation|class|lesson|book|novel|game|show|meeting|speech|documentary|article|story|play|exhibit|tour|match|concert)\s+was\s+bored\b/gi,
+    category: "correctness",
+    title: "Bored vs. boring",
+    message: 'Things are "boring"; only people get "bored".',
+    explanation: 'Use "-ed" feelings for people ("I was bored") and "-ing" causes for things ("the lecture was boring").',
+    replacements: (m) => [m.replace(/\bbored\b/i, "boring")],
+  },
+  {
+    id: "COMPLEMENT_PERSON_ON",
+    pattern: /\bcomplement(s|ed|ing)?\s+(?:him|her|them|you|the (?:chef|cook|host|hostess|team|staff|manager|barista|author|writer|speaker|doctor|teacher|player))\b(?=[^.!?]{0,40}?\bon\b)/gi,
+    category: "correctness",
+    title: "Complement vs. compliment",
+    message: 'Use "compliment" when you praise someone ("compliment the chef on the meal").',
+    explanation: '"Compliment" is praise; "complement" completes or goes well with something.',
+    replacements: (m) => [m.replace(/^complement/i, (h: string) => (h[0] === "C" ? "Compliment" : "compliment"))],
+  },
+  {
+    id: "RESULTS_INFER",
+    pattern: /\b(results?|data|findings?|evidence|study|studies|analysis|survey|experiments?)\s+infer(s|red)?\b/gi,
+    category: "correctness",
+    title: "Infer vs. imply",
+    message: 'Evidence "implies"; a reader "infers". Use "imply" here.',
+    explanation: 'The source implies or suggests; the person reading it infers the conclusion.',
+    replacements: (m) => [m.replace(/infer(s|red)?$/i, (_v: string, suf: string) => (suf === "s" ? "implies" : suf === "red" ? "implied" : "imply"))],
+  },
+  {
+    id: "INSURE_CLAUSE",
+    pattern: /\binsure(s)?\s+that\b|\binsure(s)?\s+(?:the|our|their|his|her|its|this|these|a|an)\s+[\w-]+\s+(?:is|are|was|were|be|been|gets?|remains?|stays?|becomes?)\b/gi,
+    category: "correctness",
+    title: "Insure vs. ensure",
+    message: 'Use "ensure" (make sure); "insure" is only for insurance policies.',
+    explanation: '"Ensure" means make certain; "insure" means cover with an insurance policy.',
+    replacements: (m) => [m.replace(/^insure/i, (h: string) => (h[0] === "I" ? "Ensure" : "ensure"))],
+  },
+  {
+    id: "CAPABLE_WITH",
+    pattern: /\bcapable with\b/gi,
+    category: "correctness",
+    title: "Capable vs. compatible",
+    message: 'Use "compatible with" — software works with other software.',
+    explanation: 'People are "capable of" doing things; systems are "compatible with" each other.',
+    replacements: () => ["compatible with"],
+  },
+  {
+    id: "INDEFINITE_PRONOUN_WERE",
+    pattern: /\b(everyone|everybody|anyone|anybody|nobody|no one|someone|somebody)\b(?:\s+(?:who|that|whom|which)\b[^.!?]{0,50}?)?\s+were\b/gi,
+    category: "correctness",
+    title: "Subject-verb agreement",
+    message: 'Indefinite pronouns ("everyone", "nobody") take a singular verb: "was".',
+    explanation: '"Everyone", "everybody", "anyone" and "nobody" are singular, so they take "was", not "were".',
+    replacements: (m) => [m.replace(/\bwere\b/i, (w) => (w === "Were" ? "Was" : "was"))],
+  },
+  {
+    id: "PAST_MARKER_PRESENT_TENSE",
+    pattern: /\b(yesterday|last (?:night|week|month|year|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|\d+ (?:days?|weeks?|months?|years?) ago)\b[^.!?]{0,40}?\bI (go|see|eat|take|get|buy|visit|meet|call|write|watch|drive|run|walk|send|make|do|find|think|have)\b/gi,
+    category: "correctness",
+    title: "Tense",
+    message: "A past-time marker needs a past-tense verb.",
+    explanation: 'With "yesterday" or "last week", use the past tense: "Yesterday I went…".',
+    replacements: (m, [, verb]) => {
+      const PAST: Record<string, string> = {
+        go: "went", see: "saw", eat: "ate", take: "took", get: "got", buy: "bought",
+        visit: "visited", meet: "met", call: "called", write: "wrote", watch: "watched",
+        drive: "drove", run: "ran", walk: "walked", send: "sent", make: "made", do: "did",
+        find: "found", think: "thought", have: "had",
+      };
+      const past = PAST[verb.toLowerCase()] ?? verb.toLowerCase();
+      return [m.replace(/\b\w+$/, past)];
+    },
+  },
+  {
+    id: "FUTURE_WITH_PAST_MARKER",
+    pattern: /\bwill (leave|go|arrive|depart|start|begin|see|meet|come|attend|open|close|finish|land)\b(?=[^.!?]{0,50}?\byesterday\b)/gi,
+    category: "correctness",
+    title: "Tense",
+    message: '"Yesterday" needs the past tense, not "will".',
+    explanation: 'A future verb cannot sit with a past-time marker like "yesterday".',
+    replacements: (m, [verb]) => {
+      const PAST: Record<string, string> = {
+        leave: "left", go: "went", arrive: "arrived", depart: "departed", start: "started",
+        begin: "began", see: "saw", meet: "met", come: "came", attend: "attended",
+        open: "opened", close: "closed", finish: "finished", land: "landed",
+      };
+      const past = PAST[verb.toLowerCase()] ?? verb.toLowerCase();
+      return [m[0] === "W" ? past.charAt(0).toUpperCase() + past.slice(1) : past];
+    },
+  },
+  {
+    id: "PLURAL_POSSESSIVE_MISSING",
+    pattern: /\b(students|boys|girls|parents|teachers|players|workers|members|neighbours|neighbors|kids|fans|children)\s+(books|bikes|bags|backpacks|coats|jackets|lockers|house|home|houses|cars|desks|rooms|uniforms|shoes|boots|phones|laptops|toys|clothes|bottles|keys|wallets|lunchboxes|union|rights|committee|bus|buses|schedule|roster|team|side|seats|club)\b/g,
+    category: "correctness",
+    title: "Missing possessive",
+    message: "Use a possessive apostrophe: “the students’ books”.",
+    explanation: "When one plural noun owns another noun, add an apostrophe (after the s).",
+    replacements: (m) => {
+      const parts = m.split(/\s+/);
+      const plural = parts[0]!;
+      const rest = parts.slice(1).join(" ");
+      return [`${plural}${plural.endsWith("s") ? "'" : "'s"} ${rest}`];
+    },
+  },
+  {
+    id: "REDUNDANT_ABSOLUTE",
+    pattern: /\b(?:completely|totally|absolutely|utterly)\s+(finished|destroyed|eliminated|demolished|annihilated|consumed|wiped out|crushed)\b/gi,
+    category: "clarity",
+    title: "Redundant phrasing",
+    message: "These words are already absolute — drop the intensifier.",
+    explanation: '"Finished" and "destroyed" cannot be more or less; the modifier adds nothing.',
+    replacements: (m) => [m.replace(/^\s*(?:completely|totally|absolutely|utterly)\s+/i, "")],
+  },
+  {
+    id: "END_RESULT_WORDY",
+    pattern: /\bend result\b/gi,
+    category: "clarity",
+    title: "Wordy phrase",
+    message: 'A result is already an end — just "result" (or "outcome").',
+    explanation: '"End result" doubles up; "result" says it in one word.',
+    replacements: (m) => [m[0] === "E" ? "Result" : "result", m[0] === "E" ? "Outcome" : "outcome"],
+  },
+  {
+    id: "CONTINUE_ON_WORDY",
+    pattern: /\bcontinue on (with|to|the|his|her|our|their|my|its|your)\b/gi,
+    category: "clarity",
+    title: "Wordy phrase",
+    message: '"Continue" already carries "on" — drop the "on".',
+    explanation: '"Continue on with" says the same as "continue with" in one word less.',
+    replacements: (m) => [m.replace(/\s+on\b/i, "")],
+  },
+
+  {
+    id: "PROPER_PHRASE_CAPITALIZED",
+    pattern: /\b(?:united states|united kingdom|united nations|european union|world health organization|national science foundation|world war i|world war ii|civil rights movement|supreme court|magna carta|bill of rights|central intelligence agency|federal bureau of investigation|internal revenue service)\b/g,
+    category: "correctness",
+    title: "Capitalisation",
+    message: "Capitalize this proper name — it names a specific institution, document or event.",
+    explanation: "Names of institutions, documents and events are proper nouns and take capital letters.",
+    replacements: (m) => [m.replace(/\b[a-z]/g, (c) => c.toUpperCase()).replace(/\bOf\b/g, "of").replace(/\bBy\b/g, "by").replace(/\bThe\b/g, "the")],
+  },
+  {
+    id: "DISINTERESTED_IN",
+    pattern: /\bdisinterested in\b/gi,
+    category: "correctness",
+    title: "Disinterested vs. uninterested",
+    message: 'Use "uninterested" for not interested; "disinterested" means impartial.',
+    explanation: 'A judge is disinterested (impartial); a bored student is uninterested (not interested).',
+    replacements: (m) => [m.replace(/^disinterested/i, (h) => (h[0] === "D" ? "Uninterested" : "uninterested"))],
+  },
+  {
+    id: "FUTURE_PLANS_WORDY",
+    pattern: /\bfuture plans\b/gi,
+    category: "clarity",
+    title: "Wordy phrase",
+    message: 'Plans are already for the future — just "plans".',
+    explanation: '"Future plans" doubles up; "plans" says it in one word.',
+    replacements: (m) => [m[0] === "F" ? "Plans" : "plans"],
+  },
+
   // ---- ENGAGEMENT ----
   {
     id: "WAS_RESPONSIBLE_FOR_MANAGING",
@@ -1234,6 +1452,57 @@ const REPETITION_FILLER_WORDS = new Set([
 ]);
 
 /**
+ * A period/exclamation/question mark followed by a lowercase word can never
+ * be right: either the boundary should be a comma, or the next word should
+ * be capitalized. Abbreviation periods ("e.g. the", "etc. and", initials,
+ * month abbreviations) and decimals are deliberately excluded.
+ */
+const BOUNDARY_ABBREVIATIONS = new Set([
+  "e", "g", "i", "etc", "vs", "al", "dr", "mr", "mrs", "ms", "st", "jr", "sr",
+  "approx", "fig", "inc", "ltd", "co", "dept", "univ", "prof", "sen", "rep",
+  "gov", "no", "vol", "pp", "op", "ed", "rev", "hon", "gen", "col", "sgt",
+  "lt", "capt", "esq", "ph", "md", "ba", "ma", "u", "s", "a",
+  "jan", "feb", "mar", "apr", "jun", "jul", "aug", "sep", "sept", "oct",
+  "nov", "dec",
+]);
+
+function findSentenceBoundaryErrors(
+  text: string,
+  protectedRanges: Array<[number, number]>,
+): Suggestion[] {
+  const out: Suggestion[] = [];
+  const re = /([a-z])[.!?]( |\t)+([a-z])/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text)) !== null) {
+    const boundaryStart = m.index + 1;
+    const boundaryEnd = boundaryStart + 1;
+    const boundaryChar = text[boundaryStart]!;
+    if (isProtected(boundaryStart, boundaryEnd, protectedRanges)) continue;
+    // What word ends at the boundary? Initials ("J. K.") and abbreviation
+    // stems ("e.g.", "etc.") do not end sentences. The slice includes the
+    // matched letter — the word's last character.
+    let w = m.index;
+    while (w >= 0 && /[a-z]/i.test(text[w]!)) w--;
+    const token = text.slice(w + 1, m.index + 1).toLowerCase();
+    if (token.length <= 1 || BOUNDARY_ABBREVIATIONS.has(token)) continue;
+    out.push({
+      id: suggestionId(boundaryStart, boundaryEnd, boundaryChar, ","),
+      start: boundaryStart,
+      end: boundaryEnd,
+      original: boundaryChar,
+      replacements: [","],
+      category: "correctness",
+      title: "Sentence boundary",
+      message: "A sentence cannot start with a lowercase word — use a comma here, or capitalize the next word.",
+      explanation:
+        'A period, "!" or "?" followed by a lowercase word is never right: either the clauses belong together with a comma, or the new sentence needs a capital letter.',
+      source: "rules",
+    });
+  }
+  return out;
+}
+
+/**
  * Detects repeated content words within close proximity inside the same paragraph
  * (skipping protected code/quote spans and dictionary entries).
  */
@@ -1367,6 +1636,14 @@ export function runStyleRules(params: {
     if (!seenSpans.has(spanKey)) {
       seenSpans.add(spanKey);
       suggestions.push(starter);
+    }
+  }
+
+  for (const boundary of findSentenceBoundaryErrors(text, protectedRanges)) {
+    const spanKey = `${boundary.start}:${boundary.end}`;
+    if (!seenSpans.has(spanKey)) {
+      seenSpans.add(spanKey);
+      suggestions.push(boundary);
     }
   }
 
