@@ -40,6 +40,7 @@ export type RewriteMode =
   | "expand"
   | "summarize"
   | "humanize"
+  | "academic"
   | "formal"
   | "casual"
   | "confident"
@@ -117,6 +118,8 @@ export type RewriteRequest = {
 export type ReplyRequest = {
   context: string;
   intent: string;
+  /** Additive (2026-11-19): the writing-voice instruction, applied to drafted replies. */
+  instruction?: string;
   goals?: Goals;
   quality?: Quality;
 };
@@ -285,6 +288,7 @@ export const REWRITE_MODES: readonly RewriteMode[] = [
   "expand",
   "summarize",
   "humanize",
+  "academic",
   "formal",
   "casual",
   "confident",

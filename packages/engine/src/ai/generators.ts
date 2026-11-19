@@ -18,6 +18,8 @@ const MODE_INSTRUCTIONS: Record<RewriteMode, string> = {
     "Produce a much shorter summary that keeps the key facts, decisions and names. Keep the author's voice; write flowing prose or short bullets only if the original is a list. Never invent details.",
   humanize:
     "Rewrite so it reads like a real person wrote it: vary sentence lengths dramatically (mix fragments with longer sentences), use contractions naturally, add concrete specifics and a human voice, cut stock phrases like 'delve', 'pivotal', 'in today's world', 'not just about', em-dash overuse, and tidy three-part cadences. Keep every fact, name and number exactly.",
+  academic:
+    "Rewrite in a rigorous scholarly register suitable for an academic essay or paper: precise, discipline-appropriate vocabulary; full formal sentences with no contractions, colloquialisms or chatty phrasing; an objective, measured stance with claims qualified exactly as the evidence warrants ('suggests', 'is consistent with' — never overclaiming); clear logical flow between sentences without mechanical connectives; and disciplined first person only where it is standard ('I argue', 'we examine'). Keep every fact, name, number and citation exactly as given, and never invent sources or details.",
   formal:
     "Rewrite in a polished, formal register suitable for executive, academic, or official communication.",
   casual:
@@ -84,15 +86,20 @@ export async function streamRewrite(params: {
 export async function streamReply(params: {
   context: string;
   intent: string;
+  /** Additive: the writing-voice instruction, applied to drafted replies. */
+  instruction?: string;
   goals?: Goals;
   quality?: Quality;
   signal?: AbortSignal;
   onDelta: (delta: string) => void;
 }): Promise<{ model: string; fellBack: boolean }> {
+  const voiceLine = params.instruction?.trim()
+    ? `\nAdditional instruction: ${params.instruction.trim()}`
+    : "";
   const system = [
     "You are Quill, an expert writing assistant drafting a reply on the user's behalf.",
     formatGoals(params.goals),
-    "Write a natural, ready-to-send reply that fulfills the user's intent and fits the context.",
+    "Write a natural, ready-to-send reply that fulfills the user's intent and fits the context." + voiceLine,
     "Return ONLY the reply text itself—no preamble, no explanations, and no surrounding quotes.",
   ].join("\n");
 
