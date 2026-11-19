@@ -528,11 +528,16 @@ export class QuillEngineServer {
         }
         const goals = parseGoals(body.goals);
         const quality = parseQuality(body.quality);
+        const instruction =
+          typeof body.instruction === "string" && body.instruction.trim()
+            ? body.instruction
+            : undefined;
 
         await this.handleSseStream(res, async (signal, sendDelta) => {
           await streamReply({
             context: body.context as string,
             intent: body.intent as string,
+            ...(instruction ? { instruction } : {}),
             goals,
             quality,
             signal,
