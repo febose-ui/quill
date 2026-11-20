@@ -414,7 +414,7 @@ export class RulesChecker {
         ? ` last stderr: ${this.ltStderrTail.replace(/\s+/g, " ").slice(-300)}`
         : "";
       console.error(
-        `[quill-engine] LanguageTool exited (code=${code} signal=${exitSignal}); it restarts on the next check.${reason}`,
+        `[quill-engine] ${new Date().toISOString()} LanguageTool exited (code=${code} signal=${exitSignal}); it restarts on the next check.${reason}`,
       );
       this.healthGate.invalidate();
       if (this.proc === proc) {

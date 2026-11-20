@@ -263,7 +263,10 @@ test.describe("options", () => {
     await expect(page.getByTestId("toast")).toContainText("Imported 2 new snippets");
     await expect(count).toHaveText("3 snippets");
     await expect
-      .poll(async () => (await ext.getSettings()).snippets?.map((s) => ({ name: s.name, text: s.text, shortcut: s.shortcut })))
+      .poll(async () =>
+        (await ext.getSettings()).snippets?.map((s: { name: string; text: string; shortcut?: string }) =>
+          ({ name: s.name, text: s.text, shortcut: s.shortcut })),
+      )
       .toEqual([
         { name: "Email signoff", text: "Best,\nAlex from Quill", shortcut: "signoff" },
         { name: "Home address", text: "42 Example Street\n\nExampleton, EX 1", shortcut: "addr" },
