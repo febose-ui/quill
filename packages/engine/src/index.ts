@@ -1,4 +1,5 @@
 import { SERVER_CONFIG } from "./config.js";
+import { warmProxyHealth } from "./ai/warmup.js";
 import { OriginalityStore } from "./originality/index.js";
 import { RulesChecker } from "./rules/languagetool.js";
 import { QuillEngineServer, shutdownSharedAgents } from "./server.js";
@@ -20,6 +21,8 @@ async function main() {
   console.log(
     `[quill-engine] Listening on http://${addr.host}:${addr.port}`,
   );
+
+  void warmProxyHealth();
 
   let shuttingDown = false;
   const shutdown = async (signal: string) => {
