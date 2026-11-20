@@ -40,16 +40,28 @@ export function startSynonyms(ctx: ContentContext): ContentController {
 
   /** A dblclick landed inside a managed field: maybe show the synonym menu. */
   function maybeShow(e: MouseEvent): void {
-    if (destroyed || !ctx.active) return;
+    if (destroyed) return;
     // Never react to clicks inside Quill's own UI.
     if (e.composedPath().some((n) => n instanceof Element && n.tagName === "QUILL-ROOT")) return;
+    // A fresh dblclick is a new intent: any open menu must not survive it,
+    // even when this dblclick resolves to nothing (observed as a rare flake
+    // under suite load where the previous menu lingered through the retry
+    // ladder). Known words re-open immediately via open().
+    if (!ctx.active) { close(); return; }
 
     const session = ctx.sessionFor(e.target instanceof Element ? e.target : null);
     if (!session) { close(); return; }
+    close();
 
     // The browser's native dblclick selects the word; read it back through
-    // the adapter (one retry on the next tick for editors that update late).
+    // the adapter (one retry ladder for editors that update late). The
+    // model is re-read first: a programmatic value change (fill, a page
+    // script setting .value) fires no input event, so adapter.text can lag
+    // the live DOM — and offsets from the live selection would then slice
+    // the wrong word out of the stale model. read() is cheap; it runs on
+    // every input event anyway.
     const read = (): Offsets | null => {
+      session.adapter.read();
       const sel = session.adapter.getSelection();
       if (!sel || sel.end - sel.start < 2 || sel.end - sel.start > 40) return null;
       return sel;

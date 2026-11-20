@@ -658,4 +658,34 @@ test.describe("double-click synonyms", () => {
     await page.waitForTimeout(150);
     await expect(page.locator(`${QUILL} .q-syn`)).toHaveCount(0);
   });
+
+  test("a stale field model never opens a menu for the wrong word", async ({ page, fixture }) => {
+    // A programmatic value change fires no input event, so the adapter's
+    // cached text lags the live DOM. The dblclick offsets come from the
+    // live selection; slicing the stale model with them used to open a
+    // bogus menu for whatever happened to sit at those offsets in the OLD
+    // text ("thought" here, which the thesaurus knows via "think").
+    await page.goto(fixture("basic.html"));
+    await typeInto(page, "#ta", "The ideas were good.");
+    await dblclickWord(page, "#ta", "ideas");
+    const menu = page.locator(`${QUILL} .q-syn`);
+    await expect(menu).toBeVisible();
+    await menu.locator(".q-syn-item").first().click();
+    await expect(page.locator("#ta")).toHaveValue("The thoughts were good.");
+
+    // Stale-model repro: set .value directly, select "zorblat", dblclick.
+    await page.locator("#ta").evaluate((el) => {
+      const ta = el as HTMLTextAreaElement;
+      ta.value = "The zorblat was odd.";
+      const idx = ta.value.indexOf("zorblat");
+      ta.focus();
+      ta.setSelectionRange(idx, idx + "zorblat".length);
+      ta.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true, composed: true }));
+    });
+    await page.waitForTimeout(150);
+    // With the stale model, offsets 4..11 sliced "thought" and a menu
+    // appeared; the adapter re-read must win and no menu may open.
+    await expect(page.locator(`${QUILL} .q-syn`)).toHaveCount(0);
+    await expect(page.locator("#ta")).toHaveValue("The zorblat was odd.");
+  });
 });
