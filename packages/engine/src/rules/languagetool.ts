@@ -12,6 +12,7 @@ import {
   type ParagraphDiff,
 } from "../utils/incremental-check.js";
 import { HealthGate, LruCache } from "../utils/perf-cache.js";
+import { buildLtRequests } from "../utils/lt-chunk.js";
 import {
   isInDictionary,
   splitParagraphs,
@@ -647,60 +648,68 @@ export class RulesChecker {
     const result = new Map<number, RelativeSuggestion[]>();
     if (batchParas.length === 0) return result;
 
-    if (batchParas.length === 1) {
-      const p = batchParas[0];
-      const matches = await this.queryLanguageTool(p.text, language, signal);
-      const rel = this.toRelativeSuggestions(p.text, matches);
-      this.setParaCache(`${language}:${sha256(p.text)}`, rel);
-      result.set(p.index, rel);
-      return result;
-    }
-
-    // Join paragraphs with "\n\n" and record each paragraph's span within the batch
-    const sep = "\n\n";
-    let joined = "";
-    const ranges: Array<{
-      para: TextParagraph;
-      relStart: number;
-      relEnd: number;
-    }> = [];
-    for (let i = 0; i < batchParas.length; i++) {
-      const p = batchParas[i];
-      if (i > 0) joined += sep;
-      const relStart = joined.length;
-      joined += p.text;
-      const relEnd = joined.length;
-      ranges.push({ para: p, relStart, relEnd });
-    }
-
-    const matches = await this.queryLanguageTool(joined, language, signal);
-
-    // Initialize empty arrays for every paragraph in the batch
-    for (const r of ranges) {
-      result.set(r.para.index, []);
-    }
-
-    for (const m of matches) {
-      const mEnd = m.offset + m.length;
-      const owner = ranges.find(
-        (r) => m.offset >= r.relStart && mEnd <= r.relEnd,
-      );
-      if (!owner) continue;
-      const localMatch: LtMatch = {
-        ...m,
-        offset: m.offset - owner.relStart,
-      };
-      const converted = this.toRelativeSuggestions(owner.para.text, [
-        localMatch,
-      ]);
-      if (converted.length > 0) {
-        result.get(owner.para.index)?.push(...converted);
+    // Size-bounded requests: a huge single paragraph (no line breaks) is cut
+    // at sentence boundaries into several units, and joined batches never
+    // exceed LanguageTool's request cap. Offsets map back exactly.
+    const requests = buildLtRequests(batchParas);
+    const chunkedParas = new Set<number>();
+    for (const req of requests) {
+      for (const u of req.units) {
+        if (!u.isWholePara) chunkedParas.add(u.paraIndex);
+        if (!result.has(u.paraIndex)) result.set(u.paraIndex, []);
       }
     }
 
-    for (const r of ranges) {
-      const rel = result.get(r.para.index) ?? [];
-      this.setParaCache(`${language}:${sha256(r.para.text)}`, rel);
+    // Requests within one batch run with bounded concurrency: normal
+    // documents produce exactly one request per batch (unchanged behavior),
+    // while an oversized paragraph's chunks stay modest in number so the
+    // JVM is never hit with more near-cap requests than its thread pool
+    // already handles across batches.
+    const CONCURRENCY = 4;
+    const matchLists: LtMatch[][] = new Array(requests.length);
+    let nextRequest = 0;
+    const worker = async (): Promise<void> => {
+      while (nextRequest < requests.length) {
+        const i = nextRequest++;
+        if (signal?.aborted) throw cancelledError();
+        matchLists[i] = await this.queryLanguageTool(
+          requests[i].text,
+          language,
+          signal,
+        );
+      }
+    };
+    await Promise.all(
+      Array.from({ length: Math.min(CONCURRENCY, requests.length) }, worker),
+    );
+
+    for (let i = 0; i < requests.length; i++) {
+      const req = requests[i];
+      for (const m of matchLists[i]) {
+        const mEnd = m.offset + m.length;
+        const owner = req.units.find(
+          (u) => m.offset >= u.relStart && mEnd <= u.relEnd,
+        );
+        if (!owner) continue;
+        const localMatch: LtMatch = {
+          ...m,
+          offset: owner.offsetInPara + (m.offset - owner.relStart),
+        };
+        const converted = this.toRelativeSuggestions(owner.paraText, [
+          localMatch,
+        ]);
+        if (converted.length > 0) {
+          result.get(owner.paraIndex)?.push(...converted);
+        }
+      }
+    }
+
+    // Whole-paragraph results are cacheable; an oversized paragraph's chunks
+    // never match the paragraph's own cache key, so they are not stored.
+    for (const p of batchParas) {
+      if (chunkedParas.has(p.index)) continue;
+      const rel = result.get(p.index) ?? [];
+      this.setParaCache(`${language}:${sha256(p.text)}`, rel);
     }
 
     return result;

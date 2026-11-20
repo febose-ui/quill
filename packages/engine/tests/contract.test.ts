@@ -352,6 +352,60 @@ describe("Full HTTP Contract Tests (real LanguageTool + deterministic fake proxy
     expect(times[1]).toBeLessThan(300);
   });
 
+  it("POST /check/fast handles a single paragraph larger than LanguageTool's limit", async () => {
+    // One 200k+ character paragraph with no line breaks: previously one
+    // oversized LT request was rejected with HTTP 400 and the check failed
+    // with a 500. The engine now splits it at sentence boundaries.
+    const sentence = "I recieve teh letter and file it away. ";
+    const repetitions = Math.ceil(210_000 / sentence.length) + 1;
+    const text = sentence.repeat(repetitions);
+    expect(text.length).toBeGreaterThan(200_000);
+
+    const res = await fetch(`${baseUrl}/check/fast`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, language: "en-US" }),
+    });
+    expect(res.status).toBe(200);
+    const data = (await res.json()) as CheckFastResponse;
+
+    // The planted mistakes in every chunk are still found...
+    const originals = data.suggestions.map((s) => s.original);
+    expect(originals).toContain("recieve");
+    expect(originals).toContain("teh");
+    // ...and every suggestion slices the original text exactly.
+    for (const s of data.suggestions) {
+      expect(text.slice(s.start, s.end)).toBe(s.original);
+    }
+  }, 180_000);
+
+  it("POST /check/fast passes pathological huge tokens through and still checks the prose", async () => {
+    // A 60k-character blob followed by normal prose. LanguageTool handles
+    // huge single tokens in linear time natively; the check must not fail,
+    // the mistakes after the blob must still be caught, and every offset
+    // must slice the original text exactly.
+    const blob = "A".repeat(60_000);
+    const text = `Data blob: ${blob} and then I recieve teh final report.`;
+    const t0 = performance.now();
+    const res = await fetch(`${baseUrl}/check/fast`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, language: "en-US" }),
+    });
+    const elapsed = performance.now() - t0;
+    expect(res.status).toBe(200);
+    const data = (await res.json()) as CheckFastResponse;
+    const originals = data.suggestions.map((s) => s.original);
+    expect(originals).toContain("recieve");
+    expect(originals).toContain("teh");
+    for (const s of data.suggestions) {
+      expect(text.slice(s.start, s.end)).toBe(s.original);
+    }
+    // A regression here (for example replacing the blob with spaces, which
+    // is LanguageTool's own pathological input) would blow this budget.
+    expect(elapsed).toBeLessThan(30_000);
+  }, 60_000);
+
   it("learns from feedback: 'never show this again' removes a suggestion from later checks", async () => {
     const text = "The report has a smple typo and a teh mistake in it.";
     const check = async () => {
