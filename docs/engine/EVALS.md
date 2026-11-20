@@ -214,7 +214,7 @@ number. Full-pipeline AI+LanguageTool evaluation remains an owner item.
 
 ## Held-out v2 accuracy (frozen set)
 
-_Generated 2026-11-20T11:40:29.151Z · dataset v2 · 200 items. Scoring: a true positive is any suggestion whose span overlaps an expected error; clean items have no expected errors, so every flag on them is a false positive._
+_Generated 2026-11-20T12:03:26.173Z · dataset v2 · 200 items. Scoring: a true positive is any suggestion whose span overlaps an expected error; clean items have no expected errors, so every flag on them is a false positive._
 
 ### Overall by config
 
@@ -222,7 +222,7 @@ _Generated 2026-11-20T11:40:29.151Z · dataset v2 · 200 items. Scoring: a true 
 |---|---|---:|---:|---:|---:|---:|---:|---:|
 | rules | n/a | 200 | 56 | 1 | 61 | 98.2% | 47.9% | 64.4% |
 | rules-lt | n/a | 200 | 98 | 10 | 19 | 90.7% | 83.8% | 87.1% |
-| full | claude-haiku-5-5 | 200 | 115 | 10 | 2 | 92.0% | 98.3% | 95.0% |
+| full | claude-haiku-5-5 | 200 | 114 | 10 | 3 | 91.9% | 97.4% | 94.6% |
 
 ### By V2 category (TP / FP / FN · precision · recall · F1)
 
@@ -253,7 +253,7 @@ _Generated 2026-11-20T11:40:29.151Z · dataset v2 · 200 items. Scoring: a true 
 | full | spelling | 12 | 12 | 0 | 0 | 100.0% | 100.0% | 100.0% |
 | full | grammar agreement | 11 | 11 | 0 | 0 | 100.0% | 100.0% | 100.0% |
 | full | tense | 10 | 10 | 0 | 0 | 100.0% | 100.0% | 100.0% |
-| full | punctuation | 10 | 10 | 3 | 0 | 76.9% | 100.0% | 87.0% |
+| full | punctuation | 10 | 9 | 3 | 1 | 75.0% | 90.0% | 81.8% |
 | full | apostrophes | 10 | 10 | 0 | 0 | 100.0% | 100.0% | 100.0% |
 | full | homophones | 12 | 12 | 0 | 0 | 100.0% | 100.0% | 100.0% |
 | full | articles | 10 | 9 | 1 | 1 | 90.0% | 90.0% | 90.0% |
@@ -268,14 +268,14 @@ _Generated 2026-11-20T11:40:29.151Z · dataset v2 · 200 items. Scoring: a true 
 |---|---:|---:|---:|---:|---:|---:|
 | rules | 57 | 100.0% | 83 | 0 | 0.0% | 0 |
 | rules-lt | 108 | 100.0% | 83 | 2 | 2.4% | 3 |
-| full | 125 | 100.0% | 83 | 2 | 2.4% | 3 |
+| full | 124 | 100.0% | 83 | 2 | 2.4% | 3 |
 
 ### Latency per item (ms, measured with performance.now())
 
 | Config | p50 | p95 | mean | Item errors |
 |---|---:|---:|---:|---:|
-| rules | 0.1 | 0.2 | 0.2 | 0 |
-| rules-lt | 4.9 | 16.8 | 6.5 | 0 |
-| full | 2547.5 | 4168.7 | 2650.4 | 0 |
+| rules | 0.0 | 0.1 | 0.1 | 0 |
+| rules-lt | 7.3 | 21.6 | 9.3 | 0 |
+| full | 2621.3 | 4159.5 | 2683.7 | 0 |
 
 <!-- Held-out v2 section ends. Configs: rules = runStyleRules only; rules-lt = local rules + LocalLanguageTool; full = rules + LocalLanguageTool + local AI seam (claude-haiku-5-5), merged with mergeAndRankSuggestions. AI/LT are accessed through the local model seam only; no external model calls. -->
