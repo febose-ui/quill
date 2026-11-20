@@ -2,19 +2,23 @@
  * Size-bounded LanguageTool request planning.
  *
  * LanguageTool is configured with `maxTextLength=200000` and rejects larger
- * texts with HTTP 400. Paragraphs (or joined batches) above that limit used to
- * fail the whole check. These helpers split work into requests that stay
- * safely below the cap, cutting oversized paragraphs at sentence boundaries so
- * offsets always map back exactly. Huge single tokens are passed through
- * unchanged — LanguageTool handles them in linear time (a 200k-character
- * word checks in ~3 s) — while huge content-less runs are its one slow case,
- * which the sentence-boundary cuts and request cap keep bounded.
+ * texts with HTTP 400. Paragraphs (or joined batches) above the request cap
+ * used to fail the whole check. These helpers split work into requests that
+ * stay below the cap, cutting oversized paragraphs at sentence boundaries so
+ * offsets always map back exactly. The cap sits well under LanguageTool's
+ * own limit: near-cap picky analyses carry the largest transient heap cost
+ * (observed OOM at -Xmx512m after back-to-back ~190k requests), so a huge
+ * paste checks as several lighter requests instead. Huge single tokens are
+ * passed through unchanged — LanguageTool handles them in linear time (a
+ * 200k-character word checks in ~3 s) — while huge content-less runs are its
+ * one slow case, which the sentence-boundary cuts and request cap keep
+ * bounded.
  */
 
 import type { TextParagraph } from "./text.js";
 
-/** Stay safely under LanguageTool's 200 000-character request cap. */
-export const MAX_LT_REQUEST_CHARS = 190_000;
+/** Per-request cap, comfortably under LanguageTool's own 200 000 limit. */
+export const MAX_LT_REQUEST_CHARS = 100_000;
 
 export type LtUnit = {
   /** The owning paragraph's index (maps results back into the document). */

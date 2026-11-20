@@ -381,7 +381,11 @@ export class RulesChecker {
       javaBin,
       [
         "-Xms192m",
-        "-Xmx512m",
+        // 512m was not enough: back-to-back near-cap picky analyses of huge
+        // pastes exhausted the heap (java.lang.OutOfMemoryError observed in
+        // the engine log). The host has 16 GB; 1024m gives the giant-request
+        // transients room without touching the baseline footprint.
+        "-Xmx1024m",
         "-cp",
         jarPath,
         "org.languagetool.server.HTTPServer",
@@ -571,29 +575,84 @@ export class RulesChecker {
       ...(signal ? { signal } : {}),
     } as const;
 
-    let res: Awaited<ReturnType<typeof undiciFetch>>;
+    await this.acquireLtSlot();
     try {
-      res = await undiciFetch(`${this.ltUrl}/v2/check`, options);
-    } catch (err) {
-      // An abort is intentional (stale/cancelled check) and must not be retried.
-      if (signal?.aborted) throw err;
-      // LanguageTool may have died mid-flight (JVM exit). Restart it — the
-      // memoised start() collapses concurrent restarters — and retry once;
-      // for a transient keep-alive socket close the retry also helps.
-      const healthy = await this.isHealthy();
-      if (!healthy) {
-        await this.start();
-        this.healthGate.markHealthy();
+      let lastError: unknown;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        let res: Awaited<ReturnType<typeof undiciFetch>>;
+        try {
+          res = await undiciFetch(`${this.ltUrl}/v2/check`, options);
+        } catch (err) {
+          // An abort is intentional (stale/cancelled check) and must not be
+          // retried.
+          if (signal?.aborted) throw err;
+          lastError = err;
+          // LanguageTool may have died mid-flight (JVM exit). Restart it —
+          // the memoised start() collapses concurrent restarters — and
+          // retry once; for a transient keep-alive socket close the retry
+          // also helps.
+          const healthy = await this.isHealthy();
+          if (!healthy) {
+            await this.start();
+            this.healthGate.markHealthy();
+          }
+          continue;
+        }
+
+        if (res.ok) {
+          const data = (await res.json()) as LtCheckResponse;
+          return data.matches ?? [];
+        }
+
+        // Drain the error body so the pooled socket stays reusable.
+        await res.arrayBuffer().catch(() => undefined);
+
+        if (res.status >= 500 && attempt === 0) {
+          // LT's own pool can briefly 500 under a burst (observed in the
+          // concurrency probe); one short backoff absorbs it without
+          // masking deterministic 4xx rejections.
+          await new Promise((r) => setTimeout(r, 250));
+          continue;
+        }
+
+        throw new Error(`LanguageTool returned HTTP ${res.status}`);
       }
-      res = await undiciFetch(`${this.ltUrl}/v2/check`, options);
+      throw lastError instanceof Error
+        ? lastError
+        : new Error("LanguageTool request failed");
+    } finally {
+      this.releaseLtSlot();
     }
+  }
 
-    if (!res.ok) {
-      throw new Error(`LanguageTool returned HTTP ${res.status}`);
+  /**
+   * LT runs a lean 8-thread pool (`maxCheckThreads=8`). Submitting more
+   * concurrent requests than that is self-inflicted overload — the pool
+   * starts rejecting with HTTP 500 (observed with ~30 concurrent checks).
+   * Every /v2/check call goes through this gate so the engine never hands
+   * LanguageTool more work than it can chew; excess requests queue here.
+   */
+  private ltInFlight = 0;
+  private readonly ltWaiters: Array<() => void> = [];
+  private static readonly LT_MAX_CONCURRENT = 8;
+
+  private async acquireLtSlot(): Promise<void> {
+    if (this.ltInFlight < RulesChecker.LT_MAX_CONCURRENT) {
+      this.ltInFlight++;
+      return;
     }
+    await new Promise<void>((resolve) => this.ltWaiters.push(resolve));
+    // The slot is handed off by releaseLtSlot(), which keeps the count
+    // unchanged — no new acquirer can sneak past the cap.
+  }
 
-    const data = (await res.json()) as LtCheckResponse;
-    return data.matches ?? [];
+  private releaseLtSlot(): void {
+    const next = this.ltWaiters.shift();
+    if (next) {
+      next();
+      return;
+    }
+    this.ltInFlight--;
   }
 
   private toRelativeSuggestions(

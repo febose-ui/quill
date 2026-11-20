@@ -406,6 +406,40 @@ describe("Full HTTP Contract Tests (real LanguageTool + deterministic fake proxy
     expect(elapsed).toBeLessThan(30_000);
   }, 60_000);
 
+  it("POST /check/fast keeps every request green under a concurrent burst", async () => {
+    // 24 simultaneous short checks used to overload LanguageTool's 8-thread
+    // pool, which started rejecting with HTTP 500; the engine surfaced those
+    // as 500s to the client (20/20 failures in the concurrency probe before
+    // the pacing gate). Every request must now complete with 200 and find
+    // its planted mistakes.
+    const N = 24;
+    // Each request carries a few hundred words so the burst represents real
+    // concurrent editing load, not just 24 tiny strings.
+    const filler =
+      "Software teams often debate whether to build custom tooling or adopt existing platforms for their workflows. ";
+    const results = await Promise.all(
+      Array.from({ length: N }, (_, i) =>
+        (async () => {
+          const res = await fetch(`${baseUrl}/check/fast`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              text: `Concurrent probe ${i}: I recieve teh letter. ${filler.repeat(12)}`,
+              language: "en-US",
+            }),
+          });
+          const data = (await res.json()) as CheckFastResponse;
+          return { status: res.status, originals: data.suggestions.map((s) => s.original) };
+        })(),
+      ),
+    );
+    for (const r of results) {
+      expect(r.status).toBe(200);
+      expect(r.originals).toContain("recieve");
+      expect(r.originals).toContain("teh");
+    }
+  }, 120_000);
+
   it("learns from feedback: 'never show this again' removes a suggestion from later checks", async () => {
     const text = "The report has a smple typo and a teh mistake in it.";
     const check = async () => {
