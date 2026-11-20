@@ -313,6 +313,9 @@ export class RulesChecker {
   // Short-lived health memo so we do not ping /v2/languages on every check.
   private healthGate = new HealthGate(1500);
 
+  // Bounded LanguageTool stderr tail for diagnosing JVM exits (OOM etc.).
+  private ltStderrTail = "";
+
   // Per-document paragraph snapshots drive incremental re-checking. Baselines
   // are committed only for successful, non-cancelled checks.
   private incremental = new IncrementalTracker(128);
@@ -395,11 +398,21 @@ export class RulesChecker {
 
     drainChildStdout(proc);
     this.proc = proc;
-    let stderrTail = "";
     proc.stderr?.on("data", (chunk: Buffer) => {
-      stderrTail = (stderrTail + chunk.toString("utf8")).slice(-1000);
+      // Keep a bounded tail so a later JVM exit can be diagnosed (heap
+      // exhaustion prints its reason to stderr).
+      this.ltStderrTail = (this.ltStderrTail + chunk.toString("utf8")).slice(
+        -2000,
+      );
     });
-    proc.on("exit", () => {
+    proc.on("exit", (code, exitSignal) => {
+      const reason = this.ltStderrTail
+        ? ` last stderr: ${this.ltStderrTail.replace(/\s+/g, " ").slice(-300)}`
+        : "";
+      console.error(
+        `[quill-engine] LanguageTool exited (code=${code} signal=${exitSignal}); it restarts on the next check.${reason}`,
+      );
+      this.healthGate.invalidate();
       if (this.proc === proc) {
         this.proc = null;
       }
@@ -409,7 +422,7 @@ export class RulesChecker {
     while (Date.now() < deadline) {
       if (proc.exitCode !== null) {
         throw new Error(
-          `LanguageTool exited prematurely (${proc.exitCode}): ${stderrTail}`,
+          `LanguageTool exited prematurely (${proc.exitCode}): ${this.ltStderrTail}`,
         );
       }
       if (await this.isHealthy()) {
@@ -420,7 +433,7 @@ export class RulesChecker {
     }
 
     throw new Error(
-      `LanguageTool did not become healthy on port ${this.ltPort}: ${stderrTail}`,
+      `LanguageTool did not become healthy on port ${this.ltPort}: ${this.ltStderrTail}`,
     );
   }
 
@@ -564,7 +577,14 @@ export class RulesChecker {
     } catch (err) {
       // An abort is intentional (stale/cancelled check) and must not be retried.
       if (signal?.aborted) throw err;
-      // Retry once in case a keep-alive socket was closed by LanguageTool
+      // LanguageTool may have died mid-flight (JVM exit). Restart it — the
+      // memoised start() collapses concurrent restarters — and retry once;
+      // for a transient keep-alive socket close the retry also helps.
+      const healthy = await this.isHealthy();
+      if (!healthy) {
+        await this.start();
+        this.healthGate.markHealthy();
+      }
       res = await undiciFetch(`${this.ltUrl}/v2/check`, options);
     }
 
