@@ -2,20 +2,77 @@ ENGINE DONE
 
 # Quill Engine Status
 
-Last update: 2026-11-18. The final continuation section is authoritative;
-older measurements below are retained as history, including LANE 5 integration
-verification and the 2026-11-16 engine-lane detail.
+Last update: 2026-11-20. The dated sections below are in reverse
+chronological order; the 2026-11-20 section is authoritative for current
+numbers. Older measurements are retained as history.
+
+## 2026-11-20 — bug-hunt hardening (huge pastes, LT OOM, observability)
+
+Engine commits (branch `engine`, merged into `main` as `6d71a94`):
+`91e5b2b` size-bounded LT requests, `f68d3a4` LT-death recovery +
+exit-logging, `7eb08cd` request-failure logging, `d0d2bd4` LT pacing +
+heap headroom, `85da0a2` eval docs.
+
+**What was found by direct probing** (full detail in the UI repo's
+`docs/TASKS.md` "Bug hunt 2026-11-20"):
+
+1. **Huge-paste 500 (P1, fixed).** A single paragraph (or joined batch)
+   over LanguageTool's 200k cap failed the whole check with HTTP 500.
+   Now `src/utils/lt-chunk.ts` splits oversized paragraphs at sentence
+   boundaries into ≤100k-char requests with exact offset mapping and
+   bounded concurrency. Regression: contract e2e fails with 500 on the
+   old code, passes after.
+2. **LanguageTool OOM death (P1, fixed and proven).** Giant near-cap
+   picky analyses exhausted the 512m JVM; the new exit log captured
+   `java.lang.OutOfMemoryError: Java heap space` verbatim. Fixes:
+   `-Xmx1024m`, request cap 100k, an 8-slot semaphore pacing every
+   `/v2/check` to LT's own thread pool, one 250 ms backoff retry for
+   transient 5xx. Verified live: the exact killing sequence leaves the
+   same LT PID healthy at +60/+120/+180 s; the product envelope after a
+   giant paste is small-check 17–47 ms.
+3. **Silent failures (P2, fixed).** 500 responses and LT JVM exits were
+   never logged; both now are (method + path + message; bodies are user
+   text and never logged).
+
+**Frozen held-out v2, baseline → final gate (0 upstream errors in every
+quoted run):**
+
+| Config           |    Baseline P/R/F1 |           Final P/R/F1 |    Clean flags |
+| ---------------- | -----------------: | ---------------------: | -------------: |
+| Local rules      | 98.2 / 47.9 / 64.4 |          **identical** |     0.0 → 0.0% |
+| Rules + local LT | 90.7 / 83.8 / 87.1 |          **identical** |     2.4 → 2.4% |
+| Full (Haiku 5.5) | 91.3 / 98.3 / 94.7 | **92.0 / 98.3 / 95.0** | 3.6 → **2.4%** |
+
+Deterministic configs are byte-identical across all three runs (the fix
+only touches >100k-char paths); the full pipeline moved inside the
+documented model-noise band with precision up and clean flags down. Live
+HTTP `/check` on the LaunchAgent: **P 92.0 / R 98.3 / F1 95.0, clean
+flags 2.41%, p95 2.63 s, 0 HTTP errors** — identical to the 2026-11-19
+record, confirming no accuracy regression from the hardening.
+
+Engine suite: **37 files / 321 tests PASS**; build PASS. LaunchAgent
+restarted with the hardened build; `/health` ok/rules/ai true. The final
+confirmation eval after the double-clean gate returned the strongest
+close of the day: **full P 92.0 / R 98.3 / F1 95.0, clean flags 2.4%,
+0 upstream errors** (identical to the live HTTP record; precision up and
+clean flags down versus the baseline, recall unchanged). A 30-minute
+soak (1,180 checks) showed **no engine memory growth** (92 → 72 MB) and
+LT releasing its giant-text heap (804 → 166 MB), 0 errors throughout; the
+quick re-pass probe afterwards completed the 60-request concurrency
+storm with zero failures. Known cosmetic item, open by choice: the ~10 s
+cold-start `ai:false` flicker (self-heals; current semantics are more
+honest than caching a stale healthy verdict).
 
 ## Baseline — 2026-11-18 morning (engine `5158845`, main `e4bcfc7`)
 
 Fresh frozen held-out v2 run (all three configs, serialized, 0 upstream
 failed attempts and 0 retries in each). This is today's starting point:
 
-| Config | Precision | Recall | F1 | Clean false flags | p50 / p95 | Upstream errors |
-|---|---:|---:|---:|---:|---:|---:|
-| Local rules | 95.2% | 17.1% | 29.0% | 0.0% | 0 / 3 ms | 0 |
-| Rules + local LanguageTool | 87.0% | 57.3% | 69.1% | 2.4% | 4 / 15 ms | 0 |
-| Full pipeline (Haiku 5.5) | 89.4% | 86.3% | 87.8% | 4.8% | 2516 / 3939 ms | 0 |
+| Config                     | Precision | Recall |    F1 | Clean false flags |      p50 / p95 | Upstream errors |
+| -------------------------- | --------: | -----: | ----: | ----------------: | -------------: | --------------: |
+| Local rules                |     95.2% |  17.1% | 29.0% |              0.0% |       0 / 3 ms |               0 |
+| Rules + local LanguageTool |     87.0% |  57.3% | 69.1% |              2.4% |      4 / 15 ms |               0 |
+| Full pipeline (Haiku 5.5)  |     89.4% |  86.3% | 87.8% |              4.8% | 2516 / 3939 ms |               0 |
 
 The rules and rules+LT rows are deterministic and match the 2026-11-17
 final exactly. The full pipeline moved within model noise (2026-11-17:
@@ -51,11 +108,11 @@ recall 1/9 → 2/9. (3) `/explain` gains additive `why` + `example`.
 Frozen held-out v2, morning baseline → final gate (same day, serialized,
 0 upstream failed attempts and 0 retries in every quoted run):
 
-| Config | Before P/R/F1 | After P/R/F1 | Clean flags before → after |
-|---|---:|---:|---:|
-| Rules | 95.2 / 17.1 / 29.0 | **95.5 / 17.9 / 30.2** | 0.0 → 0.0% |
-| Rules + local LT | 87.0 / 57.3 / 69.1 | **87.2 / 58.1 / 69.7** | 2.4 → 2.4% |
-| Full (Haiku 5.5) | 89.4 / 86.3 / 87.8 | **90.9 / 85.5 / 88.1** | 4.8 → **2.4%** |
+| Config           |      Before P/R/F1 |           After P/R/F1 | Clean flags before → after |
+| ---------------- | -----------------: | ---------------------: | -------------------------: |
+| Rules            | 95.2 / 17.1 / 29.0 | **95.5 / 17.9 / 30.2** |                 0.0 → 0.0% |
+| Rules + local LT | 87.0 / 57.3 / 69.1 | **87.2 / 58.1 / 69.7** |                 2.4 → 2.4% |
+| Full (Haiku 5.5) | 89.4 / 86.3 / 87.8 | **90.9 / 85.5 / 88.1** |             4.8 → **2.4%** |
 
 Full-pipeline runs after the changes ranged P 90.1–91.1 / R 85.5–87.2 /
 F1 87.7–89.1 / clean 2.4–3.6%: precision consistently at-or-above baseline,
@@ -92,24 +149,25 @@ proxy is stable) are unchanged. Full integration matrix:
 "After" is the final 204-item suite (160 originals + 44 new clean controls) with the corrected
 multi-occurrence scoring and all engine changes. See `docs/engine/EVALS.md` for the full report.
 
-| Measurement | Before | After | Target |
-|---|---:|---:|---|
-| Engine tests (`pnpm --filter engine test`) | 22 passed / 5 files | **37 passed / 7 files** | green |
-| `tsc` build | ok | **ok** (two strict errors found by the final build and fixed) | green |
-| `/rewrite` fast first content token (direct HTTP) | 1510–2839 ms | **759 ms p50** (952 ms via perf-engine; p90 1086 ms) | <1 s |
-| `/check/fast`, brand-new 1,000 words | 213 ms median / 308 ms p90 | **221 ms median / 243 ms p90** | <300 ms |
-| `/check/fast`, 1,000 words one word changed | 63 ms | **37 ms** | <300 ms |
-| `/check/fast`, unchanged (cache) | 1.8 ms | **1.3 ms** | <300 ms |
-| Eval items | 160 | **204** (44 new clean controls) | more coverage |
-| Haiku precision | 77.1% | **77.0%** (essentially flat) | don't lower |
-| Haiku overall recall | 93.8% | **100.0%** (incl. scoring fix) | raise |
-| Engagement recall (all models) | 78.6% (11/14) | **14/14** (85.7% on the identical 160-item run) | raise |
-| Tweet recall (Haiku) | 81.3% | **100%** (same-run 51-item subset: 81.3% → 100%) | raise |
-| Haiku clean pass rate | 93.8% (old set) | **89.9%** on the harder 204-item set | keep high |
-| Opus precision / recall | 70.9% / 97.9% | **70.8% / 100.0%** | — |
-| Hydrogen precision / recall | 71.7% / 93.8% | **72.9% / 100.0%** | — |
+| Measurement                                       |                     Before |                                                         After | Target        |
+| ------------------------------------------------- | -------------------------: | ------------------------------------------------------------: | ------------- |
+| Engine tests (`pnpm --filter engine test`)        |        22 passed / 5 files |                                       **37 passed / 7 files** | green         |
+| `tsc` build                                       |                         ok | **ok** (two strict errors found by the final build and fixed) | green         |
+| `/rewrite` fast first content token (direct HTTP) |               1510–2839 ms |          **759 ms p50** (952 ms via perf-engine; p90 1086 ms) | <1 s          |
+| `/check/fast`, brand-new 1,000 words              | 213 ms median / 308 ms p90 |                                **221 ms median / 243 ms p90** | <300 ms       |
+| `/check/fast`, 1,000 words one word changed       |                      63 ms |                                                     **37 ms** | <300 ms       |
+| `/check/fast`, unchanged (cache)                  |                     1.8 ms |                                                    **1.3 ms** | <300 ms       |
+| Eval items                                        |                        160 |                               **204** (44 new clean controls) | more coverage |
+| Haiku precision                                   |                      77.1% |                                  **77.0%** (essentially flat) | don't lower   |
+| Haiku overall recall                              |                      93.8% |                                **100.0%** (incl. scoring fix) | raise         |
+| Engagement recall (all models)                    |              78.6% (11/14) |               **14/14** (85.7% on the identical 160-item run) | raise         |
+| Tweet recall (Haiku)                              |                      81.3% |              **100%** (same-run 51-item subset: 81.3% → 100%) | raise         |
+| Haiku clean pass rate                             |            93.8% (old set) |                          **89.9%** on the harder 204-item set | keep high     |
+| Opus precision / recall                           |              70.9% / 97.9% |                                            **70.8% / 100.0%** | —             |
+| Hydrogen precision / recall                       |              71.7% / 93.8% |                                            **72.9% / 100.0%** | —             |
 
 Notes on honesty:
+
 - The 44 added clean texts are deliberately hard (slang, code spans, non-native phrasing); the
   clean pass rate drop reflects that harder denominator, not a regression on the old controls.
 - The final eval run had **11 upstream errors** (model/proxy failures) spread across models;
@@ -121,26 +179,27 @@ Notes on honesty:
 ## Checklist
 
 - [x] **Rules checker**: LanguageTool 6.6 + deterministic style rules, now with a lean 8-thread
-  cold path, top-3 warmup and optional visible-paragraph prioritisation (`visibleRange`).
+      cold path, top-3 warmup and optional visible-paragraph prioritisation (`visibleRange`).
 - [x] **Whole-document context**: spelling-variant, name-capitalisation, tense-shift and
-  cross-paragraph repetition checks (`src/rules/document-context.ts`), all conservative so clean
-  prose is untouched.
+      cross-paragraph repetition checks (`src/rules/document-context.ts`), all conservative so clean
+      prose is untouched.
 - [x] **AI layer**: per-genre few-shot prompt examples (email, essay, tweet, Slack, cover letter),
-  tighter-span and anti-jargon instructions, strict JSON + UTF-16 offset validation.
+      tighter-span and anti-jargon instructions, strict JSON + UTF-16 offset validation.
 - [x] **Streaming**: `/rewrite` fast path starts from the first fast model to produce content
-  (Haiku 5.5 and the existing `gemini-3.5-flash-lite` fallback race); SSE flushed with TCP_NODELAY.
-  `best`/`think` still route only to Opus 5.5 / Hydrogen. Never Grok.
+      (Haiku 5.5 and the existing `gemini-3.5-flash-lite` fallback race); SSE flushed with TCP_NODELAY.
+      `best`/`think` still route only to Opus 5.5 / Hydrogen. Never Grok.
 - [x] **Learning from feedback**: optional fingerprint/original/title/mute on `/stats/event`;
-  repeated dismissals or "never show this again" mute a pattern, an accept unmutes it, and
-  `/check` + `/check/fast` filter muted patterns out.
+      repeated dismissals or "never show this again" mute a pattern, an accept unmutes it, and
+      `/check` + `/check/fast` filter muted patterns out.
 - [x] **Speed**: 8 LT batches and visible-first scheduling keep cold 1,000-word checks below the
-  300 ms target, with a 243 ms p90 in the final direct measurement.
+      300 ms target, with a 243 ms p90 in the final direct measurement.
 - [x] **Tests**: 37/37 across 7 files (contract, SSE/fallback, style rules, document context,
-  prompts, text utils, stats), including new speed and learning tests.
+      prompts, text utils, stats), including new speed and learning tests.
 - [x] **Background service**: `local.quill.engine` LaunchAgent, restarted with the final build;
-  `/health` → `{"ok":true,"version":"0.1.0","rules":true,"ai":true}`.
+      `/health` → `{"ok":true,"version":"0.1.0","rules":true,"ai":true}`.
 
 ## Not done / known limitations
+
 - `/check` (rules + AI) is still around 3.9–4.6 s, at the contract's 4 s target, because it is
   model-bound. Underlines come from `/check/fast`, so typing is unaffected.
 - Clean-pass rate on the new hard negative controls is 89.9%: the fast model still occasionally
@@ -148,6 +207,7 @@ Notes on honesty:
 - The 11 upstream errors in the final eval make per-model p95 noisy (up to 12.8 s).
 
 ## Needs owner
+
 - Sign off on the frozen contract wording for the route-specific `/rewrite` fast fallback race
   (details in `docs/engine/REQUESTS.md`). No response/request field changed; all additions are
   optional.
@@ -184,7 +244,8 @@ result went from **80% recall / 100% precision / 100% clean pass** to **95% /
 recorded: a broad `your + -ing` rule would over-flag correct phrases like
 "your building". This confirms the corpus-matched 100% headline is not a
 real-world guarantee; the held-out number is the trustworthy one. Engine build
-+ 14 test files / 85 tests pass.
+
+- 14 test files / 85 tests pass.
 
 ### Frozen held-out v2 — the number to quote (2026-11-17, engine `5c9dba3`)
 
@@ -192,11 +253,11 @@ A fresh 200-item frozen set (`packages/engine/evals/heldout-v2/`: 120 labelled
 mistakes, 80 clean near-misses, exact offsets, hash/version freeze test) was
 scored under three configs. This supersedes all earlier corpus-matched figures.
 
-| Config | Precision | Recall | F1 | Clean false flags | Offset validity | p50 / p95 |
-|---|---:|---:|---:|---:|---:|---:|
-| Local rules | 91.7% | 9.4% | 17.1% | 0.0% | 100% | 0 / 0 ms |
-| Rules + local LanguageTool | 84.8% | 57.3% | 68.4% | 4.8% | 100% | 4 / 12 ms |
-| **Full pipeline (Haiku 5.5)** | **87.6%** | **84.6%** | **86.1%** | 6.0% | 100% | 2673 / 4542 ms |
+| Config                        | Precision |    Recall |        F1 | Clean false flags | Offset validity |      p50 / p95 |
+| ----------------------------- | --------: | --------: | --------: | ----------------: | --------------: | -------------: |
+| Local rules                   |     91.7% |      9.4% |     17.1% |              0.0% |            100% |       0 / 0 ms |
+| Rules + local LanguageTool    |     84.8% |     57.3% |     68.4% |              4.8% |            100% |      4 / 12 ms |
+| **Full pipeline (Haiku 5.5)** | **87.6%** | **84.6%** | **86.1%** |              6.0% |            100% | 2673 / 4542 ms |
 
 Meaning: with the full local pipeline ~85 of every 100 labelled mistakes are
 caught, ~12 of every 100 suggestions are false alarms, and ~6 in 100 clean
@@ -233,11 +294,11 @@ comma-splice. All passed the tuning precision gate (zero clean near-miss flags).
 
 Frozen v2 before → after (final):
 
-| Config | Precision | Recall | F1 | Clean flags |
-|---|---:|---:|---:|---:|
-| Rules | 91.7 → **95.2%** | 9.4 → **17.1%** | 17.1 → **29.0%** | 0 → **0%** |
-| Rules+LT | 84.8% | 57.3% | 68.4% | 4.8% |
-| Full (Haiku) | 87.6 → **88.3%** | 84.6 → 83.8% | 86.1 → 86.0% | 6 → **6%** |
+| Config       |        Precision |          Recall |               F1 | Clean flags |
+| ------------ | ---------------: | --------------: | ---------------: | ----------: |
+| Rules        | 91.7 → **95.2%** | 9.4 → **17.1%** | 17.1 → **29.0%** |  0 → **0%** |
+| Rules+LT     |            84.8% |           57.3% |            68.4% |        4.8% |
+| Full (Haiku) | 87.6 → **88.3%** |    84.6 → 83.8% |     86.1 → 86.0% |  6 → **6%** |
 
 Spelling recall 75 → **100%**, capitalization 70 → **80%**, articles 80 →
 **90%**. The 0.8 pp full-recall dip comes from one item that moved between
@@ -250,11 +311,11 @@ Engine build + 19 test files / 158 tests pass.
 Four additional tense rules from a fresh tuning set (`evals/tuning/tense.ts`,
 zero clean flags) improved the frozen v2 full pipeline again:
 
-| Config | P | R | F1 | Clean flags |
-|---|---:|---:|---:|---:|
-| Rules | 95.2% | 17.1% | 29.0% | 0.0% |
-| Rules+LT | 84.8% | 57.3% | 68.4% | 4.8% |
-| **Full (Haiku 5.5)** | **88.5%** | **85.5%** | **87.0%** | **4.8%** |
+| Config               |         P |         R |        F1 | Clean flags |
+| -------------------- | --------: | --------: | --------: | ----------: |
+| Rules                |     95.2% |     17.1% |     29.0% |        0.0% |
+| Rules+LT             |     84.8% |     57.3% |     68.4% |        4.8% |
+| **Full (Haiku 5.5)** | **88.5%** | **85.5%** | **87.0%** |    **4.8%** |
 
 This is the best honest result: precision, recall and clean-flag rate all
 improved versus the previous run (P88.3/R83.8/F1 86.0/6.0%). Run-on fragments

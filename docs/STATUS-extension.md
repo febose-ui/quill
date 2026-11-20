@@ -2,8 +2,58 @@ EXTENSION DONE
 
 # STATUS — EXTENSION
 
-Last update: 2026-11-17. The final serial-continuation section is current;
-older measurements are retained as history.
+Last update: 2026-11-20. The dated sections are newest-first; earlier
+measurements are retained as history.
+
+## 2026-11-20 — bug hunt: synonyms flake root-caused; suites green
+
+Baseline gate on a clean tree (main `cf3f802`): `pnpm check` **77 files /
+894 tests** PASS, `format:check` PASS, `@quill/extension` (apps) build
+PASS, Mac webview build PASS, both headless smokes PASS, legacy
+`packages/extension` typecheck + **22 files / 331 tests** PASS + build
+PASS, full Playwright mock suite **246 passed / 11 skipped / 1 failed** —
+the one failure being the synonyms double-click flake recorded twice
+across prior sessions (passes 3/3 in isolation).
+
+**P2 fixed — the synonyms double-click flake, root-caused at last**
+(UI commit `0b4e960`). The failing case (dblclick an uncurated word,
+menu appears anyway, 14 polls) was a stale-model bug, not menu geometry:
+`maybeShow` sliced the clicked word from `session.adapter.text` — the
+cached model — using offsets from the live selection. A programmatic
+value change (fill, page scripts) fires no input event, so the model
+lagged the DOM; the stale slice at the new offsets happened to be a
+thesaurus word ("thought" via "think") and a bogus menu opened. Fix:
+`adapter.read()` re-syncs the model before slicing, and any open menu
+closes the moment a new dblclick lands. A new deterministic e2e
+reproduces the exact flake signature on the old code and passes after;
+`inline.spec.ts` 29/29, and the full mock suite has since passed twice
+with zero flakes.
+
+**Also this session:** the two voice.spec wire-assertions gained the
+missing `engine.real` skip guard (they crashed the harness against the
+live engine; the pure-UI Academic-preset test stays live and passes
+there, `40b73f7`); snippets gained **.txt import/export** — the last
+recorded backlog candidate (`;shortcut | Name` blocks, duplicate names
+skipped, byte-exact export round-trip, `a726dae`); the real-engine
+full suite is green — **194 passed / 0 failed** in 4.4 min after one
+environmental proxy-degradation window (two gdocs 90-s hangs that pass
+isolated and in the clean rerun; engine failure logs are now
+timestamped for attribution).
+
+Also verified this session: every one of the 44 historical `BUGS-*`
+findings is still fixed in the current tree (spot-checked in code);
+cargo check + 7 Rust tests, `swiftc -typecheck` and the Swift NDJSON
+protocol smoke pass; code health is clean (no TODO/FIXME in shipped
+code, empty catches are narrow and documented, zero `as any`); the
+Mac-side and app-side engine-probe robustness work is recorded in
+`docs/STATUS-engine.md` (2026-11-20 section) and `docs/TASKS.md`.
+
+**Final gate, twice, identical:** `pnpm check` **77 files / 894
+tests**; `format:check`; `@quill/extension` (apps) and Mac webview
+builds; both headless smokes (4 underlines / 1 overlay; webview panels,
+no JS errors); legacy `packages/extension` typecheck + **22 files /
+334 tests** + build + full Playwright mock **248 passed / 11 skipped /
+0 failed**.
 
 ## Integration verification — 2026-11-17 (LANE 5)
 
@@ -38,18 +88,18 @@ Load it: `brave://extensions` → Developer mode → Load unpacked → `/Users/o
 All numbers are from headless, mock-engine specs unless marked otherwise. "Before" is the
 fresh baseline measured this morning; "After" is after tasks 1–9 with all tests green.
 
-| Measurement | Before | After | Target |
-|---|---:|---:|---|
-| Unit tests (`npx vitest run`) | 247 passed / 15 files | **262 passed / 18 files** | green |
-| Typecheck (`tsc --noEmit`) | 0 errors | **0 errors** | green |
-| Keystroke → typo underline visible (median) | 543 ms (p90 1622 ms) | **171 ms (p90 180 ms)** | <150 ms after the pause |
-| Pause → score + tone in side panel | 1994 ms | **1815 ms** | lower is better |
-| Rewrite click → first words (mock) | 56 ms | **14 ms** | model-bound on real engine |
-| Keydown → paint, 2,000-word textarea, Quill on | 21 ms | **12 ms** | ~browser baseline (5 ms) |
-| Keydown → paint, 2,000-word contenteditable, Quill on | 25 ms | **12 ms** | ~browser baseline (5 ms) |
-| Long tasks while typing 200 chars (textarea / CE) | 0 / 0 | **0 / 0** | 0 |
-| Frame gap p95 while typing | 16.8 ms | **16.8 ms** | 16.7 ms (60 Hz) |
-| Key → underline painted p50 | 25.9 / 26 ms | **25.9 / 25.5 ms** | one frame |
+| Measurement                                           |                Before |                     After | Target                     |
+| ----------------------------------------------------- | --------------------: | ------------------------: | -------------------------- |
+| Unit tests (`npx vitest run`)                         | 247 passed / 15 files | **262 passed / 18 files** | green                      |
+| Typecheck (`tsc --noEmit`)                            |              0 errors |              **0 errors** | green                      |
+| Keystroke → typo underline visible (median)           |  543 ms (p90 1622 ms) |   **171 ms (p90 180 ms)** | <150 ms after the pause    |
+| Pause → score + tone in side panel                    |               1994 ms |               **1815 ms** | lower is better            |
+| Rewrite click → first words (mock)                    |                 56 ms |                 **14 ms** | model-bound on real engine |
+| Keydown → paint, 2,000-word textarea, Quill on        |                 21 ms |                 **12 ms** | ~browser baseline (5 ms)   |
+| Keydown → paint, 2,000-word contenteditable, Quill on |                 25 ms |                 **12 ms** | ~browser baseline (5 ms)   |
+| Long tasks while typing 200 chars (textarea / CE)     |                 0 / 0 |                 **0 / 0** | 0                          |
+| Frame gap p95 while typing                            |               16.8 ms |               **16.8 ms** | 16.7 ms (60 Hz)            |
+| Key → underline painted p50                           |          25.9 / 26 ms |        **25.9 / 25.5 ms** | one frame                  |
 
 The underline improvement comes from a 70 ms fast debounce (was 250 ms) plus an optional
 `visibleRange` hint that makes the engine check visible paragraphs first. Typing smoothness was
@@ -74,13 +124,13 @@ not traded away: long tasks stayed at zero and per-frame paint time improved.
 
 ## Verification (final run)
 
-| Check | Result |
-|---|---|
-| `npx tsc --noEmit -p tsconfig.json` | 0 errors |
-| `npx vitest run` | 262 passed (18 files) |
-| `npx playwright test --workers=2` (full e2e, mock engine) | **214 passed, 10 skipped, 0 failed** |
-| `QUILL_PERF=1 npx playwright test perf typing-smooth --workers=1` | 6 passed |
-| `npx playwright test smoke --workers=1` (rebuilt dist) | 1 passed — extension loads, service worker reaches the engine, content script answers |
+| Check                                                             | Result                                                                                |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `npx tsc --noEmit -p tsconfig.json`                               | 0 errors                                                                              |
+| `npx vitest run`                                                  | 262 passed (18 files)                                                                 |
+| `npx playwright test --workers=2` (full e2e, mock engine)         | **214 passed, 10 skipped, 0 failed**                                                  |
+| `QUILL_PERF=1 npx playwright test perf typing-smooth --workers=1` | 6 passed                                                                              |
+| `npx playwright test smoke --workers=1` (rebuilt dist)            | 1 passed — extension loads, service worker reaches the engine, content script answers |
 
 Skipped tests remain deliberate: opt-in perf measurements and real-engine-only cases.
 
@@ -97,6 +147,7 @@ Skipped tests remain deliberate: opt-in perf measurements and real-engine-only c
 - Try the real Google Docs 5-minute checklist at the end of `docs/extension/GOOGLE_DOCS.md`.
 
 ## Notes for the next agent
+
 - Source of truth: `packages/extension/**` on `main` in `/Users/ops/quill`. `dist/`, `dist-*/`, `test-results/` and
   `test/fixtures/.built/` are build outputs (ignored by git). Never edit them.
 - Decisions with reasons: `docs/extension/DECISIONS.md`. Contract notes for the engine: `docs/extension/REQUESTS.md`.
@@ -116,21 +167,21 @@ Skipped tests remain deliberate: opt-in perf measurements and real-engine-only c
       (7 tests), compliance guardrail (6), and both headless smoke tests PASS.
 - **Needs owner:** logged-in Gmail / Docs / Notion / Outlook spot checks and
   macOS Accessibility permission. The Mac app is built (webview + Rust release
-  + Swift helper) but not installed or launched; back up any installed copy
-  before replacing it.
+  - Swift helper) but not installed or launched; back up any installed copy
+    before replacing it.
 
 ## 2026-11-17 — backlog completed
 
 - [x] Personal dictionary **import/export** in the options page: local .txt
-  import with de-duplication and a stable sorted export, one settings write,
-  injectable file helpers, and a status message. 7 new pure-helper tests plus
-  store/UI regression tests.
+      import with de-duplication and a stable sorted export, one settings write,
+      injectable file helpers, and a status message. 7 new pure-helper tests plus
+      store/UI regression tests.
 - [x] Writing **goals now affect suggestions end to end**: the background
-  applies `applyGoals()` to every check result (presentation issues only;
-  correctness never weakened), with a regression test, and the side panel
-  explains the active goals in plain language.
+      applies `applyGoals()` to every check result (presentation issues only;
+      correctness never weakened), with a regression test, and the side panel
+      explains the active goals in plain language.
 - [x] Final gate: `pnpm check` 75 files / 836 tests, `format:check`, extension
-  build and both headless smoke tests PASS.
+      build and both headless smoke tests PASS.
 
 ## 2026-11-17 — AI-written signal in the side panel
 

@@ -8,6 +8,7 @@ branches, checks and product stages; their scope statements are not current.
 ## 1. What's built
 
 **Core (offline, rule-based TypeScript)**
+
 - `packages/core/spell` — Hunspell checking via `nspell`, `en-GB`/`en-US`
   dictionaries bundled as `?raw` strings (no `node:fs`, no fetch), personal
   dictionary support, suggestions.
@@ -25,6 +26,7 @@ branches, checks and product stages; their scope statements are not current.
 - `packages/core/ai/Provider.ts` — the **only** AI seam (see §4).
 
 **Chrome extension (Manifest V3)**
+
 - `apps/extension/content` — observes textareas, contenteditable and Gmail
   compose; requests local checks; paints non-mutating underline overlays; mounts
   suggestion cards with Accept/Ignore/Add-to-dictionary.
@@ -35,6 +37,7 @@ branches, checks and product stages; their scope statements are not current.
   message controller and a fully offline esbuild build into `dist/`.
 
 **macOS app**
+
 - `apps/mac/shell` — Tauri v1 menu-bar scaffold, tray icon and
   `Cmd+Shift+.` shortcut registered in Rust (compiles with `cargo check`).
 - `apps/mac/selection` — Swift Accessibility helper over newline-delimited JSON
@@ -254,17 +257,17 @@ Verified the merged tree `wt/integration-mac` (`quill-v2` @ `4600fca`, containin
 `git merge engine` = `53c8841`). Every build/typecheck/test/cargo command was
 serialized through `.wt/heavy.sh`. Full detail: `docs/extension/INTEGRATION.md`.
 
-| Check | Result |
-|---|---|
-| `pnpm check` (typecheck + ESLint + Vitest) | **PASS — 68 files / 770 tests, 0 failed** |
-| `pnpm format:check` | PASS |
-| `pnpm --filter @quill/extension build` | PASS — `host_permissions: []`, no network tokens in `dist/**/*.js` |
-| `node apps/mac/webview/build.mjs` | PASS — `apps/mac/webview/dist` (webview.js + html + css) |
-| `cargo check --offline` / `cargo test --offline` / `cargo build --release --offline` | PASS — 7 Rust tests |
-| `swiftc -typecheck` + Swift helper build/NDJSON smoke | PASS — error replies correct |
-| Compliance guardrail (`packages/core/audit/compliance.test.ts`) | PASS — 6 tests |
-| Headless e2e smoke: extension | **PASS** — built MV3 loaded in headless Brave over CDP, 4 underlines painted, worker activated |
-| Headless smoke: webview bundle | **PASS** — results + insights panels rendered, "AI not connected", no JS errors |
+| Check                                                                                | Result                                                                                         |
+| ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| `pnpm check` (typecheck + ESLint + Vitest)                                           | **PASS — 68 files / 770 tests, 0 failed**                                                      |
+| `pnpm format:check`                                                                  | PASS                                                                                           |
+| `pnpm --filter @quill/extension build`                                               | PASS — `host_permissions: []`, no network tokens in `dist/**/*.js`                             |
+| `node apps/mac/webview/build.mjs`                                                    | PASS — `apps/mac/webview/dist` (webview.js + html + css)                                       |
+| `cargo check --offline` / `cargo test --offline` / `cargo build --release --offline` | PASS — 7 Rust tests                                                                            |
+| `swiftc -typecheck` + Swift helper build/NDJSON smoke                                | PASS — error replies correct                                                                   |
+| Compliance guardrail (`packages/core/audit/compliance.test.ts`)                      | PASS — 6 tests                                                                                 |
+| Headless e2e smoke: extension                                                        | **PASS** — built MV3 loaded in headless Brave over CDP, 4 underlines painted, worker activated |
+| Headless smoke: webview bundle                                                       | **PASS** — results + insights panels rendered, "AI not connected", no JS errors                |
 
 **Headless tooling note.** No Playwright/Puppeteer is installed and installing
 them would need the network, so the smoke test drove real headless Brave 157 via
@@ -334,11 +337,11 @@ authored, frozen 200-item set** (120 exactly-labelled mistakes across 11
 categories, 80 clean near-misses, exact offsets, hash/version freeze test)
 replaces all earlier corpus-matched figures.
 
-| Config | Precision | Recall | F1 | Clean false flags | Offset validity | p50 / p95 |
-|---|---:|---:|---:|---:|---:|---:|
-| Local rules | 91.7% | 9.4% | 17.1% | 0.0% | 100% | 0 / 0 ms |
-| Rules + local LanguageTool | 84.8% | 57.3% | 68.4% | 4.8% | 100% | 4 / 12 ms |
-| **Full pipeline (Haiku 5.5)** | **87.6%** | **84.6%** | **86.1%** | 6.0% | 100% | 2673 / 4542 ms |
+| Config                        | Precision |    Recall |        F1 | Clean false flags | Offset validity |      p50 / p95 |
+| ----------------------------- | --------: | --------: | --------: | ----------------: | --------------: | -------------: |
+| Local rules                   |     91.7% |      9.4% |     17.1% |              0.0% |            100% |       0 / 0 ms |
+| Rules + local LanguageTool    |     84.8% |     57.3% |     68.4% |              4.8% |            100% |      4 / 12 ms |
+| **Full pipeline (Haiku 5.5)** | **87.6%** | **84.6%** | **86.1%** |              6.0% |            100% | 2673 / 4542 ms |
 
 Quote the full-pipeline row: **~85% of real labelled mistakes caught, ~88%
 of suggestions correct, ~6% of clean near-miss sentences falsely flagged,
@@ -378,11 +381,11 @@ can be prompted to write casually, and short text is deliberately neutral.
 misspellings, closed-list proper-noun capitalization, and one narrow
 comma-splice. Frozen v2 results:
 
-| Config | P before → after | R before → after | F1 before → after | Clean flags |
-|---|---:|---:|---:|---:|
-| Rules | 91.7 → **95.2%** | 9.4 → **17.1%** | 17.1 → **29.0%** | 0 → **0%** |
-| Rules+LT | 84.8% | 57.3% | 68.4% | 4.8% |
-| Full (Haiku 5.5) | 87.6 → **88.3%** | 84.6 → 83.8% | 86.1 → 86.0% | 6 → **6%** |
+| Config           | P before → after | R before → after | F1 before → after | Clean flags |
+| ---------------- | ---------------: | ---------------: | ----------------: | ----------: |
+| Rules            | 91.7 → **95.2%** |  9.4 → **17.1%** |  17.1 → **29.0%** |  0 → **0%** |
+| Rules+LT         |            84.8% |            57.3% |             68.4% |        4.8% |
+| Full (Haiku 5.5) | 87.6 → **88.3%** |     84.6 → 83.8% |      86.1 → 86.0% |  6 → **6%** |
 
 Spelling 75 → 100%, capitalization 70 → 80%, articles 80 → 90%. The 0.8 pp
 recall dip is one item moving between nondeterministic AI/LT merge variants;
@@ -428,7 +431,6 @@ spellings, and no sentence-splicing (rhythm is intentionally left alone).
 Gate: `pnpm check` 77 files / 891 tests, format, both builds and both headless
 smoke tests PASS.
 
-
 ## 12. Serial continuation — 2026-11-17
 
 Engine commit **`5158845`**, imported only with `git merge engine` as
@@ -439,11 +441,11 @@ or owner-only actions were used.
 
 Fresh frozen-v2 baseline → accepted final suggestion algorithm:
 
-| Config | Before P/R/F1 (%) | After P/R/F1 (%) | Clean flags before → after | Pipeline p95 before → after |
-|---|---:|---:|---:|---:|
-| rules | 95.2/17.1/29.0 | 95.2/17.1/29.0 | 0.0 → 0.0% | <1 → <1 ms |
-| rules-lt | 84.8/57.3/68.4 | 87.0/57.3/69.1 | 4.8 → 2.4% | 36 → 14 ms |
-| full | 88.6/86.3/87.4 | 90.3/87.2/88.7 | 6.0 → 3.6% | 4989 → 4117 ms |
+| Config   | Before P/R/F1 (%) | After P/R/F1 (%) | Clean flags before → after | Pipeline p95 before → after |
+| -------- | ----------------: | ---------------: | -------------------------: | --------------------------: |
+| rules    |    95.2/17.1/29.0 |   95.2/17.1/29.0 |                 0.0 → 0.0% |                  <1 → <1 ms |
+| rules-lt |    84.8/57.3/68.4 |   87.0/57.3/69.1 |                 4.8 → 2.4% |                  36 → 14 ms |
+| full     |    88.6/86.3/87.4 |   90.3/87.2/88.7 |                 6.0 → 3.6% |              4989 → 4117 ms |
 
 Every quoted config has **zero exhausted requests**. Both pinned full-model
 runs also have **zero upstream failed attempts and zero retries**; all offsets
@@ -515,11 +517,11 @@ merged into main as `67160e2`; UI-side work in `7f8f2dd`.
 **Baseline → final, frozen held-out v2, all three configs (0 upstream
 errors in every quoted run):**
 
-| Config | Before P/R/F1 (%) | After P/R/F1 (%) | Clean flags before → after |
-|---|---:|---:|---:|
-| rules | 95.2/17.1/29.0 | 95.5/17.9/30.2 | 0.0 → 0.0% |
-| rules-lt | 87.0/57.3/69.1 | 87.2/58.1/69.7 | 2.4 → 2.4% |
-| **full (Haiku 5.5)** | **89.4/86.3/87.8** | **90.9/85.5/88.1** | **4.8 → 2.4%** |
+| Config               |  Before P/R/F1 (%) |   After P/R/F1 (%) | Clean flags before → after |
+| -------------------- | -----------------: | -----------------: | -------------------------: |
+| rules                |     95.2/17.1/29.0 |     95.5/17.9/30.2 |                 0.0 → 0.0% |
+| rules-lt             |     87.0/57.3/69.1 |     87.2/58.1/69.7 |                 2.4 → 2.4% |
+| **full (Haiku 5.5)** | **89.4/86.3/87.8** | **90.9/85.5/88.1** |             **4.8 → 2.4%** |
 
 Full-pipeline runs after the changes ranged P 90.1–91.1 / R 85.5–87.2 /
 F1 87.7–89.1 / clean 2.4–3.6% — precision consistently at-or-above baseline,
@@ -568,3 +570,57 @@ ok/rules/ai true.
 **Owner only, not attempted:** `/rewrite` fast-fallback contract wording
 sign-off, macOS Accessibility permission, logged-in Google Docs/Gmail/etc.
 checks, signing/notarization.
+
+## 14. 2026-11-20 — bug hunt: zero known open bugs, hardening + flake fix
+
+Engine commits `91e5b2b`, `f68d3a4`, `7eb08cd`, `d0d2bd4`, `85da0a2`
+(merged into `main` as `3341dd0` + `6d71a94`); UI commit `0b4e960`.
+Method: fresh three-config baseline, then a direct robustness probe of
+every engine endpoint (bad/empty/huge/concurrent input), the full UI
+gate, real-engine student flows, and a re-verification that all 44
+historical BUGS-* findings are still fixed.
+
+**Bugs found and fixed (each with a regression test that fails before
+and passes after, one commit per cause):**
+
+1. **Huge-paste 500 (P1).** Any single paragraph or joined batch over
+   LanguageTool's 200k cap failed the entire `/check` and `/check/fast`
+   with HTTP 500. Sentence-boundary chunking into ≤100k requests with
+   exact offset mapping (engine `91e5b2b`); the 1.7 M-char repro now
+   returns 200 with planted mistakes found in every chunk.
+2. **LanguageTool JVM OOM death (P1, proven by the new exit log).**
+   Giant near-cap picky analyses killed the 512m JVM twice; the storm's
+   500s were the same OOM surfacing. `-Xmx1024m`, the 100k request cap,
+   an 8-slot semaphore pacing `/v2/check` to LT's own thread pool and a
+   250 ms 5xx backoff (engine `d0d2bd4`). The exact killing sequence now
+   leaves the same LT PID healthy minutes later.
+3. **Silent failures (P2).** 500s and LT JVM exits were never logged;
+   now both are (engine `7eb08cd`, `f68d3a4`) — the LT-exit line with a
+   bounded stderr tail is what captured the OOM proof.
+4. **Synonyms double-click flake (P2, root-caused).** A stale
+   `adapter.text` sliced with live-selection offsets opened a bogus
+   menu for a word that was not clicked; fixed with an `adapter.read()`
+   re-sync plus close-on-new-dblclick, and pinned by a deterministic
+   e2e that reproduces the historical flake signature (UI `0b4e960`).
+
+**Accuracy, frozen held-out v2 (0 upstream errors in every quoted run):**
+
+| Config           |    Baseline P/R/F1 |           Final P/R/F1 | Clean flags |
+| ---------------- | -----------------: | ---------------------: | ----------: |
+| Local rules      | 98.2 / 47.9 / 64.4 |              identical |        0.0% |
+| Rules + local LT | 90.7 / 83.8 / 87.1 |              identical |        2.4% |
+| Full (Haiku 5.5) | 91.3 / 98.3 / 94.7 | **92.0 / 98.3 / 95.0** |  3.6 → 2.4% |
+
+The deterministic configs are byte-identical across all four runs; the
+full pipeline closed at the best recorded numbers, with precision up and
+clean flags down. Live HTTP `/check`: P 92.0 /
+R 98.3 / F1 95.0, clean 2.41%, p95 2.63 s, 0 errors — unchanged from the
+2026-11-19 record, so the hardening cost no accuracy.
+
+**Final counts and the remaining open list live in
+[STATUS-engine.md](STATUS-engine.md) (2026-11-20 section),
+[STATUS-extension.md](STATUS-extension.md) and `docs/TASKS.md`.**
+
+**Owner only, not attempted:** `/rewrite` fast-fallback contract wording
+sign-off, macOS Accessibility permission, logged-in Google Docs/Gmail
+etc. checks, signing/notarization.

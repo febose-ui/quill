@@ -840,3 +840,212 @@ and was rejected.
 5. **Keyboard flow — shipped** (UI `7f8f2dd`). Tab cycles to the next flag,
    Enter accepts, Esc dismisses; affected specs updated as a deliberate
    behaviour change.
+
+---
+
+## Bug hunt 2026-11-20
+
+Fresh baseline before any fixes. Both trees clean (main `cf3f802`, engine
+`0a22906`, already merged). Disk 169 Gi free, RAM 55% free. Cleaned one
+leftover: the orphaned LanguageTool JVM on port 18739 (PID 2564, parented to
+launchd since Nov 18) was killed; the active LT child on 8731 and the
+LaunchAgent (PID 29971, `/health` ok/rules/ai true) were left running.
+
+### Baseline — engine (frozen held-out v2, serialized, 0 upstream errors)
+
+| Config           |     P |     R |    F1 | Clean false flags |      p50 / p95 | Upstream errors |
+| ---------------- | ----: | ----: | ----: | ----------------: | -------------: | --------------: |
+| Local rules      | 98.2% | 47.9% | 64.4% |              0.0% |       0 / 0 ms |               0 |
+| Rules + local LT | 90.7% | 83.8% | 87.1% |              2.4% |     16 / 67 ms |               0 |
+| Full (Haiku 5.5) | 91.3% | 98.3% | 94.7% |              3.6% | 2580 / 4029 ms |               0 |
+
+Live HTTP `/check` on the LaunchAgent (fresh warm run): **P 92.0 / R 98.3 /
+F1 95.0, clean flags 2.41%, p95 2.63 s, 0 HTTP errors** — identical to the
+recorded 2026-11-19 21:20 run. Engine suite: **36 files / 310 tests PASS**,
+build PASS. The STATUS-engine.md "latest" rows (P 90.6 / R 90.6 / F1 90.6)
+predate the 2026-11-19 smarter-engine passes and are superseded: deterministic
+recall rose from 17.9% to 47.9% and full recall from 85.5% to 98.3%.
+
+### Baseline — UI
+
+`pnpm check` **PASS** (77 files / 894 tests, typecheck + lint clean);
+`pnpm format:check` PASS; `@quill/extension` (apps) build PASS; Mac webview
+build PASS; `./verify-headless.sh` both smokes PASS (4 underlines / 1 overlay;
+webview panels, no JS errors). Legacy `packages/extension`: typecheck PASS,
+**22 files / 331 tests** PASS, build PASS; full Playwright mock suite
+**246 passed / 11 skipped / 1 failed** — the single failure is the known
+synonyms dblclick flake (E4 below; passes 3/3 in isolation).
+
+### Known-open items carried into today (from the 2026-11-19 handoff)
+
+1. Two frozen misses are AI-only classes by design (article before
+   superlative; comma after "following") — need clause analysis for a
+   deterministic treatment.
+2. Autocorrect does not fire in Google Docs mode (Docs applies edits through
+   its Find/paste machinery — the separate heavier path).
+3. Snippets .txt import/export is a candidate, not built.
+4. `/health` cold-start can report `ai:false` for ~10 s (self-heals) — P2.
+5. Undo after Fix all is stepwise (exact, verified) — P2 by design.
+6. Pre-existing LT passive-voice _style_ suggestion on "the children were
+   bored by the long film" (style offer, not an error accusation).
+7. Synonyms dblclick flake (menu-geometry) — watch for recurrence.
+8. Owner-only (not attempted, per instructions): `/rewrite` fast-fallback
+   contract wording sign-off, macOS Accessibility permission, logged-in-site
+   checks, signing/notarization.
+
+### Findings
+
+Recorded during the STEP 0/1 baseline (each verified by direct repro):
+
+**E1 — P1 (engine). Huge single-paragraph text fails /check and /check/fast
+with HTTP 500.** Repro: `POST /check/fast` with `{"text": "This is a
+sentence with some words. ".repeat(40000)}` (1.68 M chars, no blank lines →
+one paragraph) → 500 in ~1.5 s. Root cause: `checkUncachedBatch` sends whole
+paragraphs (and count-based joined batches) to LanguageTool, which is
+configured with `maxTextLength=200000`; LT rejects with HTTP 400 and
+`queryLanguageTool` throws (`LanguageTool returned HTTP 400`). A real student
+pasting a huge blob with no blank lines loses all checking. Smaller huge texts
+(200k chars) work; the 500 starts at the LT cap. Joined batches of many
+paragraphs over the cap fail the same way. Fixed in engine `91e5b2b`: new
+`src/utils/lt-chunk.ts` splits oversized paragraphs at sentence boundaries
+into ≤100k-char requests (whitespace/hard-cut fallbacks), packs every request
+under the cap, and maps matches back through exact unit spans with bounded
+concurrency. Regression: 12 unit tests + two contract e2e tests against real
+LT; the oversized-paragraph e2e fails with 500 on the previous code and
+passes after (planted mistakes found in every chunk, exact offsets). Live
+probe: the 1.7 M-char request now returns 200 in ~9–23 s cold (a 1.7 M-char
+document is inherently LT-bound), and a warm recheck is ~0.6 s.
+
+**E2 — P1 (engine robustness). LanguageTool JVM death under
+giant-then-burst workloads; recovery was silent.** Repro (twice): after
+back-to-back near-cap picky analyses (a 200k-char text and/or the chunked
+1.7 M-char paste), continued load killed the LT JVM — the second time the
+new exit logging caught the reason verbatim:
+`LanguageTool exited (code=1) … java.lang.OutOfMemoryError: Java heap
+space` at `-Xmx512m`. The engine's rules self-healed on the next check, but
+during the dead window ~30 concurrent checks failed with 500s/timeouts
+(25 logged `LanguageTool returned HTTP 500`). Fixes (engine `d0d2bd4`):
+`-Xmx1024m`, request cap 190k → 100k so no single request is a near-cap
+analysis, an 8-slot semaphore pacing every `/v2/check` to LT's own thread
+pool, and one 250 ms backoff retry for transient 5xx (4xx never retried).
+Verified live: the exact killing sequence now leaves the **same LT PID
+healthy at +60/+120/+180 s**, and the product envelope after a giant
+paste is small-check 17–47 ms, full `/check` 6.1 s. The storm's 500s are
+gone; a synthetic 30-way burst fired _immediately after three giant
+analyses_ still exceeds the probe's own 30–60 s client timeouts (LT is
+briefly GC-slow, `rules:true` throughout, full recovery in minutes) —
+recorded as stress-envelope behavior, not a product path (the extension
+fires at most a few debounced checks per document).
+
+**E3 — P2 (engine code health). Server errors are never logged.** The
+handleRequest catch returned `{error}` but did not log; engine.log had zero
+error lines while dozens of 500s streamed out. Also no log on LT child
+exit. Fixed in `7eb08cd` (method + path + message only — bodies are user
+text and never logged) plus the LT-exit line with a bounded stderr tail in
+`f68d3a4`, which is what captured E2's OOM proof.
+
+**E4 — P2 (extension). Synonyms double-click flake under load — root
+caused and fixed.** Full-suite run: `inline.spec.ts:644 › inflects
+replacements … and skips unknown words` failed (dblclick "zorblat" →
+`.q-syn` count 1, expected 0; 14 × "resolved to 1 element"). Isolated
+re-runs: 3/3 pass. Root cause: `maybeShow` sliced the clicked word from
+`session.adapter.text` — the content script's **cached model** — using
+offsets from the **live** selection. A programmatic value change (fill,
+page scripts) fires no input event, so the model lags one task behind the
+DOM; the stale slice at the new offsets happened to be a thesaurus word
+("thought") and a bogus menu opened. A new deterministic e2e reproduces
+the exact flake signature on the old code. Fix: re-read the model
+(`adapter.read()`) before slicing, and close any open menu the moment a
+new dblclick lands. Verified: the regression test fails pre-fix, passes
+post-fix; `inline.spec.ts` 29/29.
+
+**E5 — P2 (engine, resolved as design). Unknown language / malformed
+goals are rejected with a clear 400** rather than silently defaulted —
+verified intentional strict validation, not a bug.
+
+**E6 — P2 (extension test harness, fixed in `40b73f7`).** The two
+voice.spec e2e tests that assert the rewrite/reply _wire instruction_
+read the mock engine's `/__mock/requests` recording but lacked the
+`test.skip(engine.real)` guard every other mock-only spec carries, so the
+first full real-engine run crashed them with `TypeError: reqs.filter is
+not a function` (they shipped 2026-11-19 with only the mock suite
+exercised). The two wire-assertions now skip in real mode exactly like the
+other mock-only specs (mock coverage unchanged — 3/3 still pass there,
+and the live voice flows were verified directly against the running
+engine in the prior session), while the third voice test (the Academic
+preset snapping voice + goals, pure UI) keeps running in both modes —
+verified passing against the live engine.
+
+**E7 — environmental, verified not a code defect (2026-11-20).** The
+second full real-engine Playwright run hung two gdocs specs for their
+90 s budgets ("falls back to Edit > Find and replace…", "typing in the
+document triggers a re-read…") and took 18.6 min overall. Both tests
+pass in isolation immediately after (2.3–4.6 s) and the third full run —
+with the same engine build — passed **194/0 in 4.4 min**. The window
+matches the documented CLIProxyAPI degradation class (the prior session
+already recorded /check AI recall variance): under a full-suite burst
+every AI-bearing check waits out its 12 s budget before falling back.
+Engine-side logging is now timestamped (engine `1d70e98`) so any
+recurrence can be attributed to the minute. No product change made; the
+extension's calm-degraded-path behavior for slow engines is e2e-covered.
+
+### Final gate and sweep (2026-11-20, after all fixes)
+
+The full gate ran twice back to back, identical green both times:
+engine **37 files / 321 tests** + build; main `pnpm check` **77 files /
+894 tests**; `format:check`; apps/extension + Mac webview builds; both
+headless smokes; legacy packages/extension typecheck + **22 files / 334
+tests** + build + full Playwright mock **248 passed / 11 skipped /
+0 failed**. The real-engine Playwright suite: **194 passed / 0 failed**
+(4.4 min). Frozen held-out v2, final confirmation run: **rules
+98.2/47.9/64.4 (clean 0%), rules-lt 90.7/83.8/87.1 (clean 2.4%), full
+P 92.0 / R 98.3 / F1 95.0 (clean 2.4%), 0 upstream errors** — the best
+recorded close; deterministic configs byte-identical across all four
+runs of the day; versus the morning baseline the full pipeline has
+precision up (91.3→92.0) and clean false flags down (3.6→2.4%) at
+unchanged recall, so accuracy did not drop and every engine change is
+kept. The 30-minute soak (1,180 checks) showed no engine memory growth
+(92→72 MB) and LT releasing its giant-text heap (804→166 MB), zero
+errors. The quick Step-1 re-pass probe afterwards found nothing new: the
+60-request concurrency storm completed with zero failures, the 1.7 M-char
+paste returned 200 in 2.4 s warm, and `/health` stayed ok/rules/ai true
+throughout.
+
+**Shipped while the soak ran — the snippets .txt import/export candidate
+(extension `a726dae`).** The last session's handoff listed this as the
+remaining backlog candidate; it closes today. Format, verification and
+tests are described in the commit; the dictionary's import/export remains
+the pattern. This also empties the actionable backlog list — what remains
+open is recorded below with reasons.
+
+**Open items after this pass (none is a P0/P1/P2 product bug):**
+
+1. The two frozen misses that are AI-only classes by design (article
+   before superlative; comma after "following") — recorded, need clause
+   analysis for a deterministic treatment; the prior session's prompt
+   experiment was reverted on evidence and must not be retried blind.
+2. Autocorrect does not fire in Google Docs mode — the Find/paste
+   machinery is the separate heavier path; documented limitation.
+3. `/health` cold-start `ai:false` flicker (~10 s, self-heals) — cosmetic;
+   current semantics (probe the proxy truthfully) are more honest than
+   caching a stale healthy verdict.
+4. Undo after Fix all is stepwise — by design (native undo granularity;
+   a batch would risk caret/selection semantics).
+5. The synthetic 30-way burst immediately after three giant analyses can
+   exceed client timeouts while LT is briefly GC-slow (rules:true
+   throughout, full recovery in minutes) — stress-envelope, not a
+   product path.
+6. Owner-only: `/rewrite` fast-fallback contract wording sign-off,
+   macOS Accessibility permission, logged-in-site checks,
+   signing/notarization.
+
+**Verified intentional (not bugs).** The passive-voice flag on "The
+children were bored by the long film." is a clarity _style offer_ on
+genuinely passive prose ("consider rephrasing … active voice") — the
+product working as designed; the frozen clean false-flag metric is
+unaffected. Strict 400s as in E5.
+children were bored by the long film." is a clarity _style offer_ on
+genuinely passive prose ("consider rephrasing … active voice") — the
+product working as designed; the frozen clean false-flag metric is
+unaffected. Strict 400s as in E5. The `/health` cold-start `ai:false`
+flicker (~10 s, self-heals) remains the one known cosmetic open item.
