@@ -23,6 +23,8 @@ async function openPanel(ext: Ext, page: Page): Promise<Page> {
 }
 
 test("the human voice (the default) rides along on every rewrite", async ({ page, ext, fixture, engine }) => {
+  // Asserts the mock engine's recorded request bodies.
+  test.skip(engine.real, "mock-engine assertions");
   await ext.setSettings({ voice: "human" });
   await page.goto(fixture("rewrite-fields.html"));
   const sel = "I recieve teh package yesterday and it was very good.";
@@ -62,6 +64,8 @@ test("the Academic preset snaps the voice, the goals and the checking", async ({
 });
 
 test("academic voice: the instruction reaches rewrites and drafted replies, and the panel gets an Academic chip", async ({ page, ext, fixture, engine }) => {
+  // Asserts the mock engine's recorded request bodies.
+  test.skip(engine.real, "mock-engine assertions");
   await ext.setSettings({ voice: "academic" });
   await page.goto(fixture("rewrite-fields.html"));
   const sel = "thanks for teh update";
