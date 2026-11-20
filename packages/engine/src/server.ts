@@ -710,9 +710,10 @@ export class QuillEngineServer {
       const message =
         err instanceof Error ? err.message : "Internal server error";
       // Method + path + message only: request bodies are user text and must
-      // never reach the log.
+      // never reach the log. Timestamped so load-window incidents line up
+      // with test runs and probes.
       console.error(
-        `[quill-engine] ${req.method} ${pathname} failed: ${message}`,
+        `[quill-engine] ${new Date().toISOString()} ${req.method} ${pathname} failed: ${message}`,
       );
       if (!res.headersSent) {
         sendJson(res, 500, { error: message });
