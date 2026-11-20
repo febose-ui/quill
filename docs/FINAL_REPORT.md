@@ -602,6 +602,13 @@ and passes after, one commit per cause):**
    menu for a word that was not clicked; fixed with an `adapter.read()`
    re-sync plus close-on-new-dblclick, and pinned by a deterministic
    e2e that reproduces the historical flake signature (UI `0b4e960`).
+5. **Cold-start `/health` flicker (P2, fixed after the double gate).**
+   The proxy's first response after a cold boot exceeded the health
+   probe's 1.5 s budget, so the first calls reported `ai:false` for ~10 s.
+   New `src/ai/warmup.ts` runs that first slow probe in the background at
+   boot — honest by construction (`/health` still measures every call;
+   skipped when no key is configured). Verified live: the first health
+   response after a kickstart is now `ok/rules/ai` all true.
 
 **Accuracy, frozen held-out v2 (0 upstream errors in every quoted run):**
 

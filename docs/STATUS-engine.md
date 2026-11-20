@@ -33,6 +33,16 @@ heap headroom, `85da0a2` eval docs.
 3. **Silent failures (P2, fixed).** 500 responses and LT JVM exits were
    never logged; both now are (method + path + message; bodies are user
    text and never logged).
+4. **Cold-start `/health` flicker (P2, fixed the same day).** The first
+   `/health` calls after a cold boot briefly reported `ai:false` because
+   the proxy's first response exceeded the probe's 1.5 s budget. New
+   `src/ai/warmup.ts` performs that first slow probe in the background at
+   boot (5 s budget, up to 12 attempts, skipped entirely when no key is
+   configured). Honest by construction: `/health` still measures the
+   proxy on every call — the warmup only opens the path first. Verified
+   live: the first health response after a kickstart is now `ok/rules/ai`
+   all true, and the log names the warmup ("Model proxy warm after 1
+   probe(s)"). 5 unit tests; engine suite 38 files / 326 tests.
 
 **Frozen held-out v2, baseline → final gate (0 upstream errors in every
 quoted run):**
@@ -59,9 +69,10 @@ clean flags down versus the baseline, recall unchanged). A 30-minute
 soak (1,180 checks) showed **no engine memory growth** (92 → 72 MB) and
 LT releasing its giant-text heap (804 → 166 MB), 0 errors throughout; the
 quick re-pass probe afterwards completed the 60-request concurrency
-storm with zero failures. Known cosmetic item, open by choice: the ~10 s
-cold-start `ai:false` flicker (self-heals; current semantics are more
-honest than caching a stale healthy verdict).
+storm with zero failures. The former known cosmetic item — the ~10 s
+cold-start `ai:false` flicker — is fixed by the boot warmup above and
+verified gone; no known open engine items remain beyond the by-design
+records.
 
 ## Baseline — 2026-11-18 morning (engine `5158845`, main `e4bcfc7`)
 

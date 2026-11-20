@@ -1026,26 +1026,32 @@ open is recorded below with reasons.
    experiment was reverted on evidence and must not be retried blind.
 2. Autocorrect does not fire in Google Docs mode — the Find/paste
    machinery is the separate heavier path; documented limitation.
-3. `/health` cold-start `ai:false` flicker (~10 s, self-heals) — cosmetic;
-   current semantics (probe the proxy truthfully) are more honest than
-   caching a stale healthy verdict.
-4. Undo after Fix all is stepwise — by design (native undo granularity;
+3. Undo after Fix all is stepwise — by design (native undo granularity;
    a batch would risk caret/selection semantics).
-5. The synthetic 30-way burst immediately after three giant analyses can
+4. The synthetic 30-way burst immediately after three giant analyses can
    exceed client timeouts while LT is briefly GC-slow (rules:true
    throughout, full recovery in minutes) — stress-envelope, not a
    product path.
-6. Owner-only: `/rewrite` fast-fallback contract wording sign-off,
+5. Owner-only: `/rewrite` fast-fallback contract wording sign-off,
    macOS Accessibility permission, logged-in-site checks,
    signing/notarization.
+
+The former sixth open item — the `/health` cold-start `ai:false` flicker
+— was fixed the same day after the double gate: see **E8** below.
 
 **Verified intentional (not bugs).** The passive-voice flag on "The
 children were bored by the long film." is a clarity _style offer_ on
 genuinely passive prose ("consider rephrasing … active voice") — the
 product working as designed; the frozen clean false-flag metric is
 unaffected. Strict 400s as in E5.
-children were bored by the long film." is a clarity _style offer_ on
-genuinely passive prose ("consider rephrasing … active voice") — the
-product working as designed; the frozen clean false-flag metric is
-unaffected. Strict 400s as in E5. The `/health` cold-start `ai:false`
-flicker (~10 s, self-heals) remains the one known cosmetic open item.
+
+**E8 — P2 (engine, fixed after the double gate).** The cold-start
+`/health` `ai:false` flicker (~10 s, previously left open as "honest
+semantics") is fixed honestly: new `src/ai/warmup.ts` runs the proxy's
+first slow probe in the background at boot (5 s budget, ≤12 attempts,
+skipped when no key is configured), so the path is open before the first
+client health call. `/health` still measures truthfully on every call —
+nothing is cached or faked. Verified live after a LaunchAgent kickstart:
+the first health response is now `ok/rules/ai` all true (log: "Model
+proxy warm after 1 probe(s)"), and 5 unit tests pin the skip/retry/bound
+behavior. Engine suite with the fix: **38 files / 326 tests**.
