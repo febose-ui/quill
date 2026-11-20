@@ -1,7 +1,8 @@
-import { useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
 import type { Settings, Snippet } from "../shared/settings";
 import { IconPlus, IconX } from "../popup/ui";
 import type { ShowToast } from "./toast";
+import { mergeSnippets, parseSnippetsFile, serializeSnippets } from "./validate";
 
 type Mutate = (fn: (cur: Settings) => Partial<Settings>) => Promise<Settings>;
 
@@ -53,6 +54,46 @@ export function Snippets({ snippets, mutate, toast }: { snippets: Snippet[]; mut
     toast(`Removed “${s.name}”`, { label: "Undo", run: () => void mutate((cur) => ({ snippets: [...(cur.snippets ?? []).filter((x) => x.id !== s.id), s] })) });
   };
 
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const onImport = async (e: Event) => {
+    const input = e.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file) return;
+    let text: string;
+    try {
+      text = await file.text();
+    } catch {
+      toast("Couldn't read that file.");
+      return;
+    }
+    const incoming = parseSnippetsFile(text);
+    let added = 0;
+    let duplicates = 0;
+    await mutate((cur) => {
+      const m = mergeSnippets(cur.snippets ?? [], incoming);
+      added = m.added;
+      duplicates = m.duplicates;
+      return { snippets: m.list };
+    });
+    toast(incoming.length === 0 ? "That file has no snippets in it."
+      : added === 0 ? "Every snippet in that file already exists."
+      : `Imported ${added} new ${added === 1 ? "snippet" : "snippets"}${duplicates ? `, skipped ${duplicates} duplicate${duplicates === 1 ? "" : "s"}` : ""}.`);
+  };
+
+  const onExport = () => {
+    const blob = new Blob([serializeSnippets(snippets)], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "quill-snippets.txt";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  };
+
   return (
     <div class="o-snips">
       <div class="o-snips-add">
@@ -76,6 +117,11 @@ export function Snippets({ snippets, mutate, toast }: { snippets: Snippet[]; mut
 
       <div class="o-dict-bar">
         <span class="o-count" data-testid="snip-count">{snippets.length} {snippets.length === 1 ? "snippet" : "snippets"}</span>
+        <div class="o-dict-actions">
+          <button type="button" class="q-btn" onClick={() => fileRef.current?.click()} data-testid="snip-import">Import .txt</button>
+          <button type="button" class="q-btn" onClick={onExport} disabled={!snippets.length} data-testid="snip-export">Export .txt</button>
+          <input ref={fileRef} type="file" accept=".txt,text/plain" hidden onChange={onImport} data-testid="snip-file" />
+        </div>
       </div>
 
       {snippets.length === 0 ? (

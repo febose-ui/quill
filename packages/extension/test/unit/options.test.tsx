@@ -3,10 +3,10 @@ import { render } from "preact";
 import { act } from "preact/test-utils";
 import { settingsFlushed } from "../../src/popup/hooks";
 import {
-  filterWords, mergeWords, normalizeHost, parseDictionary, serializeDictionary, validateEngineUrl,
+  filterWords, mergeWords, normalizeHost, parseDictionary, parseSnippetsFile, mergeSnippets, serializeSnippets, serializeDictionary, validateEngineUrl,
 } from "../../src/options/validate";
 import { Options } from "../../src/options/Options";
-import { getSettings } from "../../src/shared/settings";
+import { getSettings, type Snippet } from "../../src/shared/settings";
 
 type AnyChrome = Record<string, any>;
 const c = (globalThis as unknown as { chrome: AnyChrome }).chrome;
@@ -58,6 +58,62 @@ describe("options validation helpers", () => {
     expect(serializeDictionary([])).toBe("");
     expect(filterWords(["Kubernetes", "Brexit"], "KUB")).toEqual(["Kubernetes"]);
     expect(filterWords(["a", "b"], "  ")).toEqual(["a", "b"]);
+  });
+
+  it("parses snippet files: blocks, shortcuts, multi-line text, junk", () => {
+    const file = [
+      "# my snippets",
+      "some preamble prose that is ignored",
+      ";addr | Home address",
+      "42 Example Street",
+      "",
+      "Exampleton, EX 1",
+      ";  |  Sign-off  ",
+      "Best,",
+      "Alex",
+      ";Thanks_Upper | Thanks note",
+      "Thank you!",
+    ].join("\r\n");
+    expect(parseSnippetsFile(file)).toEqual([
+      { name: "Home address", text: "42 Example Street\n\nExampleton, EX 1", shortcut: "addr" },
+      { name: "Sign-off", text: "Best,\nAlex" },
+      { name: "Thanks note", text: "Thank you!", shortcut: "thanks_upper" },
+    ]);
+    expect(parseSnippetsFile("﻿;no-text | Ghost\n; | \nplain line\n")).toEqual([]);
+    expect(parseSnippetsFile("")).toEqual([]);
+  });
+
+  it("merges snippet imports: skips duplicate names, drops colliding shortcuts", () => {
+    const existing: Snippet[] = [
+      { id: "snip-sign-off", name: "Sign-off", text: "Best,\nAlex", shortcut: "sig" },
+    ];
+    const incoming = parseSnippetsFile(";sig | Other\nIts text.\n;new | New one\nFresh.\n");
+    const m = mergeSnippets(existing, incoming);
+    expect(m.added).toBe(2);
+    expect(m.duplicates).toBe(0);
+    expect(m.list.map((s) => s.name)).toEqual(["Sign-off", "Other", "New one"]);
+    // The incoming ";sig" collides with the existing shortcut, so the second
+    // snippet imports without one (the normalizeSnippets rule).
+    expect(m.list[1].shortcut).toBeUndefined();
+    expect(m.list[0].shortcut).toBe("sig");
+    // Re-importing the same names skips them entirely.
+    const again = mergeSnippets(m.list, incoming);
+    expect(again).toMatchObject({ added: 0, duplicates: 2 });
+    expect(again.list).toHaveLength(3);
+  });
+
+  it("round-trips snippets through export and import", () => {
+    const list: Snippet[] = [
+      { id: "a", name: "Home address", text: "42 Example Street\n\nExampleton, EX 1", shortcut: "addr" },
+      { id: "b", name: "Sign-off", text: "Best,\nAlex" },
+    ];
+    const exported = serializeSnippets(list);
+    expect(exported).toBe(";addr | Home address\n42 Example Street\n\nExampleton, EX 1\n\n; | Sign-off\nBest,\nAlex\n");
+    const back = mergeSnippets([], parseSnippetsFile(exported)).list;
+    expect(back.map((s) => ({ name: s.name, text: s.text, shortcut: s.shortcut }))).toEqual(
+      list.map((s) => ({ name: s.name, text: s.text, shortcut: s.shortcut })),
+    );
+    expect(serializeSnippets([])).toBe("");
   });
 });
 

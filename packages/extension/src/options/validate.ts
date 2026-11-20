@@ -1,5 +1,7 @@
 // Pure helpers for the options page (validated + unit-tested).
 
+import { normalizeSnippets, type Snippet } from "../shared/settings";
+
 export type Valid<T> = { ok: true; value: T } | { ok: false; error: string };
 
 const LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
@@ -89,4 +91,74 @@ export function serializeDictionary(list: readonly string[]): string {
 export function filterWords(list: readonly string[], query: string): string[] {
   const q = query.trim().toLowerCase();
   return q ? list.filter((w) => w.toLowerCase().includes(q)) : [...list];
+}
+
+/**
+ * Snippet .txt exchange format — one snippet per block:
+ *
+ *     ;shortcut | Name
+ *     First text line.
+ *     Second text line.
+ *
+ * `; | Name` imports a snippet without a shortcut. The text is every line
+ * until the next header (or end of file); blank lines at a block's edges are
+ * dropped, blank lines inside the text are kept. Lines starting with `#`
+ * between blocks are comments. A snippet whose name (case-insensitive) already
+ * exists is skipped on import; a colliding or invalid shortcut imports the
+ * snippet without it (the same rule the add form and normalizeSnippets use).
+ */
+export type SnippetDraft = { name: string; text: string; shortcut?: string };
+
+const SNIPPET_HEADER = /^; *([a-z0-9][a-z0-9_-]{0,23})? *\| *(.*)$/i;
+
+export function parseSnippetsFile(text: string): SnippetDraft[] {
+  const out: SnippetDraft[] = [];
+  let cur: SnippetDraft | null = null;
+  for (const raw of text.replace(/^﻿/, "").split(/\r?\n/)) {
+    const header = SNIPPET_HEADER.exec(raw);
+    if (header) {
+      cur = { name: header[2].trim(), text: "" };
+      const sc = (header[1] ?? "").trim().toLowerCase();
+      if (sc) cur.shortcut = sc;
+      out.push(cur);
+      continue;
+    }
+    if (!cur) {
+      continue; // text before the first header (comments, prose) is ignored
+    }
+    cur.text += (cur.text ? "\n" : "") + raw;
+  }
+  for (const s of out) {
+    // Trim only the block's outer blank lines; interior blanks are content.
+    s.text = s.text.replace(/^\n+|\n+$/g, "");
+  }
+  return out.filter((s) => s.name && s.text.trim());
+}
+
+/** Union of `existing` and `incoming`, skipping name duplicates.
+ * `added` = newly imported snippets; `duplicates` = skipped ones. */
+export function mergeSnippets(
+  existing: readonly Snippet[],
+  incoming: readonly SnippetDraft[],
+): { list: Snippet[]; added: number; duplicates: number } {
+  const names = new Set(existing.map((s) => s.name.toLowerCase()));
+  const fresh = incoming.filter((s) => {
+    const k = s.name.trim().replace(/\s+/g, " ").toLowerCase();
+    if (names.has(k)) return false;
+    names.add(k);
+    return true;
+  });
+  return {
+    list: normalizeSnippets([...existing, ...fresh]),
+    added: fresh.length,
+    duplicates: incoming.length - fresh.length,
+  };
+}
+
+/** The .txt form of `list`, ready to re-import (round-trips names, shortcuts
+ * and multi-line text; text blocks are separated by one blank line). */
+export function serializeSnippets(list: readonly Snippet[]): string {
+  return list
+    .map((s) => `;${s.shortcut ?? ""} | ${s.name}\n${s.text}`)
+    .join("\n\n") + (list.length ? "\n" : "");
 }

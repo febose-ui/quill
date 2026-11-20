@@ -256,6 +256,34 @@ test.describe("options", () => {
     await page.getByTestId("toast").getByRole("button", { name: "Undo" }).click();
     await expect(count).toHaveText("1 snippet");
     await expect.poll(async () => (await ext.getSettings()).snippets).toHaveLength(1);
+
+    // Import a .txt: two new snippets (one with a shortcut, one without).
+    const file = ";addr | Home address\n42 Example Street\n\nExampleton, EX 1\n\n; | Sign-off\nBest,\nAlex\n";
+    await page.getByTestId("snip-file").setInputFiles({ name: "snippets.txt", mimeType: "text/plain", buffer: Buffer.from(file) });
+    await expect(page.getByTestId("toast")).toContainText("Imported 2 new snippets");
+    await expect(count).toHaveText("3 snippets");
+    await expect
+      .poll(async () => (await ext.getSettings()).snippets?.map((s) => ({ name: s.name, text: s.text, shortcut: s.shortcut })))
+      .toEqual([
+        { name: "Email signoff", text: "Best,\nAlex from Quill", shortcut: "signoff" },
+        { name: "Home address", text: "42 Example Street\n\nExampleton, EX 1", shortcut: "addr" },
+        { name: "Sign-off", text: "Best,\nAlex" },
+      ]);
+
+    // Re-importing the same file adds nothing.
+    await page.getByTestId("snip-file").setInputFiles({ name: "snippets.txt", mimeType: "text/plain", buffer: Buffer.from(file) });
+    await expect(page.getByTestId("toast")).toContainText("Every snippet in that file already exists");
+    await expect(count).toHaveText("3 snippets");
+
+    // Export round-trips exactly the current snippets.
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("snip-export").click()]);
+    expect(download.suggestedFilename()).toBe("quill-snippets.txt");
+    const stream = await download.createReadStream();
+    let exported = "";
+    for await (const chunk of stream) exported += chunk.toString();
+    expect(exported).toBe(
+      ";signoff | Email signoff\nBest,\nAlex from Quill\n\n;addr | Home address\n42 Example Street\n\nExampleton, EX 1\n\n; | Sign-off\nBest,\nAlex\n",
+    );
   });
 
   test("sites: add with validation, duplicate, remove", async ({ page, ext }) => {
