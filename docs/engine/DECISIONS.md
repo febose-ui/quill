@@ -2,7 +2,7 @@
 
 ## 1. Script Locations Within Ownership Boundaries
 - `OWNERSHIP.md` restricts ENGINE writes to `packages/engine/**`, `docs/engine/**`, and `docs/STATUS-engine.md`.
-- Therefore `scripts/setup.sh` and `scripts/install-launchd.sh` are placed at `packages/engine/scripts/setup.sh` and `packages/engine/scripts/install-launchd.sh`, and exposed via `pnpm --filter engine setup` and `pnpm --filter engine install-launchd`.
+- Therefore `scripts/setup.sh` and `scripts/install-launchd.sh` are placed at `packages/engine/scripts/setup.sh` and `packages/engine/scripts/install-launchd.sh`, and exposed via `pnpm --filter engine run setup` (`run` is required because pnpm has its own `setup` command) and `pnpm --filter engine install-launchd`.
 
 ## 2. Java Runtime Discovery on macOS
 - On this Mac, `/usr/bin/java` is the macOS stub and exits non-zero without a system JDK, while Homebrew OpenJDK 21 is installed keg-only at `/opt/homebrew/opt/openjdk@21/bin/java`.
