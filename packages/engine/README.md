@@ -22,8 +22,11 @@ LanguageTool 6.6 into `packages/engine/vendor/` (idempotent, safe to re-run):
 
 ```bash
 pnpm install
-pnpm --filter engine setup
+pnpm --filter engine run setup
 ```
+
+`run` is required for the setup script because `pnpm setup` is pnpm's own
+global-command installer.
 
 Build TypeScript output:
 
