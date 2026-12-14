@@ -2,9 +2,18 @@
 
 | Agent | Claimed at | Files |
 |---|---|---|
-| (none — claims released; the 2026-11-20 handoff log entry below is the session record) | | |
+| (none — claims released; the 2026-12-14 handoff log entry below is the session record) | | |
 
 ## Handoff log
+
+### 2026-12-14 08:10 — GitHub/dev-box portability: private repo live, clean clone verified (claims released)
+
+- Goal: put Quill on GitHub so it can run on a dev box. Created private repo <https://github.com/febose-ui/quill>; pushed `main` at `1a3594d` and `engine` at `efbf142`.
+- Changed: engine commits `daf9b54`, `48b85ef`, `5dfbd35`, `efbf142` — portable LanguageTool setup (`sha256sum`/`shasum`, curl/unzip checks), tsx pinned to 4.23.15 rather than a two-day-old release, corrected `pnpm --filter engine run setup`, added the package-local Vitest config, and corrected the engine decision record. Main commit `7153e55` — root workspace now includes `packages/engine`, new `docs/DEVBOX.md`, accurate two-lane README/install docs, extension help uses `~/quill` instead of this machine's absolute path. Main commit `1a3594d` — `packages/extension/package-lock.json` is back in sync with `package.json` (Playwright 1.64.1), so `npm ci` works from a fresh clone.
+- Verified locally: `pnpm format:check` PASS; root `pnpm check` **77 files / 894 tests PASS**; engine build PASS + **38 files / 326 tests PASS**; `packages/extension` npm ci, typecheck, build PASS + unit **22 files / 334 tests PASS**; offline `apps/extension` build PASS; Mac webview build PASS; both headless smokes PASS; mocked Playwright **248 passed / 11 skipped / 0 failed**.
+- Verified from a fresh GitHub clone: frozen `pnpm install` PASS; LanguageTool checksum setup PASS; engine build + **38/326 tests PASS**; root **77/894 tests PASS**; extension `npm ci`, typecheck and build PASS; offline extension build PASS; isolated engine start on ports 18730/18731 returned `{"ok":true,"version":"0.1.0","rules":true,"ai":true}` and shut down cleanly; clone remained clean after builds.
+- Important command fix: bare `pnpm --filter engine setup` is intercepted by pnpm's own global `pnpm setup` command. The one accidental invocation's `~/.zshrc` block and `~/Library/pnpm/bin` shims were removed immediately. User-facing commands must use `pnpm --filter engine run setup`.
+- Open/caveats: the GitHub repo is private, so dev-box access needs GitHub auth. LanguageTool is generated/ignored (~240 MB zip, ~647 MB extracted) and is fetched by `run setup`. AI needs a configured compatible proxy; otherwise `/health` correctly reports `ai:false`. `packages/extension` npm audit currently reports 10 dependency vulnerabilities (6 moderate, 2 high, 2 critical), not addressed here. No frozen eval or real-engine Playwright run was needed for this portability/docs patch.
 
 ### 2026-11-20 12:30 — zero-known-bugs bug hunt: huge pastes, LT OOM, synonyms flake, suite parity (claims released)
 
