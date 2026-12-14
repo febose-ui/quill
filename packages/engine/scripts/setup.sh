@@ -13,6 +13,13 @@ MARKER_FILE="$LT_EXTRACT_DIR/.quill-verified-${LT_SHA256}"
 
 mkdir -p "$VENDOR_DIR" "$ENGINE_DIR/data"
 
+for cmd in curl unzip; do
+  if ! command -v "$cmd" >/dev/null 2>&1; then
+    echo "ERROR: $cmd is required. Install it with your OS package manager." >&2
+    exit 1
+  fi
+done
+
 find_java() {
   local candidates=()
   if [[ -n "${QUILL_JAVA_BIN:-}" ]]; then
@@ -65,7 +72,14 @@ verify_sha256() {
   local file="$1"
   local expected="$2"
   local actual
-  actual="$(shasum -a 256 "$file" | awk '{print $1}')"
+  if command -v sha256sum >/dev/null 2>&1; then
+    actual="$(sha256sum "$file" | awk '{print $1}')"
+  elif command -v shasum >/dev/null 2>&1; then
+    actual="$(shasum -a 256 "$file" | awk '{print $1}')"
+  else
+    echo "ERROR: sha256sum or shasum is required to verify LanguageTool." >&2
+    return 1
+  fi
   if [[ "$actual" != "$expected" ]]; then
     echo "ERROR: SHA-256 mismatch for $file" >&2
     echo "  expected: $expected" >&2
