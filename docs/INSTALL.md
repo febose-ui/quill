@@ -1,20 +1,80 @@
 # Installing Quill
 
-Quill is free, private, and open-source. It is local-only: rule-based checks,
-dictionaries, the thesaurus and the optional AI engine all run on your own
-Mac. There is no telemetry, and no network access to anyone else's servers —
-the engine listens on `127.0.0.1`, and the only remote fetch the extension
-ever makes is Google Docs' own text export for Docs support.
+Quill has two browser-extension lanes:
 
-## Browser extension (Chrome / Brave)
+- **Engine-backed** — `packages/extension` plus the local HTTP engine in
+  `packages/engine`. This lane provides LanguageTool-backed checks, statistics,
+  rewrites, and optional AI features through a local model proxy.
+- **Offline-only** — `apps/extension` plus `packages/core`. This lane uses only
+  bundled deterministic rules and dictionaries, with no engine and no runtime
+  network access.
 
-Quill ships as a Manifest V3 extension. It talks only to the local Quill
-engine on `127.0.0.1` (plus Google Docs' own text export for Docs support).
+For a fresh development machine, start with the step-by-step
+[dev-box setup](DEVBOX.md). The sections below are the platform-specific
+installation notes. The offline-only lane is the free, private, open-source,
+local-only, no telemetry, no network, rule-based implementation; the
+engine-backed lane adds local LanguageTool and optional proxy-backed AI
+features.
 
-1. Build the extension. From the repository root:
+## Common requirements
+
+- Node.js 22 or newer and npm
+- pnpm 10 (`corepack enable` on most Node installations)
+- Java 17 or newer, `curl`, `unzip`, and `sha256sum`/`shasum` for the
+  engine-backed lane
+- Chrome or Brave for the browser extensions
+- Rust and the Xcode command-line tools for the macOS menu-bar app
+
+Use `pnpm install` on a fresh clone. The older `--offline` install command only
+works after the machine's pnpm store has already been populated.
+
+## Engine-backed browser extension
+
+1. Install workspace dependencies, download LanguageTool, build, and start the
+   engine:
 
    ```sh
-   pnpm install --offline
+   cd ~/quill
+   pnpm install
+   pnpm --filter engine run setup
+   pnpm --filter engine build
+   pnpm --filter engine start
+   ```
+
+   Keep the engine terminal open. `curl http://127.0.0.1:8730/health` should
+   return JSON with `ok:true` and `rules:true`. Without a model proxy,
+   `ai:false` is expected.
+
+2. In another terminal, build the extension:
+
+   ```sh
+   cd ~/quill/packages/extension
+   npm ci
+   npm run build
+   ```
+
+   `packages/extension` intentionally uses npm and its own lockfile.
+
+3. Open `chrome://extensions` (or `brave://extensions`) and enable
+   **Developer mode**.
+
+4. Choose **Load unpacked** and select `~/quill/packages/extension/dist`.
+
+5. Pin Quill from the extensions menu, open a supported text field, and start
+   typing. The popup and options page include copyable engine-start commands
+   that assume the documented `~/quill` clone location.
+
+The engine listens only on `127.0.0.1`. If it runs on a remote dev box, use an
+SSH forward such as `ssh -N -L 8730:127.0.0.1:8730 user@devbox` and make sure
+the browser loading the extension can reach that local port.
+
+## Offline-only browser extension
+
+1. From the repository root:
+
+   ```sh
+   cd ~/quill
+   pnpm install
    pnpm check
    pnpm --filter @quill/extension build
    ```
@@ -22,55 +82,50 @@ engine on `127.0.0.1` (plus Google Docs' own text export for Docs support).
 2. Open `chrome://extensions` (or `brave://extensions`) and enable
    **Developer mode**.
 
-3. Choose **Load unpacked** and select the `packages/extension/dist`
-   directory (the extension build script writes there; older installs may
-   still point at `apps/extension/dist` — rebuild and reload the new path).
+3. Choose **Load unpacked** and select `~/quill/apps/extension/dist`.
 
-4. Pin Quill from the extensions menu, open any text area or contenteditable
-   field, and start typing. Underlines and suggestion cards appear locally.
-   Double-click any word for instant synonyms.
-
-5. Open the popup to choose a locale (`en-GB` or `en-US`), toggle individual
-   check categories, and manage your personal dictionary. The side panel
-   (Alt+Shift+Q) adds tone, goals, per-category performance, the AI writing
-   check, originality scans, citations and weekly stats.
+This lane performs local deterministic checks only. It does not connect to the
+engine, LanguageTool, or a model proxy.
 
 ## macOS menu-bar app
 
 The desktop app is a Tauri shell with a Swift accessibility helper. It uses the
-global shortcut **Cmd+Shift+.** to check the current selection.
+global shortcut **Cmd+Shift+.** to check the current selection and requires
+macOS.
 
 1. Install the Rust toolchain and Xcode command-line tools.
 
 2. From the repository root, install dependencies and build the local webview
-   bundle (the Swift helper needs only the Xcode command-line tools):
+   bundle:
 
    ```sh
-   pnpm install --offline
+   cd ~/quill
+   pnpm install
    node apps/mac/webview/build.mjs
    cd apps/mac/shell/src-tauri
-   cargo check --offline
+   cargo check
    cargo build --release
    ```
 
-3. Run the Tauri app from `apps/mac/shell` (`cargo tauri dev` for development, or
-   bundle a `.app` with `cargo tauri build`). It is a menu-bar app with no main
-   window.
+3. Run the Tauri app from `apps/mac/shell` (`cargo tauri dev` for development,
+   or bundle a `.app` with `cargo tauri build`). It is a menu-bar app with no
+   main window.
 
-4. Grant **Accessibility** permission to Quill in
-   System Settings → Privacy & Security → Accessibility so the helper can read
-   and replace the selected text.
+4. Grant **Accessibility** permission to Quill in System Settings → Privacy &
+   Security → Accessibility so the helper can read and replace the selected
+   text.
 
 5. Select text in any app and press **Cmd+Shift+.** to open the results panel.
 
-## Privacy and offline notes
+## Privacy and network notes
 
-Quill is local-only by design:
+- Neither lane sends telemetry, analytics, or crash reports.
+- The offline-only lane makes no runtime network calls.
+- The engine-backed lane talks to the local engine on `127.0.0.1`.
+  LanguageTool runs locally. Optional AI features use the model proxy you
+  configure, so review that proxy's privacy behavior before enabling them.
 
-- No telemetry, analytics, or crash reporting.
-- No network calls of any kind — no remote fonts, scripts, or services.
-- No AI models or API calls. The single provider seam is inert until a future
-  release, and today reports "AI not connected".
-
-See [Privacy](PRIVACY.md) for the full statement, and [README](README.md) for an
-overview.
+See [Privacy](PRIVACY.md) for the offline-product privacy statement,
+[DEVBOX.md](DEVBOX.md) for fresh-machine setup, and
+[../packages/engine/README.md](../packages/engine/README.md) for engine service
+management.

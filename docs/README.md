@@ -1,57 +1,60 @@
 # Quill
 
-Quill is a **free**, **private**, **open-source** writing assistant. It is an
-offline, rule-based alternative to Grammarly Premium, built entirely from
-deterministic local checks — offline spell checking, grammar and style rules,
-and a Flesch readability score.
+Quill is a **free**, **private**, **open-source** writing assistant. The
+repository contains two browser-extension lanes:
 
-> Quill is local-only. There is no telemetry and no network access at runtime.
-> Every check is rule-based and runs on your own device. An AI slot coming later
-> will allow an optional provider; until then the UI shows "AI not connected".
+- **Engine-backed**: `packages/extension` talks to the local engine in
+  `packages/engine` for LanguageTool-backed checking, statistics, rewrites,
+  citations/originality tools, and optional AI features through a configured
+  local model proxy.
+- **Offline-only**: `apps/extension` uses `packages/core` for deterministic,
+  bundled spelling, grammar, style, and readability checks with no engine and
+  no runtime network access.
 
-## Why Quill
-
-- **Free** — no subscription, no paywall, no account.
-- **Private** — your writing never leaves your device.
-- **Open-source** — MIT licensed; you can read and audit every line.
-- **Local-only** — all checks run in the browser or the desktop app.
-- **No telemetry** — we do not collect usage, analytics, or crash data.
-- **No network** — no remote fonts, scripts, services, or model calls.
-- **Rule-based** — spelling, grammar, style, and readability come from local
-  rules and offline dictionaries, not from a model.
-- **AI slot coming later** — a single provider seam exists for a future,
-  optional AI feature; today AI features show "AI not connected".
+Neither lane sends telemetry. In the engine-backed lane, rules and
+LanguageTool run locally; optional AI behavior depends on the model proxy you
+configure. The offline-only lane remains the **free**, **private**,
+**open-source**, **local-only**, **no telemetry**, **no network**,
+**rule-based** implementation described by the historical specification.
 
 ## What it checks
 
-- Spelling using Hunspell dictionaries bundled from `dictionary-en-gb` and
-  `dictionary-en-us` (en-GB and en-US).
-- Grammar and style rules (repeated words, passive voice, long sentences,
-  weak words, punctuation and capitalisation, and common confused words).
-- Readability: Flesch Reading Ease and Flesch–Kincaid grade level.
+Depending on the lane and configuration, Quill can check:
+
+- Spelling using bundled Hunspell dictionaries or local LanguageTool.
+- Grammar and style rules, including repeated words, passive voice, long
+  sentences, weak words, punctuation, capitalization, and confused words.
+- Readability, including Flesch Reading Ease and Flesch–Kincaid grade level.
+- Engine-backed writing statistics, goals, citations, originality, rewrites,
+  and optional model-assisted checks.
 
 ## Platforms
 
-- Chrome / Brave (Manifest V3 extension).
+- Chrome / Brave (Manifest V3 extension): engine-backed or offline-only.
 - macOS menu-bar app (Tauri plus a Swift accessibility helper).
 
 ## Documentation
 
-- [Installation](INSTALL.md) — how to build, install, and use Quill.
-- [Privacy](PRIVACY.md) — what Quill does (and does not) do with your data.
-- [Specification](SPEC.md) — the binding product specification.
+- [Dev-box setup](DEVBOX.md) — fresh-machine clone and run commands.
+- [Installation](INSTALL.md) — platform installation details.
+- [Privacy](PRIVACY.md) — what Quill does (and does not do) with your data.
+- [Specification](SPEC.md) — the historical offline-product specification.
 - [Task board](TASKS.md) — the build plan and file ownership.
+- [Engine README](../packages/engine/README.md) — local engine setup and
+  service management.
 
 ## Development
 
-Quill is a pnpm workspace. Install dependencies and verify everything with:
+Install dependencies and run the root workspace gate with:
 
 ```sh
-pnpm install --offline
+pnpm install
 pnpm check
 ```
 
-`pnpm check` runs the TypeScript typecheck, ESLint, and the Vitest suite.
+Then use the lane-specific commands in [DEVBOX.md](DEVBOX.md). A fresh machine
+needs the network-enabled `pnpm install`; `--offline` is only for machines
+whose pnpm store is already populated.
 
 ## License
 

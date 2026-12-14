@@ -2,8 +2,8 @@
 // when the engine can't be reached. Source: packages/engine/README.md (the engine
 // lives in the Quill monorepo; its package name is "engine").
 
-/** Folder the commands are run from (the Quill repository root). */
-export const ENGINE_REPO_DIR = "/Users/ops/quill";
+/** Folder the commands are run from (the documented clone location). */
+export const ENGINE_REPO_DIR = "~/quill";
 
 /** Where the full instructions live, relative to the repository root. */
 export const ENGINE_README = "packages/engine/README.md";
@@ -13,7 +13,7 @@ export const ENGINE_START_COMMAND = `cd ${ENGINE_REPO_DIR} && pnpm --filter engi
 
 /** First-time setup + start (install deps, fetch LanguageTool, compile, start). */
 export const ENGINE_FIRST_RUN_COMMAND =
-  `cd ${ENGINE_REPO_DIR} && pnpm install && pnpm --filter engine setup && pnpm --filter engine build && pnpm --filter engine start`;
+  `cd ${ENGINE_REPO_DIR} && pnpm install && pnpm --filter engine run setup && pnpm --filter engine build && pnpm --filter engine start`;
 
 /** Installs a login item so the engine is always running. */
 export const ENGINE_AUTOSTART_COMMAND = `cd ${ENGINE_REPO_DIR} && pnpm --filter engine install-launchd`;
