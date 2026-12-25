@@ -475,6 +475,42 @@ describe("side panel UI", () => {
     expect(textOf(p.$(".sp-hint"))).toBe(UNDO_HINT);
   });
 
+  it("offers Undo all while the page says the last batch can be undone", async () => {
+    const p = await panel(docState());
+    expect(p.$('[data-testid="undo-all-bar"]')).toBeNull();
+    await click(p.$('[data-testid="fix-all"]'));
+    await p.push(docState({ suggestions: [], score: 100, undoBatch: { id: "b1", count: 2 } }));
+    expect(textOf(p.$('[data-testid="undo-all-bar"]'))).toBe("Fixed 2 issuesUndo all");
+    await click(p.$('[data-testid="undo-all"]'));
+    expect(p.commands().at(-1)).toEqual({ kind: "undoFixAll", batchId: "b1" });
+    expect(p.$(".sp-hint")).toBeNull();
+    await p.push(docState({ undoBatch: null }));
+    expect(p.$('[data-testid="undo-all-bar"]')).toBeNull();
+  });
+
+  it("shows suggestions again when an undo brings them back with the same ids", async () => {
+    const p = await panel(docState());
+    await click(p.$('[data-testid="fix-all"]'));
+    // The page drops the fixed suggestions before the hide animation ends...
+    await p.push(docState({ suggestions: sampleSuggestions().filter((s) => s.category !== "correctness") }));
+    await flush(LEAVE_MS + 40);
+    expect(p.$('[data-sid="k1"]')).toBeNull();
+    // ...and Ctrl+Z (or Undo all) restores the text, so the same ids return.
+    await p.push(docState());
+    expect(p.$('[data-sid="k1"]')).not.toBeNull();
+    expect(p.$('[data-sid="k2"]')).not.toBeNull();
+    expect(textOf(p.$('[data-testid="fix-all"]'))).toContain("(2)");
+  });
+
+  it("explains a refused undo and keeps the suggestions visible", async () => {
+    const p = await panel(docState({ undoBatch: { id: "b1", count: 1 } }));
+    await click(p.$('[data-testid="undo-all"]'));
+    const { requestId } = p.port.posted.at(-1);
+    await act(async () => p.port.emit({ type: "commandResult", ok: false, error: "The text changed since Fix all.", requestId }));
+    expect(textOf(p.$(".sp-toast"))).toBe("The text changed since Fix all.");
+    expect(p.$('[data-sid="k1"]')).not.toBeNull();
+  });
+
   it("shows a skeleton while the first check runs, then the clean state", async () => {
     const p = await panel(docState({ status: "checking", suggestions: [], score: null, stats: null, tone: [] }));
     expect(p.$('[data-testid="state-checking"]')).not.toBeNull();

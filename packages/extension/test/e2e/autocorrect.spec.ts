@@ -13,7 +13,7 @@ test("fixes unambiguous typos as they are typed, with one-step undo of the last 
   await expect(page.locator("#ta")).toHaveValue("I receive the package the ");
 
   // One Undo reverts exactly that last fix ("the" back to "teh").
-  await page.locator("#ta").press("Meta+z");
+  await page.locator("#ta").press("ControlOrMeta+z");
   await expect(page.locator("#ta")).toHaveValue("I receive the package teh ");
 });
 

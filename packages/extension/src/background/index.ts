@@ -53,10 +53,15 @@ function updateActionBadge(tabId: number, state: DocState | null) {
 }
 
 // ---------------------------------------------------------------- hub
+/** Post to a panel that may have closed while the page was answering. */
+function postToPanel(port: chrome.runtime.Port, msg: BackgroundToPanel) {
+  try { port.postMessage(msg); } catch { /* panel closed */ }
+}
+
 function broadcast(tabId: number) {
   const state = tabs.get(tabId)?.state ?? null;
   const msg: BackgroundToPanel = { type: "state", tabId, state };
-  for (const p of panels) if (p.tabId === tabId) { try { p.port.postMessage(msg); } catch { /* closed */ } }
+  for (const p of panels) if (p.tabId === tabId) postToPanel(p.port, msg);
 }
 
 function setTabState(tabId: number, frameId: number, state: DocState | null) {
@@ -154,7 +159,7 @@ chrome.runtime.onConnect.addListener((port) => {
       if (msg.type === "subscribe") {
         entry.tabId = msg.tabId;
         const cur = tabs.get(msg.tabId);
-        port.postMessage({ type: "state", tabId: msg.tabId, state: cur?.state ?? null } satisfies BackgroundToPanel);
+        postToPanel(port, { type: "state", tabId: msg.tabId, state: cur?.state ?? null });
         // The worker may have restarted and lost state: ask every frame to republish.
         if (!cur) void sendToTab(msg.tabId, { type: "requestState" }).catch(() => {});
       } else if (msg.type === "command") {
@@ -169,9 +174,9 @@ chrome.runtime.onConnect.addListener((port) => {
               : r.ok === false
                 ? { type: "commandResult", ok: false, error: r.error ?? "The page could not do that.", requestId }
                 : { type: "commandResult", ok: true, data: r.data, requestId };
-            port.postMessage(out);
+            postToPanel(port, out);
           })
-          .catch((e) => port.postMessage({ type: "commandResult", ok: false, error: friendlySendError(e), requestId: msg.requestId } satisfies BackgroundToPanel));
+          .catch((e) => postToPanel(port, { type: "commandResult", ok: false, error: friendlySendError(e), requestId: msg.requestId }));
       }
     });
   }

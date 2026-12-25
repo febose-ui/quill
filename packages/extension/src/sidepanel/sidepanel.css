@@ -69,6 +69,7 @@ code { font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
 .sp-fixall { height: 30px; font-size: 12.5px; padding: 0 12px; }
 .sp-recheck { height: 30px; font-size: 12px; padding: 0 10px; color: var(--q-text-soft); }
 .sp-hint { margin: 0 0 10px; padding: 8px 10px; border-radius: var(--q-radius-sm); background: var(--q-accent-soft); color: var(--q-accent-strong); font-size: 12px; }
+.sp-undo { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 10px; margin: 0 0 10px; padding: 6px 6px 6px 10px; border: 1px solid var(--q-border); border-radius: var(--q-radius-sm); font-size: 12px; }
 .sp-spin { animation: sp-rot .9s linear infinite; }
 @keyframes sp-rot { to { transform: rotate(360deg); } }
 

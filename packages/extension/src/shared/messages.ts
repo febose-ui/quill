@@ -73,7 +73,15 @@ export type DocState = {
   error?: string;
   /** How the text was obtained (Google Docs mode only). */
   source?: string;
+  /** The last "Fix all" / "Accept all", while it can still be undone in one click. */
+  undoBatch?: UndoBatch | null;
   updatedAt: number;
+};
+
+export type UndoBatch = {
+  id: string;
+  /** How many fixes the batch applied. */
+  count: number;
 };
 
 /** Commands the side panel / popup send to the content script of a tab. */
@@ -82,6 +90,8 @@ export type PanelCommand =
   | { kind: "dismiss"; suggestionId: string; mute?: boolean }
   | { kind: "addToDictionary"; word: string; suggestionId?: string }
   | { kind: "fixAll"; category: Category }
+  /** Put back the exact text from before the batch; refused when the text changed since. */
+  | { kind: "undoFixAll"; batchId: string }
   | { kind: "focus"; suggestionId: string }
   | { kind: "recheck" }
   | { kind: "improveAll"; mode?: RewriteMode }

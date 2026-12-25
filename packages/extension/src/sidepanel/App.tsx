@@ -73,6 +73,9 @@ export function App({ connection, weeklyIntervalMs, healthPollMs }: AppProps) {
     setRetrying(false);
     if (h === "ok") { send({ kind: "recheck" }); refreshWeekly(); }
   };
+  const undoAll = (batchId: string) => {
+    if (send({ kind: "undoFixAll", batchId })) onNotice(null);
+  };
   const enableSite = async () => {
     const s = await getSettings();
     await updateSettings({ enabled: true, disabledSites: s.disabledSites.filter((h) => h !== host) });
@@ -118,6 +121,12 @@ export function App({ connection, weeklyIntervalMs, healthPollMs }: AppProps) {
       <main class="sp-main">
         <div role="tabpanel" id="sp-panel-s" aria-labelledby="sp-tab-s" hidden={tab !== "suggestions"} class="sp-panel">
           {notice && !disabled && !offline && <p class="sp-hint q-fade-in" role="status">{notice}</p>}
+          {state?.undoBatch && !disabled && !offline && (
+            <div class="sp-undo q-fade-in" data-testid="undo-all-bar">
+              <span role="status">Fixed {state.undoBatch.count} {state.undoBatch.count === 1 ? "issue" : "issues"}</span>
+              <button type="button" class="q-btn sp-undo-all" data-testid="undo-all" onClick={() => undoAll(state.undoBatch!.id)}>Undo all</button>
+            </div>
+          )}
           {main}
         </div>
         <div role="tabpanel" id="sp-panel-i" aria-labelledby="sp-tab-i" hidden={tab !== "insights"} class="sp-panel">

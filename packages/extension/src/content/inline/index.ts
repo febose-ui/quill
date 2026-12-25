@@ -5,8 +5,9 @@
 // Nothing is ever inserted into the page's DOM except Quill's own shadow root;
 // focus and the caret are never moved except when the user accepts a change.
 import type { Category, Suggestion } from "../../shared/contract";
-import type { DocState, PanelCommand } from "../../shared/messages";
+import type { DocState, PanelCommand, UndoBatch } from "../../shared/messages";
 import { emptyCounts } from "../../shared/messages";
+import { invertEdits, type BatchEdit } from "./batch";
 import { addToDictionary, hostOf, type Settings } from "../../shared/settings";
 import { engine } from "../../shared/client";
 import type { ContentContext, ContentController, FieldSessionHandle } from "../context";
@@ -25,6 +26,11 @@ export type InlineController = ContentController & {
   activeSession(): FieldSessionHandle | null;
 };
 
+/** How long the side panel offers "Undo all" after a batch. */
+export const UNDO_ALL_MS = 20_000;
+
+type Batch = { id: string; s: Session; before: string; after: string; edits: BatchEdit[]; expired: boolean };
+
 const SIDEBAR_HINT = "Press Alt+Shift+Q to open the Quill sidebar";
 
 type Snapshot = { dictionary: string; language: string; goals: string; showBadge: boolean };
@@ -39,6 +45,10 @@ export function startInline(ctx: ContentContext): InlineController {
   let badgeOwner: Session | null = null;
   let destroyed = false;
   let prev = snap(ctx.settings);
+  let lastBatch: Batch | null = null;
+  let batchCounter = 0;
+  let batchRunning = false;
+  let batchTimer: ReturnType<typeof setTimeout> | null = null;
 
   // ---------------------------------------------------------------- UI (lazy: no shadow root until a field is used)
   let ui: UiRoot | null = null;
@@ -52,7 +62,7 @@ export function startInline(ctx: ContentContext): InlineController {
       accept: (s, r) => { const o = ownerOfCard(); if (o) void accept(o, s, r); },
       dismiss: (s) => { const o = ownerOfCard(); if (o) dismiss(o, s); },
       neverShow: (s) => { const o = ownerOfCard(); if (o) neverShow(o, s); },
-      acceptAll: (category) => { const o = ownerOfCard(); if (o) void fixAll(o, category); },
+      acceptAll: (category) => { const o = ownerOfCard(); if (o) void runBatch(() => fixAll(o, category)).catch(() => {}); },
       addToDictionary: (s) => { void addWord(s.original); },
       explain: async (s) => {
         const o = ownerOfCard();
@@ -362,6 +372,7 @@ export function startInline(ctx: ContentContext): InlineController {
   function dropSession(s: Session) {
     if (card?.ownerId === s.id) hideCard();
     if (hover?.s === s) hover = null;
+    if (lastBatch?.s === s) setBatch(null);
     s.destroy();
     sessions.delete(s.el);
     dirty.delete(s);
@@ -547,6 +558,7 @@ export function startInline(ctx: ContentContext): InlineController {
       aiWriting: s.full?.aiWriting ?? null,
       categoryScores: s.full?.categoryScores ?? null,
       status,
+      undoBatch: undoOffer(s),
       error: status === "offline" ? "Quill engine is not running." : status === "error" ? (s.error ?? undefined) : undefined,
       updatedAt: Date.now(),
     };
@@ -581,9 +593,73 @@ export function startInline(ctx: ContentContext): InlineController {
     return { start, end: Math.max(start, Math.min(len, sel.end)) };
   }
 
+  /** The batch is offered until it expires, is undone, or the writer undid it by hand. */
+  function undoOffer(s: Session): UndoBatch | null {
+    const b = lastBatch;
+    if (!b || b.s !== s || b.expired || s.text === b.before) return null;
+    return { id: b.id, count: b.edits.length };
+  }
+
+  function setBatch(b: Batch | null) {
+    lastBatch = b;
+    if (batchTimer) clearTimeout(batchTimer);
+    batchTimer = b
+      ? setTimeout(() => {
+        batchTimer = null;
+        b.expired = true;
+        publishPending = true;
+        schedule();
+      }, UNDO_ALL_MS)
+      : null;
+    publishPending = true;
+    schedule();
+  }
+
+  /** One batch at a time: two interleaved ones would each edit text the other has moved. */
+  async function runBatch<T>(fn: () => Promise<T>): Promise<T> {
+    if (batchRunning) throw new Error("Quill is still changing this text. Try again in a moment.");
+    batchRunning = true;
+    try {
+      return await fn();
+    } finally {
+      batchRunning = false;
+    }
+  }
+
+  async function undoFixAll(batchId: string): Promise<{ undone: number }> {
+    const b = lastBatch;
+    if (!b || b.id !== batchId || b.expired) throw new Error("That can no longer be undone here. Press Ctrl/Cmd+Z in the text box instead.");
+    const { s } = b;
+    if (s.destroyed || !s.el.isConnected) { setBatch(null); throw new Error("That text box is no longer on the page."); }
+    hideCard();
+    const text = s.adapter.read();
+    if (text !== b.after && text !== b.before) {
+      throw new Error("The text changed since Fix all, so nothing was undone. Press Ctrl/Cmd+Z in the text box instead.");
+    }
+    if (text === b.after) {
+      for (const e of invertEdits(b.edits)) {
+        if (destroyed || s.destroyed) break;
+        const now = s.adapter.read();
+        if (now.slice(e.start, e.end) !== e.original) break;
+        if (!(await s.adapter.replaceRange(e.start, e.end, e.replacement).catch(() => false))) break;
+      }
+    }
+    if (destroyed || s.destroyed) throw new Error("That text box is no longer on the page.");
+    const restored = s.adapter.read() === b.before;
+    setBatch(null);
+    s.sync();
+    s.checkNow();
+    markActive(s);
+    if (!restored) throw new Error("Quill couldn’t undo every fix. Press Ctrl/Cmd+Z in the text box to undo the rest.");
+    return { undone: b.edits.length };
+  }
+
   async function fixAll(s: Session, category: Category): Promise<{ applied: number }> {
     hideCard();
     s.sync();
+    const before = s.text;
+    let expected = before;
+    const edits: BatchEdit[] = [];
     const list = s.suggestions.filter((x) => x.category === category && x.replacements.length > 0).sort((a, b) => b.start - a.start);
     let applied = 0;
     let limit = Infinity;
@@ -592,12 +668,21 @@ export function startInline(ctx: ContentContext): InlineController {
       if (x.end > limit) continue; // overlaps one already applied
       const text = s.adapter.read();
       if (text.slice(x.start, x.end) !== x.original) continue;
-      s.remove(x.id);
       let ok = false;
       try { ok = await s.adapter.replaceRange(x.start, x.end, x.replacements[0]); } catch { ok = false; }
-      if (ok) { applied++; limit = x.start; stat("accepted", x.category); }
+      if (!ok) continue; // the suggestion stays: the text still has the mistake
+      s.remove(x.id);
+      applied++;
+      limit = x.start;
+      edits.push({ start: x.start, end: x.end, original: x.original, replacement: x.replacements[0] });
+      expected = expected.slice(0, x.start) + x.replacements[0] + expected.slice(x.end);
+      stat("accepted", x.category);
     }
-    if (!s.destroyed) { if (!s.sync()) s.checkNow(); }
+    if (!s.destroyed) {
+      if (!s.sync()) s.checkNow();
+      // Offer the undo only when the field holds exactly the text this batch produced.
+      if (applied) setBatch(s.text === expected ? { id: `b${++batchCounter}`, s, before, after: expected, edits, expired: false } : null);
+    }
     markActive(s);
     schedule();
     return { applied };
@@ -618,7 +703,9 @@ export function startInline(ctx: ContentContext): InlineController {
       const top = f.top + el.clientTop, left = f.left + el.clientLeft;
       const r0 = rs[0];
       if (el.scrollHeight > el.clientHeight + 1 && (r0.top < top || r0.bottom > top + el.clientHeight)) {
-        el.scrollTop += r0.top - top - el.clientHeight / 3;
+        const next = el.scrollTop + r0.top - top - el.clientHeight / 3;
+        // Within a line of the start, go all the way: a few px of scroll only clips the first line.
+        el.scrollTop = next < r0.height ? 0 : next;
       }
       if (el.scrollWidth > el.clientWidth + 1 && (r0.left < left || r0.right > left + el.clientWidth)) {
         el.scrollLeft += r0.left - left - el.clientWidth / 3;
@@ -656,8 +743,12 @@ export function startInline(ctx: ContentContext): InlineController {
       case "fixAll": {
         const s = liveActive();
         if (!s) return undefined;
-        return fixAll(s, cmd.category);
+        return runBatch(() => fixAll(s, cmd.category));
       }
+      case "undoFixAll":
+        // Broadcasts reach every frame: stay silent unless the batch is ours.
+        if (!lastBatch) return undefined;
+        return runBatch(() => undoFixAll(cmd.batchId));
       case "focus": {
         const f = findSuggestion(cmd.suggestionId);
         if (!f) return gone();
@@ -716,6 +807,7 @@ export function startInline(ctx: ContentContext): InlineController {
       destroyed = true;
       if (raf) cancelAnimationFrame(raf);
       clearShowTimer();
+      if (batchTimer) clearTimeout(batchTimer);
       for (const off of offs) off();
       for (const s of sessions.values()) s.destroy();
       sessions.clear();

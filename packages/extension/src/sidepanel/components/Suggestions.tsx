@@ -27,7 +27,7 @@ export type SuggestionsProps = {
   onNotice: (text: string | null) => void;
 };
 
-const MUTATING: PanelCommand["kind"][] = ["apply", "dismiss", "addToDictionary", "fixAll"];
+const MUTATING: PanelCommand["kind"][] = ["apply", "dismiss", "addToDictionary", "fixAll", "undoFixAll"];
 
 export function Suggestions({ state, send, onResult, busy, onNotice }: SuggestionsProps) {
   const [filter, setFilter] = useState<Filter>("all");
@@ -44,6 +44,8 @@ export function Suggestions({ state, send, onResult, busy, onNotice }: Suggestio
 
   // Forget hidden ids once the page no longer reports them.
   const present = useMemo(() => new Set(state.suggestions.map((s) => s.id)), [state.suggestions]);
+  const presentRef = useRef(present);
+  presentRef.current = present;
   useEffect(() => {
     const keep = (set: ReadonlySet<string>) => {
       const next = new Set([...set].filter((id) => present.has(id)));
@@ -54,8 +56,9 @@ export function Suggestions({ state, send, onResult, busy, onNotice }: Suggestio
   }, [present]);
 
   // A mutating command failed: bring back whatever we optimistically hid.
+  // An undo succeeded: the same suggestions (same ids) are about to come back.
   useEffect(() => onResult((r) => {
-    if (r.ok || (r.kind && !MUTATING.includes(r.kind))) return;
+    if (r.ok ? r.kind !== "undoFixAll" : r.kind && !MUTATING.includes(r.kind)) return;
     setLeaving(new Set());
     setGone(new Set());
     onNotice(null);
@@ -72,7 +75,12 @@ export function Suggestions({ state, send, onResult, busy, onNotice }: Suggestio
   const hide = (ids: string[]) => {
     if (!ids.length) return;
     setLeaving((cur) => new Set([...cur, ...ids]));
-    timers.current.push(setTimeout(() => setGone((cur) => new Set([...cur, ...ids])), LEAVE_MS));
+    timers.current.push(setTimeout(() => {
+      // Ids the page already dropped need no hiding; remembering them would keep
+      // the suggestion hidden when an undo brings it back.
+      const still = ids.filter((id) => presentRef.current.has(id));
+      if (still.length) setGone((cur) => new Set([...cur, ...still]));
+    }, LEAVE_MS));
     if (expanded && ids.includes(expanded)) setExpanded(null);
   };
 

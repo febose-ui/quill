@@ -48,7 +48,7 @@ async function openPanel(page: Page, selector: string, text: string) {
   await page.locator(BTN).click();
   await expect(page.locator(PANEL)).toBeVisible();
   // Let the open animation finish before anyone measures the panel.
-  await page.locator(PANEL).evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished)));
+  await page.locator(PANEL).evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))));
 }
 
 async function runMode(page: Page, mode: string) {
