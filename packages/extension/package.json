@@ -1,5 +1,5 @@
 {
-  "name": "@quill/extension",
+  "name": "@quill/extension-engine",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -40,9 +40,17 @@
     "slate-react": "^0.147.6",
     "typescript": "^5.9.3",
     "vite": "^7.3.8",
-    "vitest": "^3.2.7"
+    "vitest": "^5.1.2"
   },
   "dependencies": {
     "preact": "^10.29.8"
+  },
+  "overrides": {
+    "vite-prerender-plugin": {
+      "node-html-parser": "^9.0.23"
+    },
+    "draft-js": {
+      "immutable": "^3.8.4"
+    }
   }
 }

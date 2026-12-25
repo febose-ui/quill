@@ -23,6 +23,8 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'node',
+    // The Google Docs fixtures write into a blank same-origin iframe.
+    environmentOptions: { happyDOM: { settings: { enableIframePageLoading: true } } },
     include: ['packages/core/**/*.test.{ts,tsx}', 'apps/**/*.test.{ts,tsx}'],
     exclude: ['**/node_modules/**', '**/dist/**'],
   },

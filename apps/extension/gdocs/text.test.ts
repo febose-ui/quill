@@ -5,6 +5,7 @@ import { normalizeDocText, readDomText, readSelectionText, textEventTarget } fro
 
 function makeDoc(): Document {
   return new Window({
+    settings: { enableIframePageLoading: true },
     url: 'https://docs.google.com/document/d/TEST/edit',
   }).document as unknown as Document;
 }

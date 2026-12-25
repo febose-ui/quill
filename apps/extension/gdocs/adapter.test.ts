@@ -13,7 +13,8 @@ const ANNOTATED = `
   </g></svg></div>`;
 
 function setup(html: string, url = DOCS_URL, maxChars?: number) {
-  const doc = new Window({ url }).document as unknown as Document;
+  const doc = new Window({ url, settings: { enableIframePageLoading: true } })
+    .document as unknown as Document;
   doc.body.innerHTML = html;
   const snapshots: GdocsSnapshot[] = [];
   const check = vi.fn((_text: string): Issue[] | Promise<Issue[]> => []);
@@ -138,7 +139,8 @@ describe('createGdocsAdapter', () => {
   });
 
   it('does not emit an unhandled rejection when onSnapshot throws', async () => {
-    const doc = new Window({ url: DOCS_URL }).document as unknown as Document;
+    const doc = new Window({ url: DOCS_URL, settings: { enableIframePageLoading: true } })
+      .document as unknown as Document;
     doc.body.innerHTML = ANNOTATED;
     const unhandled = vi.fn();
     process.on('unhandledRejection', unhandled);
