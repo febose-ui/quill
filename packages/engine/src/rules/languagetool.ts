@@ -283,6 +283,28 @@ function buildShortTitle(match: LtMatch, category: Category): string {
   }
 }
 
+/** Command line for the local LanguageTool JVM. */
+export function languageToolArgs(jarPath: string, cfgPath: string, port: number): string[] {
+  return [
+    "-Xms192m",
+    // 512m was not enough: back-to-back near-cap picky analyses of huge
+    // pastes exhausted the heap (java.lang.OutOfMemoryError observed in
+    // the engine log). The host has 16 GB; 1024m gives the giant-request
+    // transients room without touching the baseline footprint.
+    "-Xmx1024m",
+    // The JDK HTTP server writes headers and body separately. With Nagle on,
+    // every keep-alive reply stalls ~40 ms on the client's delayed ACK (Linux).
+    "-Dsun.net.httpserver.nodelay=true",
+    "-cp",
+    jarPath,
+    "org.languagetool.server.HTTPServer",
+    "--config",
+    cfgPath,
+    "--port",
+    String(port),
+  ];
+}
+
 export class RulesChecker {
   private ltUrl: string;
   private ltHost: string;
@@ -379,21 +401,7 @@ export class RulesChecker {
 
     const proc = spawn(
       javaBin,
-      [
-        "-Xms192m",
-        // 512m was not enough: back-to-back near-cap picky analyses of huge
-        // pastes exhausted the heap (java.lang.OutOfMemoryError observed in
-        // the engine log). The host has 16 GB; 1024m gives the giant-request
-        // transients room without touching the baseline footprint.
-        "-Xmx1024m",
-        "-cp",
-        jarPath,
-        "org.languagetool.server.HTTPServer",
-        "--config",
-        cfgPath,
-        "--port",
-        String(this.ltPort),
-      ],
+      languageToolArgs(jarPath, cfgPath, this.ltPort),
       {
         cwd: this.ltDir,
         stdio: ["ignore", "pipe", "pipe"],
