@@ -855,3 +855,79 @@ describe('extension-page edit routing', () => {
       expect(query).not.toHaveBeenCalled();
     });
 });
+
+describe('ignores stay in the tab they came from', () => {
+  const word = (original: string): Issue => ({
+    ...sampleIssue,
+    ruleId: 'spelling',
+    start: 0,
+    end: original.length,
+    original,
+  });
+  const tab = (id: number) => ({ tab: { id }, url: `https://example.org/${id}` });
+  const panel = { url: 'chrome-extension://quill/sidepanel/sidepanel.html' };
+
+  function setup() {
+    vi.useFakeTimers();
+    const background = createBackground({
+      storage: createMemoryStorage(),
+      check: ({ text }) => ({ text, issues: text ? [word(text)] : [] }),
+      debounceMs: 10,
+      tabs: { query: async () => [], sendMessage: () => undefined },
+    });
+    let n = 0;
+    const check = async (text: string, sender?: Parameters<typeof background.handle>[1]) => {
+      const pending = background.handle(
+        { type: 'CHECK_REQUEST', requestId: `r${++n}`, text },
+        sender,
+      );
+      await vi.advanceTimersByTimeAsync(10);
+      const result = await pending;
+      return result?.type === 'CHECK_RESULT' ? result.issues.map((i) => i.original) : undefined;
+    };
+    const ignore = (text: string, sender?: Parameters<typeof background.handle>[1]) =>
+      background.handle(
+        { type: 'IGNORE_ISSUE', ruleId: 'spelling', start: 0, end: text.length },
+        sender,
+      );
+    return { background, check, ignore };
+  }
+
+  it('an issue ignored in one tab still shows in another', async () => {
+    const { check, ignore } = setup();
+    expect(await check('teh', tab(1))).toEqual(['teh']);
+    await ignore('teh', tab(1));
+    expect(await check('teh', tab(1))).toEqual([]);
+    expect(await check('teh', tab(2))).toEqual(['teh']);
+  });
+
+  it("captures the text from the tab's own last check, not the most recent one", async () => {
+    const { background, check, ignore } = setup();
+    await check('teh', tab(1));
+    await check('wat', tab(2)); // same rule and offsets, other tab, checked later
+    await ignore('teh', tab(1));
+    expect(background.getIgnoredIssues()).toEqual([
+      { ruleId: 'spelling', start: 0, end: 3, original: 'teh' },
+    ]);
+    expect(await check('wat', tab(2))).toEqual(['wat']);
+  });
+
+  it('an extension page ignores in the tab whose editor it mirrors', async () => {
+    const { background, check, ignore } = setup();
+    await background.handle({ type: 'EDITOR_TEXT', text: 'teh' }, tab(1));
+    await check('teh', tab(1));
+    // The panel can itself be open in a tab, which must not become the scope.
+    await ignore('teh', { ...panel, tab: { id: 99 } });
+    expect(await check('teh', tab(1))).toEqual([]);
+    expect(await check('teh', tab(2))).toEqual(['teh']);
+  });
+
+  it('two tabs using the same request id both get their own answer', async () => {
+    const { background } = setup();
+    const a = background.handle({ type: 'CHECK_REQUEST', requestId: 'same', text: 'one' }, tab(1));
+    const b = background.handle({ type: 'CHECK_REQUEST', requestId: 'same', text: 'two' }, tab(2));
+    await vi.advanceTimersByTimeAsync(10);
+    expect((await a) as { issues: Issue[] }).toMatchObject({ issues: [{ original: 'one' }] });
+    expect((await b) as { issues: Issue[] }).toMatchObject({ issues: [{ original: 'two' }] });
+  });
+});

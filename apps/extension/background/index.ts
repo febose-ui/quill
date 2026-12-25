@@ -166,10 +166,34 @@ export interface BackgroundController {
 
 interface PendingCheck {
   requestId: string;
+  tab: TabScope;
   text: string;
   resolve: (response: Message) => void;
   timer: ReturnType<typeof setTimeout>;
 }
+
+/**
+ * What the worker remembers about one tab. Ignoring an issue, and working out
+ * which text an IGNORE_ISSUE meant, must never reach into another tab.
+ */
+interface TabScope {
+  ignored: IgnoredIssue[];
+  /** Issues from the tab's latest check, used to capture IGNORE_ISSUE's text. */
+  lastCheckIssues: readonly Issue[];
+  /** Analytics dedupe: the tab's last counted text and its word count. */
+  lastRecordedText?: string;
+  lastRecordedWords: number;
+  /**
+   * Independent checks are keyed by requestId so a side-panel check can never
+   * cancel the content script's check (and answer it with a spurious empty
+   * result). Per tab, because side panels in two windows count from the same
+   * number. Each request owns its own debounce timer and resolution.
+   */
+  pending: Map<string, PendingCheck>;
+}
+
+/** Scope for senders without a tab before any editor has been seen. */
+const NO_TAB = -1;
 
 const defaultScheduler: Scheduler = {
   setTimeout: (callback, ms) => setTimeout(callback, ms),
@@ -409,25 +433,31 @@ export function createBackground(options: BackgroundOptions): BackgroundControll
   const checkFn: CheckFn = options.check ?? localCheck;
   const delay = options.debounceMs ?? 120;
   const scheduler = options.scheduler ?? defaultScheduler;
-  const ignored: IgnoredIssue[] = [];
+  const scopes = new Map<number, TabScope>();
 
   let settingsCache: Settings | undefined;
 
-  /**
-   * Independent checks are keyed by requestId so a side-panel check can never
-   * cancel the content script's check (and answer it with a spurious empty
-   * result). Each request owns its own debounce timer and resolution.
-   */
-  const pendingByRequest = new Map<string, PendingCheck>();
-
-  /** In-memory analytics dedupe: the last text seen and its word count. */
   // Keep edits from extension pages tied to the document mirrored in the panel.
   let lastEditorTabId: number | undefined;
-  let lastRecordedText: string | undefined;
-  let lastRecordedWords = 0;
 
-  /** Issues from the latest check, used to capture IGNORE_ISSUE's original text. */
-  let lastCheckIssues: readonly Issue[] = [];
+  /**
+   * The tab a message is about: the sender's own, or for extension pages (which
+   * may have no tab, or one without a content script) the mirrored editor's.
+   */
+  function resolveTabKey(sender?: MessageSenderLike): number {
+    if (sender?.url?.startsWith('chrome-extension://')) return lastEditorTabId ?? NO_TAB;
+    return sender?.tab?.id ?? lastEditorTabId ?? NO_TAB;
+  }
+
+  function scopeFor(sender?: MessageSenderLike): TabScope {
+    const key = resolveTabKey(sender);
+    let scope = scopes.get(key);
+    if (!scope) {
+      scope = { ignored: [], lastCheckIssues: [], lastRecordedWords: 0, pending: new Map() };
+      scopes.set(key, scope);
+    }
+    return scope;
+  }
 
   async function getSettings(): Promise<Settings> {
     if (settingsCache) return settingsCache;
@@ -473,16 +503,16 @@ export function createBackground(options: BackgroundOptions): BackgroundControll
    *  - text grew from the previous -> record the positive delta
    *  - replaced/shorter text       -> record the full count (new document)
    */
-  async function recordFromText(text: string): Promise<void> {
+  async function recordFromText(text: string, tab: TabScope): Promise<void> {
     const value = typeof text === 'string' ? text : '';
-    if (value === lastRecordedText) return;
+    if (value === tab.lastRecordedText) return;
 
     const words = textStats(value).words;
-    const grew = lastRecordedText !== undefined && words > lastRecordedWords;
-    const delta = grew ? words - lastRecordedWords : words;
+    const grew = tab.lastRecordedText !== undefined && words > tab.lastRecordedWords;
+    const delta = grew ? words - tab.lastRecordedWords : words;
 
-    lastRecordedText = value;
-    lastRecordedWords = words;
+    tab.lastRecordedText = value;
+    tab.lastRecordedWords = words;
     if (delta <= 0) return;
 
     try {
@@ -494,17 +524,17 @@ export function createBackground(options: BackgroundOptions): BackgroundControll
     }
   }
 
-  function runCheck(text: string, settings: Settings): Issue[] {
+  function runCheck(text: string, settings: Settings, tab: TabScope): Issue[] {
     if (!settings.enabled) return [];
     try {
       const result = checkFn(buildContext(settings, text));
       const issues = Array.isArray(result?.issues) ? result.issues : [];
       // Remember the unfiltered result so IGNORE_ISSUE can resolve the
       // offending text even for an issue that was already filtered out.
-      lastCheckIssues = issues;
+      tab.lastCheckIssues = issues;
       const suppressedRules = settings.ignoredRules ?? [];
       const visible = issues.filter(
-        (issue) => !suppressedRules.includes(issue.ruleId) && !isIgnored(issue, ignored),
+        (issue) => !suppressedRules.includes(issue.ruleId) && !isIgnored(issue, tab.ignored),
       );
       // Goals tune presentation categories (style, readability, punctuation)
       // but never weaken correctness. This is the single point where the
@@ -512,7 +542,7 @@ export function createBackground(options: BackgroundOptions): BackgroundControll
       return applyGoals(visible, settings.goals ?? DEFAULT_GOALS);
     } catch {
       // Checkers must not break the worker; an unusual input yields no issues.
-      lastCheckIssues = [];
+      tab.lastCheckIssues = [];
       return [];
     }
   }
@@ -552,14 +582,15 @@ export function createBackground(options: BackgroundOptions): BackgroundControll
   /** Compute a finite insights payload; never throws on unusual input. */
   async function runInsights(
     message: Extract<Message, { type: 'INSIGHTS_REQUEST' }>,
+    tab: TabScope,
   ): Promise<Message> {
     const requestId = message.requestId;
     try {
       const settings = await getSettings();
       const goals = settings.goals ?? DEFAULT_GOALS;
       const text = typeof message.text === 'string' ? message.text : '';
-      const issues = runCheck(text, settings);
-      await recordFromText(text);
+      const issues = runCheck(text, settings, tab);
+      await recordFromText(text, tab);
       const base: InsightsPayload = computeInsights({ text, issues, goals });
       // Attach the persisted analytics summary from the rehydrated word log.
       const insights: InsightsPayload = { ...base, analytics: currentAnalytics() };
@@ -574,15 +605,15 @@ export function createBackground(options: BackgroundOptions): BackgroundControll
   }
 
   /** Run one request's debounced check; never touches another request's slot. */
-  function flush(requestId: string): void {
-    const current = pendingByRequest.get(requestId);
+  function flush(requestId: string, tab: TabScope): void {
+    const current = tab.pending.get(requestId);
     if (!current) return;
-    pendingByRequest.delete(requestId);
+    tab.pending.delete(requestId);
 
     void (async () => {
       const settings = await getSettings();
-      const issues = runCheck(current.text, settings);
-      await recordFromText(current.text);
+      const issues = runCheck(current.text, settings, current.tab);
+      await recordFromText(current.text, current.tab);
       current.resolve({
         type: 'CHECK_RESULT',
         requestId: current.requestId,
@@ -591,20 +622,23 @@ export function createBackground(options: BackgroundOptions): BackgroundControll
     })().catch(() => current.resolve(emptyResult(current.requestId)));
   }
 
-  function scheduleCheck(message: Extract<Message, { type: 'CHECK_REQUEST' }>): Promise<Message> {
+  function scheduleCheck(
+    message: Extract<Message, { type: 'CHECK_REQUEST' }>,
+    tab: TabScope,
+  ): Promise<Message> {
     return new Promise<Message>((resolve) => {
       const requestId = message.requestId;
       // Re-issuing the SAME requestId is a newest-text-wins update: settle the
       // old promise with an empty result and replace its timer. A DIFFERENT
       // requestId is an independent caller and is left completely untouched.
-      const existing = pendingByRequest.get(requestId);
+      const existing = tab.pending.get(requestId);
       if (existing) {
         scheduler.clearTimeout(existing.timer);
         existing.resolve(emptyResult(requestId));
       }
 
-      const timer = scheduler.setTimeout(() => flush(requestId), delay);
-      pendingByRequest.set(requestId, { requestId, text: message.text, resolve, timer });
+      const timer = scheduler.setTimeout(() => flush(requestId, tab), delay);
+      tab.pending.set(requestId, { requestId, tab, text: message.text, resolve, timer });
     });
   }
 
@@ -614,7 +648,7 @@ export function createBackground(options: BackgroundOptions): BackgroundControll
   ): Promise<Message | undefined> {
     switch (message.type) {
       case 'CHECK_REQUEST':
-        return scheduleCheck(message);
+        return scheduleCheck(message, scopeFor(sender));
 
       case 'GET_SETTINGS':
         return { type: 'SETTINGS_RESULT', settings: await getSettings() };
@@ -644,7 +678,7 @@ export function createBackground(options: BackgroundOptions): BackgroundControll
       }
 
       case 'INSIGHTS_REQUEST':
-        return runInsights(message);
+        return runInsights(message, scopeFor(sender));
 
       case 'EDITOR_TEXT':
         if (typeof sender?.tab?.id === 'number' && !sender.url?.startsWith('chrome-extension://')) {
@@ -700,6 +734,7 @@ export function createBackground(options: BackgroundOptions): BackgroundControll
         // The contract message carries only ruleId + offsets. Resolve the
         // offending text from the latest check so the ignore stays stable when
         // later edits shift the offsets of the same logical issue.
+        const { ignored, lastCheckIssues } = scopeFor(sender);
         const sameRule = lastCheckIssues.filter((issue) => issue.ruleId === message.ruleId);
         const source =
           sameRule.find((issue) => issue.start === message.start && issue.end === message.end) ??
@@ -730,17 +765,19 @@ export function createBackground(options: BackgroundOptions): BackgroundControll
   }
 
   function dispose(): void {
-    for (const entry of pendingByRequest.values()) {
-      scheduler.clearTimeout(entry.timer);
-      entry.resolve(emptyResult(entry.requestId));
+    for (const { pending } of scopes.values()) {
+      for (const entry of pending.values()) {
+        scheduler.clearTimeout(entry.timer);
+        entry.resolve(emptyResult(entry.requestId));
+      }
+      pending.clear();
     }
-    pendingByRequest.clear();
   }
 
   return {
     handle,
     getSettings,
-    getIgnoredIssues: () => ignored,
+    getIgnoredIssues: () => [...scopes.values()].flatMap((tab) => tab.ignored),
     dispose,
   };
 }
