@@ -67,3 +67,15 @@ it.each(['It is to late.', 'There are to many people.', 'You talk to much!', 'It
     expect(issue).toMatchObject({ ruleId: 'to-too', original: 'to' });
   },
 );
+
+it.each([
+  'It was ok, lol.',
+  'The wifi went down during lockdown.',
+  'Our onboarding chatbot is on the roadmap.',
+  'Two influencers started a vlog.',
+])('knows everyday modern words: %s', (text) => {
+  for (const locale of ['en-GB', 'en-US'] as const) {
+    const found = runEngineCheck({ text, locale, personalDictionary });
+    expect(found.filter((issue) => issue.ruleId === 'spelling')).toEqual([]);
+  }
+});

@@ -74,6 +74,19 @@ const NOT_PROSE =
   /```[\s\S]*?```|`[^`\n]+`|\b(?:https?:\/\/|www\.)\S+|\S+@\S+\.\S+|(?:\.{0,2}\/)?[\w.-]+(?:\/[\w.-]+)+\.\w+|\b[\w-]+\.(?:com|org|net|io|js|ts|tsx|py|json|md|html|css|pdf|docx?)\b/gu;
 
 const LATIN_ABBREVIATIONS = new Set(['et', 'al', 'ibid', 'viz']);
+/** Everyday words that the bundled dictionaries are too old to know. */
+const MODERN_WORDS = new Set(
+  (
+    'ok wifi lol omg btw fyi signup signups livestream livestreams livestreamed livestreaming ' +
+    'vlog vlogs vlogger vloggers unfollow unfollowed dropdown dropdowns onboarding kombucha ' +
+    'sudoku ebook ebooks dataset datasets backend frontend todo todos ensuite staycation ' +
+    'staycations covid coronavirus lockdown lockdowns skillset skillsets walkthrough ' +
+    'walkthroughs roadmap roadmaps standup standups coworking eco upcycle upcycled upcycling ' +
+    'rebrand rebranded rebranding influencer influencers cyberbullying cybersecurity fintech ' +
+    'blockchain crypto chatbot chatbots deadlift deadlifts pixelated autocorrect autocorrected ' +
+    'autocomplete clickbait bingeing mums yay aww haha hahaha'
+  ).split(' '),
+);
 const NAME_PARTICLE = /^(?:da|das|de|del|della|den|der|di|do|dos|du|el|la|le|van|von)$/;
 
 type Span = readonly [start: number, end: number];
@@ -118,7 +131,7 @@ function slipFixes(word: string, speller: Speller): string[] {
 
 /** Whether an unknown word is a name, identifier or accented spelling. */
 function isNotAMistake(text: string, start: number, word: string, speller: Speller): boolean {
-  if (LATIN_ABBREVIATIONS.has(word)) return true;
+  if (LATIN_ABBREVIATIONS.has(word) || MODERN_WORDS.has(word.toLowerCase())) return true;
   if (/^[a-z]+[A-Z]/.test(word)) return true;
   if (NAME_PARTICLE.test(word)) {
     const before = /\p{Lu}[\p{L}'’-]*\s+(?:\p{Ll}{2,3}\s+)?$/u.test(
