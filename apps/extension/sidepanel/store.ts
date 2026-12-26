@@ -76,7 +76,7 @@ export interface SidepanelStore {
   /** Request only a fresh insights payload. */
   refreshInsights(): Promise<void>;
   /** Ask the page for the text of the box last written in. */
-  loadEditorText(): Promise<void>;
+  loadEditorText(tabId?: number): Promise<void>;
   /** Load persisted goals via the settings contract. */
   loadGoals(): Promise<void>;
   /** Request the persisted activity summary on load. */
@@ -304,8 +304,10 @@ export function createSidepanelStore(options: SidepanelStoreOptions): SidepanelS
   }
 
   /** Show what is already written in the page; it answers with EDITOR_TEXT. */
-  async function loadEditorText(): Promise<void> {
-    await dispatch({ type: 'GET_EDITOR_TEXT' });
+  async function loadEditorText(tabId?: number): Promise<void> {
+    await dispatch(
+      tabId === undefined ? { type: 'GET_EDITOR_TEXT' } : { type: 'GET_EDITOR_TEXT', tabId },
+    );
   }
 
   async function loadGoals(): Promise<void> {

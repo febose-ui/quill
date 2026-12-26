@@ -728,8 +728,16 @@ export function createBackground(options: BackgroundOptions): BackgroundControll
         return undefined;
 
       case 'GET_EDITOR_TEXT':
-        // The page in front, unless the panel itself is in front as a tab.
-        await forwardToActiveTab(message, sender?.tab ? lastEditorTabId : undefined);
+        // The tab the panel just switched to; failing that the page in front,
+        // unless the panel itself is a tab in front.
+        await forwardToActiveTab(
+          message,
+          typeof message.tabId === 'number'
+            ? message.tabId
+            : sender?.tab
+              ? lastEditorTabId
+              : undefined,
+        );
         return undefined;
 
       case 'GET_ANALYTICS': {

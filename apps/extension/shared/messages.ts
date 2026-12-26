@@ -58,7 +58,7 @@ export type Message =
   /** Content script mirrors the active editor text to the background/panel. */
   | { type: 'EDITOR_TEXT'; text: string }
   /** A panel that has just opened asks the page for the text it is showing. */
-  | { type: 'GET_EDITOR_TEXT' }
+  | { type: 'GET_EDITOR_TEXT'; tabId?: number }
   | { type: 'GET_ANALYTICS' }
   | { type: 'ANALYTICS_RESULT'; analytics: AnalyticsSummary }
   | {

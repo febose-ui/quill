@@ -29,5 +29,5 @@ if (root instanceof HTMLElement) {
   void store.loadAnalytics();
   // Text written before the panel opened, or in the tab the person moves to.
   void store.loadEditorText();
-  chrome.tabs?.onActivated?.addListener(() => void store.loadEditorText());
+  chrome.tabs?.onActivated?.addListener((info) => void store.loadEditorText(info.tabId));
 }
