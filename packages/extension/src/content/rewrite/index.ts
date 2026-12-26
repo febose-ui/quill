@@ -12,7 +12,7 @@ import type { Quality, RewriteMode } from "../../shared/contract";
 import { FieldAccess, type Field } from "./fields";
 import { ReplyPanel, RewritePanel } from "./panel";
 import { SPARKLE_PEN, iconElement } from "./icons";
-import { fitToSelection, flattenForInput, isRewritable, planInsertBelow, planReplyInsert, relocate } from "./ranges";
+import { fitToSelection, flattenForInput, isRewritable, planInsertBelow, planReplyInsert, relocate, splitByStyle, type Edit } from "./ranges";
 import { intersect, placePanel, placePill, placeSelectionButton, toBox, unionBox, type Box } from "./position";
 import { buildReplyContext, gmailMode, isGmailBody, isGmailHost, type ReplyContext } from "./replyContext";
 
@@ -276,6 +276,17 @@ export function startRewrite(ctx: ContentContext): ContentController {
     fields.recheck(root);
   }
 
+  async function applyEdit({ adapter }: Field, edit: Edit): Promise<boolean> {
+    const text = adapter.text;
+    const cuts = edit.end > edit.start ? adapter.styleCuts?.(edit.start, edit.end) ?? null : null;
+    for (const part of splitByStyle(text, edit, cuts)) {
+      // Everything before the last edit is still untouched, unless the user typed meanwhile.
+      if (adapter.read().slice(0, part.end) !== text.slice(0, part.end)) return false;
+      if (!(await adapter.replaceRange(part.start, part.end, part.text))) return false;
+    }
+    return true;
+  }
+
   function openRewrite(field: Field, sel: Offsets) {
     field.adapter.read();
     const original = field.adapter.text.slice(sel.start, sel.end);
@@ -304,8 +315,7 @@ export function startRewrite(ctx: ContentContext): ContentController {
       const { cur, loc } = locate();
       if (!loc) return GONE;
       const edit = plan(cur, loc);
-      const ok = await cur.adapter.replaceRange(edit.start, edit.end, edit.text);
-      if (!ok) return FAILED;
+      if (!(await applyEdit(cur, edit))) return FAILED;
       // The draft is in the box now: no pill over it until the box is focused again.
       pillDismissed = root;
       afterApply(root, edit.text);
@@ -539,8 +549,7 @@ export function startRewrite(ctx: ContentContext): ContentController {
       const { cur, loc } = locate();
       if (!loc) return GONE;
       const edit = plan(cur, loc);
-      const ok = await cur.adapter.replaceRange(edit.start, edit.end, edit.text);
-      if (!ok) return FAILED;
+      if (!(await applyEdit(cur, edit))) return FAILED;
       pillDismissed = root;
       afterApply(root, edit.text);
       closePanel(false);

@@ -288,3 +288,23 @@ export function mergeLineRects(rects: DOMRect[]): DOMRect[] {
   }
   return out;
 }
+
+const STYLED = "a, b, strong, i, em, u, s, del, sub, sup, code, mark, li, blockquote, h1, h2, h3, h4, h5, h6, td, th";
+
+/** Offsets in [start, end) where one element's text gives way to another's, or null when nothing there is formatted. */
+export function styleCuts(m: TextModel, start: number, end: number): number[] | null {
+  const cuts: number[] = [];
+  let formatted = false;
+  let prev: Seg | null = null;
+  for (const seg of m.segs) {
+    if (seg.end <= start || seg.start >= end) continue;
+    if (seg.kind === "text") {
+      const styled = seg.node.parentElement?.closest(STYLED);
+      if (styled && m.root !== styled && m.root.contains(styled)) formatted = true;
+      if (prev?.kind === "text" && prev.node.parentElement !== seg.node.parentElement) { formatted = true; cuts.push(seg.start); }
+      else if (prev?.kind === "break") cuts.push(seg.start);
+    } else cuts.push(seg.start);
+    prev = seg;
+  }
+  return formatted ? cuts : null;
+}

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { buildTextModel, offsetOf, pointAt, rangeFor, touchesAtomic, type TextModel } from "../../src/content/adapters/textModel";
+import { buildTextModel, offsetOf, pointAt, rangeFor, styleCuts, touchesAtomic, type TextModel } from "../../src/content/adapters/textModel";
 
 let root: HTMLElement;
 const model = (html: string): TextModel => {
@@ -167,5 +167,18 @@ describe("pointAt / offsetOf", () => {
       const e = offsetOf(got, r.endContainer, r.endOffset);
       expect([s, e], `${a}-${b}`).toEqual([a, b]);
     }
+  });
+});
+
+describe("styleCuts", () => {
+  const cuts = (html: string) => { const m = model(html); return styleCuts(m, 0, m.text.length); };
+  it("is null for plain paragraphs, whatever they are wrapped in", () => {
+    expect(cuts("<p>One</p><p>Two</p>")).toBeNull();
+    expect(cuts("<div><span>One</span></div><div><span>Two</span></div>")).toBeNull();
+  });
+  it("marks where links, bold text and list items start and end", () => {
+    expect(cuts("<p>See <a href='/x'>the plan</a> now</p>")).toEqual([4, 12]);
+    expect(cuts("<ul><li>One</li><li>Two</li></ul>")).toEqual([3, 4]);
+    expect(cuts("<div><span>One </span><span style='font-weight:700'>two</span></div>")).toEqual([4]);
   });
 });

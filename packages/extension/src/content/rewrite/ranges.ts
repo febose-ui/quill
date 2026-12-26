@@ -1,5 +1,6 @@
 // Pure text-offset logic for applying AI output to a field: finding where the
 // originally selected text sits now, and planning "insert below" / reply inserts.
+import { changedWords, type Change } from "../../../../../apps/extension/content/changes";
 import type { FieldKind, Offsets } from "../adapters/types";
 
 /** Planned edit: replace [start,end) of the current field text with `text`. */
@@ -81,4 +82,29 @@ export function planReplyInsert(kind: FieldKind, text: string, caret: Offsets | 
 /** Selections worth offering a rewrite for: at least 2 non-space characters. */
 export function isRewritable(selected: string): boolean {
   return selected.replace(/\s+/g, "").length >= 2;
+}
+
+/**
+ * Split a rewrite of formatted text into one edit per run of equal formatting
+ * (`cuts` are where runs start), so links, bold text and list items stay. In
+ * the order to apply them: last first. One edit when lines were added or removed.
+ */
+export function splitByStyle(text: string, edit: Edit, cuts: readonly number[] | null): Edit[] {
+  const original = text.slice(edit.start, edit.end);
+  const changes = cuts && changedWords(norm(original), norm(edit.text));
+  if (!changes) return [edit];
+  const runOf = (offset: number) => cuts!.filter((c) => c <= offset).length;
+  const runs: Edit[] = [];
+  let lastRun = -1;
+  for (const c of changes as Change[]) {
+    const start = edit.start + c.start, end = edit.start + c.end;
+    const run = runOf(start) === runOf(Math.max(start, end - 1)) ? runOf(start) : -1;
+    const prev = runs.at(-1);
+    if (prev && run >= 0 && run === lastRun) {
+      prev.text += text.slice(prev.end, start) + c.value;
+      prev.end = end;
+    } else runs.push({ start, end, text: c.value });
+    lastRun = run;
+  }
+  return runs.reverse();
 }

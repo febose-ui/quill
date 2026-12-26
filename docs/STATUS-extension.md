@@ -172,6 +172,12 @@ Offline style rules no longer flag ordinary uses such as "what kind of dog",
   adds or removes lines, the whole text is still replaced.
 - Single-line `<input>` boxes are still not checked by the offline extension.
 
+- Main extension, AI rewrite of formatted text: each run of equal formatting is
+  edited on its own (`splitByStyle`, `styleCuts`), so links, bold text and list
+  items stay. Undoing it natively takes one press per edited run. Plain text is
+  still one edit and one undo, and a rewrite that adds or removes lines still
+  replaces the whole selection. Tested with the mock engine, not a real model.
+
 ## 2026-11-20 — bug hunt: synonyms flake root-caused; suites green
 
 Baseline gate on a clean tree (main `cf3f802`): `pnpm check` **77 files /

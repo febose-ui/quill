@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fitToSelection, flattenForInput, isRewritable, planInsertBelow, planReplyInsert, relocate } from "../../src/content/rewrite/ranges";
+import { fitToSelection, flattenForInput, isRewritable, planInsertBelow, planReplyInsert, relocate, splitByStyle } from "../../src/content/rewrite/ranges";
 
 describe("relocate", () => {
   const text = "Alpha beta gamma. Delta epsilon.";
@@ -83,5 +83,25 @@ describe("small helpers", () => {
   });
   it("flattenForInput joins lines", () => {
     expect(flattenForInput(" one\n\n two \n")).toBe("one two");
+  });
+});
+
+describe("splitByStyle", () => {
+  const text = "Hi. We utilize the new plan in order to ship on time.";
+  const edit = { start: 4, end: text.length, text: "We use the new plan to deliver on time." };
+  const apply = (edits: { start: number; end: number; text: string }[]) =>
+    edits.reduce((t, e) => t.slice(0, e.start) + e.text + t.slice(e.end), text);
+  it("is one edit for plain text and when lines are added", () => {
+    expect(splitByStyle(text, edit, null)).toEqual([edit]);
+    const longer = { ...edit, text: "We use it.\nThen we ship." };
+    expect(splitByStyle(text, longer, [19])).toEqual([longer]);
+  });
+  it("makes one edit per run of formatting, last first, and leaves unchanged runs alone", () => {
+    const link = text.indexOf("new plan");
+    const parts = splitByStyle(text, edit, [link, link + 8]);
+    expect(parts).toHaveLength(2);
+    expect(parts[0]!.start).toBeGreaterThanOrEqual(link + 8);
+    expect(parts[1]!.end).toBeLessThanOrEqual(link);
+    expect(apply(parts)).toBe("Hi. We use the new plan to deliver on time.");
   });
 });

@@ -1,6 +1,6 @@
 import type { ApplyStrategy, FieldAdapter, FieldKind, Offsets } from "./types";
 import { TextMirror } from "./mirror";
-import { buildTextModel, offsetOf, rangeFor, rectsFor, touchesAtomic, type TextModel } from "./textModel";
+import { buildTextModel, offsetOf, rangeFor, rectsFor, styleCuts, touchesAtomic, type TextModel } from "./textModel";
 
 const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
 const tick = () => new Promise<void>((r) => setTimeout(r, 0));
@@ -178,6 +178,10 @@ class EditableFieldAdapter implements FieldAdapter {
 
   touchesFixed(start: number, end: number): boolean {
     return touchesAtomic(this.model, start, end);
+  }
+
+  styleCuts(start: number, end: number): number[] | null {
+    return styleCuts(this.model, start, end);
   }
 
   rangeRects(start: number, end: number): DOMRect[] {

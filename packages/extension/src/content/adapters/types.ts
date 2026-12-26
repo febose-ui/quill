@@ -30,6 +30,8 @@ export interface FieldAdapter {
   select(start: number, end: number): void;
   /** True when [start, end) touches text the writer cannot edit, such as a mention chip. */
   touchesFixed?(start: number, end: number): boolean;
+  /** Offsets in [start, end) where the look of the text changes (a link, bold, a list item), or null when it is all plain. */
+  styleCuts?(start: number, end: number): number[] | null;
   /** Viewport-coordinate rects covering [start,end) (one per line fragment). Uses the last read(). */
   rangeRects(start: number, end: number): DOMRect[];
   /**

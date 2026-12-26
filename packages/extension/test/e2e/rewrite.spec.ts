@@ -389,6 +389,25 @@ test.describe("applying results", () => {
     await expect.poll(async () => (await requests(engine, "/stats/event")).filter((r) => r.body.type === "rewrite").length).toBe(3);
   });
 
+  test("Replace keeps links, bold text and lists in a rich editor, and undo brings back every word", async ({ page, fixture, engine }) => {
+    test.skip(engine.real, "exact text depends on the mock");
+    await page.goto(fixture("rewrite-fields.html"));
+    const html = `<p>We recieve <a href="https://x.test/">teh new plan</a> and it is <b>very good</b> for us.</p><ul><li>Please recieve it soon.</li><li>Nothing to change here.</li></ul>`;
+    await page.locator("#ce").evaluate((el, html) => {
+      el.innerHTML = html;
+      (el as HTMLElement).focus();
+      getSelection()!.selectAllChildren(el);
+    }, html);
+    await page.locator(BTN).click();
+    await runMode(page, "improve");
+    await page.locator(`${PANEL} [data-action="replace"]`).click();
+    await expect(page.locator(PANEL)).toHaveCount(0);
+    const now = () => page.locator("#ce").evaluate((el) => el.innerHTML.replaceAll("&nbsp;", " "));
+    expect(await now()).toBe(html.replaceAll("recieve", "receive").replace("teh", "the").replace("very good", "excellent"));
+    for (let i = 0; i < 4; i++) await page.keyboard.press("ControlOrMeta+z");
+    expect(await now()).toBe(html);
+  });
+
   test("Insert below / after adds the result without touching the selection", async ({ page, fixture, engine }) => {
     test.skip(engine.real, "exact text depends on the mock");
     await page.goto(fixture("rewrite-fields.html"));
