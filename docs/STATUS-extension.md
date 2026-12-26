@@ -240,6 +240,13 @@ Offline style rules no longer flag ordinary uses such as "what kind of dog",
 - Offline readability: accented letters are read as the vowels they are, so
   "Café naïve résumé." scores 7 syllables, not 3 (R1-6 now closed).
 
+- Main extension: the count badge's white number and icons now sit on darker
+  shades of each category colour (contrast 5.1 to 6.4:1; they were 3.3 to 3.9:1
+  for three categories and the offline state). Underlines keep the bright colours.
+- Offline extension: the side panel follows a browser tab switch back and forth
+  in a real browser. It now names the tab that became active instead of trusting
+  the active-tab query, which returns the panel itself when the panel is a tab.
+
 ## 2026-11-20 — bug hunt: synonyms flake root-caused; suites green
 
 Baseline gate on a clean tree (main `cf3f802`): `pnpm check` **77 files /
