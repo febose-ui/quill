@@ -508,3 +508,13 @@ and no longer fails the check.
 **Originality** now matches copies that use curly apostrophes, accented letters
 or a different accent encoding. Documents scanned before this keep their old
 index, so passages with those characters match again only after a new scan.
+
+**Thirteen more usage rules (2026-12-26).** Questions that end in a full stop,
+"discuss about", "married with a doctor", "has 20 years old", "there is many",
+"one of my friend", "arrived to London", "although ..., but", "when I will
+arrive", "hisself", "Lets go", "your right about" and "interested on". Written
+from a probe of common learner mistakes, so their hits on it are not a measure
+of accuracy. They flag nothing in the 1.1 million words of README and
+documentation text on this machine, nor in the clean tuning sentences. Frozen v2
+rules: 98.3/49.6/65.9 (recall was 48.7), no clean false flags; rules+LT
+unchanged at 90.8/84.6/87.6, 2.4%.
