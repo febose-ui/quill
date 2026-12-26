@@ -11,9 +11,11 @@ import { overflows } from "./fields";
 import { buildTextModel, rangeFor } from "./textModel";
 
 /**
- * Call `handle` after each keystroke in a managed field. Slate finishes a keystroke
- * in its own `input` listener and then re-renders; an edit sent before that lands at
- * the caret, not on the word, so there `handle` waits for the next task.
+ * Call `handle` after each keystroke in a managed field. Slate owns its model
+ * and finishes a keystroke in its own listener before re-rendering, so there
+ * `handle` runs once the event has bubbled back to the window, after React has
+ * written the new text to the DOM. Handling it earlier (or in a timer that
+ * fires after a fast burst) edits the wrong offsets.
  */
 export function onTyped(ctx: ContentContext, handle: (session: FieldSessionHandle) => void): () => void {
   let stopped = false;
@@ -24,23 +26,34 @@ export function onTyped(ctx: ContentContext, handle: (session: FieldSessionHandl
     applying = true;
     try { handle(session); } finally { applying = false; }
   };
-  const onInput = (e: Event) => {
-    if (applying || !ctx.active) return;
-    if (e instanceof InputEvent && (e.isComposing || e.inputType.startsWith("history"))) return;
+  /** The managed field an input event belongs to, or null for our UI, composing and undo. */
+  const sessionOf = (e: Event): FieldSessionHandle | null => {
+    if (applying || !ctx.active) return null;
+    if (e instanceof InputEvent && (e.isComposing || e.inputType.startsWith("history"))) return null;
     // Open shadow roots retarget input events to the host; the real target is
     // first in the composed path. Never react to Quill's own UI either way.
     const path = e.composedPath();
-    if (path.some((n) => n instanceof Element && n.tagName === "QUILL-ROOT")) return;
-    const target = path[0] ?? e.target;
-    const session = ctx.sessionFor(target instanceof Element ? target : null);
-    if (!session) return;
-    if (session.adapter.el.matches("[data-slate-editor]")) setTimeout(() => run(session));
-    else run(session);
+    if (path.some((n) => n instanceof Element && n.tagName === "QUILL-ROOT")) return null;
+    const target = path.find((n) => n instanceof Element) as Element | undefined;
+    const slate = target?.closest?.("[data-slate-editor]");
+    return slate ? ctx.sessionFor(slate) : ctx.sessionFor(target ?? null);
+  };
+  const isSlate = (session: FieldSessionHandle | null) =>
+    !!session?.adapter.el.matches("[data-slate-editor]");
+  const onInput = (e: Event) => {
+    const session = sessionOf(e);
+    if (session && !isSlate(session)) run(session);
+  };
+  const onBubbled = (e: Event) => {
+    const session = sessionOf(e);
+    if (isSlate(session)) run(session!);
   };
   document.addEventListener("input", onInput, true);
+  window.addEventListener("input", onBubbled);
   return () => {
     stopped = true;
     document.removeEventListener("input", onInput, true);
+    window.removeEventListener("input", onBubbled);
   };
 }
 

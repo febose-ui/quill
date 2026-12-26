@@ -230,6 +230,13 @@ Offline style rules no longer flag ordinary uses such as "what kind of dog",
   once. Any page scroll closes the card, and for 180 ms its buttons were visible
   but dead. This was also why the dialog specs failed now and then.
 
+- Main extension: two pages saving settings at the same moment no longer lose
+  one save. Saves run under a browser-wide lock and each write is read back,
+  and a save that raced is merged again on top of the newer settings.
+- Main extension: autocorrect and snippets now work in Slate during a fast burst
+  with no pause between keys. Each keystroke is handled once Slate has finished
+  and re-rendered, instead of in a timer that fired only after the burst.
+
 ## 2026-11-20 — bug hunt: synonyms flake root-caused; suites green
 
 Baseline gate on a clean tree (main `cf3f802`): `pnpm check` **77 files /
