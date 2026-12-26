@@ -86,7 +86,11 @@ export const weakIntensifierRule: Rule = defineRule(
       'suggestion',
       'Weak intensifier',
       'Consider removing this intensifier or choosing a stronger word.',
-      [/\b(?:very|really|extremely|incredibly|absolutely|quite)\b/gi],
+      [
+        /\b(?:really|extremely|incredibly|absolutely)\b/gi,
+        /(?<!\b(?:the|this|that|my|your|his|her|its|our|their) )\bvery\b/gi, // "the very first"
+        /(?<!\bnot )\bquite\b(?! (?:a|an|the)\b)/gi, // "quite a while"
+      ],
     ),
 );
 
@@ -105,7 +109,11 @@ export const fillerWordsRule: Rule = defineRule(
       'Filler words',
       'Consider removing this filler phrase.',
       [
-        /\b(?:basically|actually|literally|obviously|clearly|frankly|honestly|you know|I mean|kind of|sort of)\b/gi,
+        /\b(?:basically|actually|literally|obviously|frankly)\b/gi,
+        /\b(?:clearly|honestly|I mean)(?=,)/gi, // not "speak clearly"
+        /(?<=, )you know(?=[,.!?])|(?<=(?:^|[.!?]\s))you know(?=,)/gi, // not "do you know"
+        // "It is kind of slow", not "what kind of dog".
+        /(?<=\b(?:is|are|was|were|am|be|been|feel|feels|felt|look|looks|looked|just|I|we|they|he|she|it) )(?:kind|sort) of\b/gi,
       ],
     ),
 );
@@ -124,7 +132,7 @@ export const vagueWordsRule: Rule = defineRule(
       'suggestion',
       'Vague wording',
       'Consider replacing this vague word with something specific.',
-      [/\b(?:stuff|things|whatever|nothing much)\b/gi],
+      [/\b(?:stuff|things|nothing much)\b/gi, /\bwhatever(?=[.,;!?]|$)/gi],
     ),
 );
 
@@ -159,7 +167,11 @@ export const hedgingRule: Rule = defineRule(
       'suggestion',
       'Hedging',
       'Consider stating this more directly.',
-      [/\b(?:I think|I believe|I guess|I suppose|maybe|perhaps|possibly)\b/gi],
+      [
+        /\b(?:I guess|I suppose|maybe|perhaps|possibly)\b/gi,
+        // "I believe you" and "I think of her" are not hedges.
+        /\bI (?:think|believe)\b(?! (?:in|of|about|so)\b| (?:you|him|her|them|me|us|it)(?:[.,;!?]|$))/gi,
+      ],
     ),
 );
 
