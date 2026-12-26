@@ -78,25 +78,55 @@ function normalizeToneEmoji(label: string, emoji?: string): string {
   return "💬";
 }
 
-function extractJsonObject(raw: string): RawAiPayload | null {
-  let cleaned = raw.trim();
-  const fenceMatch = cleaned.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  if (fenceMatch?.[1]) {
-    cleaned = fenceMatch[1].trim();
+/** Every complete `{...}` directly inside the array that opens at `from`. */
+function completeObjects(text: string, from: number): string[] {
+  const objects: string[] = [];
+  let depth = 0;
+  let start = -1;
+  let inString = false;
+  for (let i = from; i < text.length; i++) {
+    const char = text[i];
+    if (inString) {
+      if (char === "\\") i++;
+      else if (char === '"') inString = false;
+    } else if (char === '"') inString = true;
+    else if (char === "{" && depth++ === 0) start = i;
+    else if (char === "}" && --depth === 0) objects.push(text.slice(start, i + 1));
+    else if (char === "]" && depth === 0) break;
   }
+  return objects;
+}
 
-  const firstBrace = cleaned.indexOf("{");
-  const lastBrace = cleaned.lastIndexOf("}");
-  if (firstBrace === -1 || lastBrace <= firstBrace) {
-    return null;
-  }
-
-  const candidate = cleaned.slice(firstBrace, lastBrace + 1);
+function parseJson(text: string): unknown {
   try {
-    return JSON.parse(candidate) as RawAiPayload;
+    return JSON.parse(text);
   } catch {
-    return null;
+    return undefined;
   }
+}
+
+/**
+ * Read the model's reply. A reply cut off by the token limit, or with one
+ * malformed entry, still yields the suggestions that arrived whole.
+ */
+export function parseAiPayload(raw: string): RawAiPayload | null {
+  const first = raw.indexOf("{");
+  if (first === -1) return null;
+  const whole = parseJson(raw.slice(first, raw.lastIndexOf("}") + 1));
+  if (whole && typeof whole === "object") {
+    const { suggestions, tone } = whole as RawAiPayload;
+    return {
+      suggestions: Array.isArray(suggestions) ? suggestions : [],
+      tone: Array.isArray(tone) ? tone : [],
+    };
+  }
+
+  const list = /"suggestions"\s*:\s*\[/.exec(raw);
+  if (!list) return null;
+  const suggestions = completeObjects(raw, list.index + list[0].length)
+    .map(parseJson)
+    .filter((entry): entry is RawAiSuggestion => entry !== undefined);
+  return { suggestions, tone: [] };
 }
 
 export function inferHeuristicTone(text: string): Tone[] {
@@ -315,7 +345,7 @@ export async function analyzeWithAI(params: {
     signal: params.signal,
   });
 
-  const parsed = extractJsonObject(completion.text);
+  const parsed = parseAiPayload(completion.text);
   if (!parsed) {
     return {
       suggestions: [],

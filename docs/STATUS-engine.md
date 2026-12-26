@@ -40,13 +40,16 @@ same reason the hard-negative run failed on all 44 items and says nothing.
   every check hung for 5 minutes. Slots are now released first, and a stuck
   request fails after 60 s. Killing the JVM under 10 parallel checks: all 10
   succeed in about 6.5 s.
+- **AI replies cut off by the token limit**, or with one malformed entry, keep
+  the suggestions that arrived whole. The entire reply used to be discarded.
+  Tested with made-up replies only, not with a model.
 - Stress probe: 20 cold 1,000-word checks p50 54 ms, p95 91 ms; 60 parallel
   checks all succeed, slowest 566 ms; 1,500 documents took memory from 117 MB to
   168 MB.
 - LanguageTool runs with `TCP_NODELAY`. Kept-alive requests on Linux waited about
   40 ms without it; the median fell from about 48 ms to 15–19 ms.
 
-Engine suite: 43 files / 432 tests pass.
+Engine suite: 44 files / 444 tests pass.
 
 ## 2026-11-20 — bug-hunt hardening (huge pastes, LT OOM, observability)
 
