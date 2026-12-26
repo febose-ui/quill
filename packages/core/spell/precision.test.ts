@@ -75,6 +75,8 @@ it.each([
   'Two influencers started a vlog.',
   'The adapter in the webview reads the config from a worktree.',
   'Each repo has a codebase and a monorepo toolchain.',
+  'The textarea sits in an iframe with debounce and whitespace handling.',
+  'Run npm and pnpm after the typecheck.',
 ])('knows everyday modern words: %s', (text) => {
   for (const locale of ['en-GB', 'en-US'] as const) {
     const found = runEngineCheck({ text, locale, personalDictionary });
