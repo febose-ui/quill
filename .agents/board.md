@@ -1,7 +1,8 @@
 # Agent board
 
-| Agent | Claimed at | Files |
-| ----- | ---------- | ----- |
+| Agent                                                               | Claimed at           | Files                                                       |
+| ------------------------------------------------------------------- | -------------------- | ----------------------------------------------------------- |
+| Capy cloud loop (Claude Opus 5.6, branch `quill/continue-20261226`) | 2026-12-26 08:32 UTC | whole repository, on that branch only (owner's 26 Dec loop) |
 
 ## Handoff log
 
