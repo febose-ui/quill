@@ -65,7 +65,19 @@ async function drift(page: Page): Promise<number> {
   return Math.max(...drawn.flatMap((d, i) => d.map((v, j) => Math.abs(v - underlines[i]![j]!))));
 }
 
-for (const kind of ["textarea", "contenteditable"]) {
+const REBUILT: Record<string, string> = {
+  "moved to another parent": `const box = document.createElement("section"); wrap.prepend(box); box.append(el); el.focus()`,
+  "replaced by a copy": `const copy = el.cloneNode(true); if ("value" in el) copy.value = el.value; el.replaceWith(copy); copy.focus()`,
+  "taken out and put back": `const next = el.nextSibling; el.remove(); setTimeout(() => { wrap.insertBefore(el, next); el.focus(); }, 300)`,
+  "given new text by a script": `if ("value" in el) el.value = "Hi you. " + el.value; else el.innerHTML = "<p>Hi you. " + el.textContent + "</p>"`,
+  "stripped of Quill's own element": `document.querySelector("quill-root").remove()`,
+};
+const LOCKS = {
+  textarea: [["el.readOnly = true", "el.readOnly = false"], ["el.disabled = true", "el.disabled = false; el.focus()"]],
+  contenteditable: [[`el.contentEditable = "false"`, `el.contentEditable = "true"; el.focus()`]],
+};
+
+for (const kind of ["textarea", "contenteditable"] as const) {
   test.describe(kind, () => {
     test.beforeEach(async ({ page }) => {
       const field = kind === "textarea" ? `<textarea id="f"></textarea>` : `<div id="f" contenteditable></div>`;
@@ -90,6 +102,30 @@ for (const kind of ["textarea", "contenteditable"]) {
         await start(page);
         await run(page, code);
         await expect.poll(() => drift(page), { message: name, timeout: 4000 }).toBeLessThan(2);
+      }
+    });
+
+    test("underlines follow a field the page rebuilds", async ({ page }) => {
+      for (const [name, code] of Object.entries(REBUILT)) {
+        await start(page);
+        await run(page, code);
+        await expect.poll(() => drift(page).catch(() => Infinity), { message: name, timeout: 4000 }).toBeLessThan(2);
+      }
+    });
+
+    test("a locked field is left alone until the page unlocks it", async ({ page }) => {
+      for (const [lock, unlock] of LOCKS[kind]) {
+        await start(page);
+        const b = (await page.locator(`${QUILL} .q-ul`).first().boundingBox())!;
+        await page.mouse.move(b.x + b.width / 2, b.y - 5, { steps: 3 });
+        const card = page.locator(`${QUILL} .q-card.q-open`);
+        await expect(card).toBeVisible();
+        await run(page, lock!);
+        await card.locator('[data-act="accept"]').click({ timeout: 900 }).catch(() => {});
+        await expect(page.locator(`${QUILL} .q-ul`)).toHaveCount(0);
+        expect(await page.evaluate(() => { const f = document.getElementById("f")!; return f instanceof HTMLTextAreaElement ? f.value : f.textContent; })).toBe(TEXT);
+        await run(page, unlock!);
+        await expect.poll(() => drift(page), { message: unlock }).toBeLessThan(2);
       }
     });
 

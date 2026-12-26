@@ -19,15 +19,21 @@ export function isExcluded(el: HTMLElement): boolean {
 
 const TEXT_INPUT_TYPES = new Set(["", "text", "search"]);
 
+/** Whether the page currently lets nobody edit this field (read-only, or disabled while it sends). */
+export function isLocked(el: HTMLElement): boolean {
+  if (el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement) return el.readOnly || el.matches(":disabled");
+  return !el.isContentEditable;
+}
+
 /** The field Quill should manage for an element that received focus, or null. */
 export function editableRoot(target: Element | null): HTMLElement | null {
   if (!target || !(target instanceof HTMLElement)) return null;
   if (target instanceof HTMLTextAreaElement) {
-    return target.readOnly || target.disabled || isExcluded(target) ? null : target;
+    return isLocked(target) || isExcluded(target) ? null : target;
   }
   if (target instanceof HTMLInputElement) {
     const t = (target.getAttribute("type") ?? "").toLowerCase();
-    if (!TEXT_INPUT_TYPES.has(t) || target.readOnly || target.disabled || isExcluded(target)) return null;
+    if (!TEXT_INPUT_TYPES.has(t) || isLocked(target) || isExcluded(target)) return null;
     // Very short single-line inputs (search boxes in toolbars) are not worth underlining.
     if (target.clientWidth > 0 && target.clientWidth < 120) return null;
     return target;
@@ -83,7 +89,7 @@ class ValueFieldAdapter implements FieldAdapter {
 
   async replaceRange(start: number, end: number, text: string): Promise<boolean> {
     const before = this.el.value;
-    if (start < 0 || end > before.length || start > end) return false;
+    if (isLocked(this.el) || start < 0 || end > before.length || start > end) return false;
     const expected = before.slice(0, start) + text + before.slice(end);
     if (overflows(this.el, expected.length)) return false;
     const keepScroll = this.el.scrollTop;
@@ -214,7 +220,7 @@ class EditableFieldAdapter implements FieldAdapter {
     this.read();
     const before = this.text;
     this.lastStrategy = null;
-    if (start < 0 || end > before.length || start > end) return false;
+    if (isLocked(this.el) || start < 0 || end > before.length || start > end) return false;
     if (before.slice(start, end) === text) return true;
     const want = before.slice(0, start) + text + before.slice(end);
     const multiline = text.includes("\n");

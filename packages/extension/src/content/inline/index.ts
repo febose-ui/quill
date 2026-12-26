@@ -13,7 +13,7 @@ import { engine } from "../../shared/client";
 import type { ContentContext, ContentController, FieldSessionHandle } from "../context";
 import type { UiRoot } from "../ui/root";
 import type { Offsets } from "../adapters/types";
-import { createAdapter, editableRoot } from "../adapters/fields";
+import { createAdapter, editableRoot, isLocked } from "../adapters/fields";
 import css from "./inline.css?inline";
 import { Session, type SessionHost } from "./session";
 import { HoverCard } from "./card";
@@ -534,12 +534,23 @@ export function startInline(ctx: ContentContext): InlineController {
   on(window, "resize", relayout, { passive: true });
   if (document.fonts) on(document.fonts, "loadingdone", relayout);
 
-  // Low-frequency housekeeping: forget removed fields, catch programmatic value changes and layout shifts.
+  function adoptFocusedField() {
+    const root = editableRoot(deepActiveElement());
+    if (!root || sessions.has(root)) return;
+    const s = ensure(root);
+    focused = s;
+    markActive(s);
+  }
+
+  // Low-frequency housekeeping: forget removed and locked fields, pick a field
+  // up again once it is unlocked under the caret, catch programmatic value changes and layout shifts.
   let ticks = 0;
   const timer = setInterval(() => {
-    if (destroyed || !sessions.size) return;
+    if (destroyed) return;
+    for (const s of [...sessions.values()]) if (!s.el.isConnected || isLocked(s.el)) dropSession(s);
+    adoptFocusedField();
+    if (!sessions.size) return;
     ticks++;
-    for (const s of [...sessions.values()]) if (!s.el.isConnected) dropSession(s);
     for (const s of sessions.values()) {
       if (s.adapter.kind !== "contenteditable" && (s.el as HTMLTextAreaElement).value !== s.text) dirty.add(s);
       if (ticks % 3 === 0 && needsGeometry(s)) s.refreshStructure();
@@ -554,8 +565,7 @@ export function startInline(ctx: ContentContext): InlineController {
   on(document, "animationend", verify, { capture: true, passive: true });
 
   // The content script may load after the user already focused a field.
-  const initial = editableRoot(deepActiveElement());
-  if (initial) { const s = ensure(initial); focused = s; markActive(s); }
+  adoptFocusedField();
 
   // ---------------------------------------------------------------- side panel state
 
