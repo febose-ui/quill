@@ -132,8 +132,10 @@ Offline style rules no longer flag ordinary uses such as "what kind of dog",
 - A misspelled and misused word ("fastly") is reported once.
 - `basics.ts` adds 35 offline rules for what the engine gets from LanguageTool:
   a/an, verb forms after "did", "can" and "have", agreement, and common
-  sound-alikes. In 1.1 million words of README text they flag about 50 places, nearly
+  sound-alikes. In 1.1 million words of README text they flag 45 places, nearly
   all real a/an slips. Irregular verbs get the right fix ("teached" → "taught").
+- Long documents: a 20,000-word check went from 3.0 s to 0.3 s. Every full stop
+  used to re-read the whole text.
 - A list's bullets are no longer called dashes, and "never ever" is left alone.
 
 ## 2026-11-20 — bug hunt: synonyms flake root-caused; suites green

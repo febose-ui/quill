@@ -72,7 +72,7 @@ function countSentences(text: string): number {
 
       let isBoundary = character !== '.';
       if (character === '.') {
-        const before = trimmed.slice(0, index);
+        const before = trimmed.slice(Math.max(0, index - 40), index);
         const match = /([A-Za-z]+(?:\.[A-Za-z]+)*)$/.exec(before);
         const token = (match?.[1] ?? '').toLowerCase();
         const compact = token.replace(/\./g, '');

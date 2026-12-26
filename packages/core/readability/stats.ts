@@ -227,7 +227,8 @@ export function splitSentences(text: string): SentenceSpan[] {
       let isBoundary = character !== '.';
       if (character === '.') {
         // The word (or dotted abbreviation) immediately before this dot.
-        const before = text.slice(0, index);
+        // Only the last word matters; scanning all of the text made long documents slow.
+        const before = text.slice(Math.max(0, index - 40), index);
         const match = /([A-Za-z]+(?:\.[A-Za-z]+)*)$/.exec(before);
         const token = (match?.[1] ?? '').toLowerCase();
         const compact = token.replace(/\./g, '');

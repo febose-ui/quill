@@ -204,7 +204,9 @@ export function isDottedInitialism(token: string): boolean {
 /** True when the `.` at `dotIndex` belongs to an abbreviation, not a sentence. */
 export function isAbbreviationDot(text: string, dotIndex: number): boolean {
   if (text.charAt(dotIndex) !== '.') return false;
-  const match = /([A-Za-z]+(?:\.[A-Za-z]+)*)$/.exec(text.slice(0, dotIndex));
+  const match = /([A-Za-z]+(?:\.[A-Za-z]+)*)$/.exec(
+    text.slice(Math.max(0, dotIndex - 40), dotIndex),
+  );
   const token = (match?.[1] ?? '').toLowerCase();
   if (token === '') return false;
   if (isDottedInitialism(token)) return true;
@@ -242,7 +244,8 @@ export function sentenceRanges(text: string): TextRange[] {
 
       let isBoundary = character !== '.';
       if (character === '.') {
-        const before = text.slice(0, index);
+        // Only the last word matters; scanning all of the text made long documents slow.
+        const before = text.slice(Math.max(0, index - 40), index);
         const match = /([A-Za-z]+(?:\.[A-Za-z]+)*)$/.exec(before);
         const token = (match?.[1] ?? '').toLowerCase();
         const compact = token.replace(/\./g, '');

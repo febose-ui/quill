@@ -6,6 +6,17 @@
 
 ## Handoff log
 
+### 2026-12-26 05:10 UTC — Capy cloud loop, pass 2 continued (same branch, still running)
+
+- Changed, engine: 42 more usage rules.
+- Changed, offline checker (offline extension and Mac app): shares the engine's
+  usage rules, 35 basic grammar rules of its own, fewer false flags, and long
+  documents checked about ten times faster.
+- Verified: root `pnpm check` 1,219 tests; engine 737; both headless smokes;
+  frozen v2 unchanged. Real-engine Playwright: 214 passed, 90 skipped, 10 failed
+  (the rewrite and reply specs that need a model).
+- Open: as below.
+
 ### 2026-12-26 04:52 UTC — Capy cloud loop, pass 2 continued (same branch, still running)
 
 - Changed, both extensions: read-only and disabled fields are left alone.
