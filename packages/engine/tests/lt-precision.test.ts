@@ -379,3 +379,15 @@ it("hyphenates year on year only before a noun", () => {
   expect(ignored("Sales fell year on year.")).toBe(true);
   expect(ignored("We saw year on year growth.")).toBe(false);
 });
+
+it.each([
+  ["I no him well.", "I", "I_IF"],
+  ["He lead the team last year.", "lead", "HE_VERB_AGR"],
+  ["My car needs break fluid.", "needs break", "NEED_TO_VB"],
+])("leaves %s to the rule with the right fix", (text, original, id) => {
+  const match = { offset: text.indexOf(original), length: original.length, message: "Grammar", rule: { id, issueType: "grammar" } };
+  expect(shouldIgnoreLanguageToolMatch(text, match)).toBe(true);
+});
+it("still corrects lead in the present tense", () => {
+  expect(shouldIgnoreLanguageToolMatch("He lead the team.", { offset: 3, length: 4, message: "Grammar", rule: { id: "HE_VERB_AGR", issueType: "grammar" } })).toBe(false);
+});

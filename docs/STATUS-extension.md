@@ -218,6 +218,10 @@ Offline style rules no longer flag ordinary uses such as "what kind of dog",
 - Offline passive-voice notes appear only when more than one passive per three
   sentences is found; an ordinary passive in a longer text is left alone.
 
+- Offline checker shares 27 new usage rules (see STATUS-engine). "Is there going
+  to be" is no longer corrected to "they're going", and fixes for "Their is" and
+  "Their going" keep the capital letter.
+
 ## 2026-11-20 — bug hunt: synonyms flake root-caused; suites green
 
 Baseline gate on a clean tree (main `cf3f802`): `pnpm check` **77 files /

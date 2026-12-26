@@ -5,6 +5,8 @@ const dictionary = { has: () => false, add: () => {}, remove: () => {}, words: (
 
 /** Correct sentences of the kind people type every day. Style notes are allowed; corrections are not. */
 it.each([
+  'Is there going to be a delay?',
+  'We drove there going south all the way.',
   'Hi Dr. Patel, thanks for getting back to me so quickly.',
   "I'll be there at 5 p.m. on Thursday, if that's all right.",
   "We've met before, haven't we?",
@@ -238,4 +240,17 @@ it.each([
     ({ category }) => category !== 'style' && category !== 'readability',
   );
   expect(corrections).toEqual([]);
+});
+
+it.each([
+  ['Their is no milk.', 'There is no milk.'],
+  ['Their going out.', "They're going out."],
+  ["I don't no him.", "I don't know him."],
+])('corrects "%s" and keeps its capital', (text, fixed) => {
+  const issues = checkText(text, 'en-GB', dictionary);
+  expect(issues).toHaveLength(1);
+  const [issue] = issues;
+  expect(text.slice(0, issue?.start) + issue?.replacements[0]?.value + text.slice(issue?.end)).toBe(
+    fixed,
+  );
 });

@@ -72,7 +72,7 @@ export const doubleNegativeRule: Rule = defineRule(
     fixWords(context, 'double-negative', CATEGORY, 'warning', 'Double negative', [
       {
         pattern:
-          /\b(?:don't|doesn't|didn't|can't|couldn't|won't|wouldn't)\s+(?:have\s+)?(?:no|none|nobody|nothing|never)\b/gi,
+          /\b(?:don't|doesn't|didn't|can't|couldn't|won't|wouldn't)\s+(?:have\s+)?(?:no(?!\s+(?:the|what|how|who|where|why|when|if|him|her|them|my|your)\b)|none|nobody|nothing|never)\b/gi, // not \"I don't no him\", a slip for \"know\"
         fix: (match) =>
           match[0].replace(
             /\b(?:none|nobody|nothing|never|no)$/i,
@@ -116,12 +116,13 @@ export const theirThereTheyreRule: Rule = defineRule(
     fixWords(context, 'their-there-theyre', CATEGORY, 'error', "Their / there / they're", [
       {
         pattern: /\btheir(?=\s+(?:is|are|was|were)\b)/gi,
-        fix: 'there',
+        fix: (match) => (match[0].startsWith('T') ? 'There' : 'there'),
         note: 'Use "there" before a form of "to be".',
       },
       {
-        pattern: /\b(?:there|their)(?=\s+going\b)/gi,
-        fix: "they're",
+        // "Is there going to be a delay?" is right, so "there" only counts as the subject.
+        pattern: /(?:(?<=(?:^|[.!?]\s+|\n))there|\btheir)(?=\s+going\b)/gi,
+        fix: (match) => (match[0].startsWith('T') ? "They're" : "they're"),
         note: 'Use "they\'re" (they are) before "going".',
       },
     ]),

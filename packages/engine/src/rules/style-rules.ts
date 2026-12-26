@@ -154,7 +154,7 @@ const STYLE_RULES: PatternRule[] = [
   },
   {
     id: "DOUBLE_NEGATIVE_DIDNT_NO",
-    pattern: /\b(didn't|don't|doesn't|couldn't|wouldn't|can't)\s+(offer|have|see|find|want|need|get)\s+no\b/gi,
+    pattern: /\b(didn't|don't|doesn't|couldn't|wouldn't|can't)\s+(offer|have|see|find|want|need|get)\s+no\b(?! as\b)/gi,
     category: "correctness",
     title: "Double negative",
     message: 'Use "any" instead of "no" after a negative verb.',

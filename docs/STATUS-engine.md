@@ -85,6 +85,11 @@ Engine suite: 45 files / 480 tests pass.
   "Tense shift" needs a present verb that continues a run of past actions.
   Frozen v2: rules 100.0/49.6/66.3, rules-lt 91.7/84.6/88.0, clean false flags
   0.0% and 2.4%, 0 errors.
+- 27 usage rules for native-speaker slips: past/passed, brake/break, hole/whole,
+  bored/board, pored/poured, lie/lay, "on accident", "ain't got no". Of a
+  90-sentence probe 5 stay unflagged, 30 before; the rules were chosen from that
+  probe, so this is not an accuracy measure. No flags in 1.1 million words of
+  README text. Engine tests 817, frozen v2 unchanged.
 
 ## 2026-11-20 — bug-hunt hardening (huge pastes, LT OOM, observability)
 
