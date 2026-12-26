@@ -89,7 +89,15 @@ Engine suite: 45 files / 480 tests pass.
   bored/board, pored/poured, lie/lay, "on accident", "ain't got no". Of a
   90-sentence probe 5 stay unflagged, 30 before; the rules were chosen from that
   probe, so this is not an accuracy measure. No flags in 1.1 million words of
-  README text. Engine tests 817, frozen v2 unchanged.
+  README text.
+- 12 punctuation rules: possessives ("womens team", "todays weather", "my mums
+  car"), "Yes I agree", "Dear Tom I", misplaced commas around but/so/that,
+  ", however" splices, questions with a full stop. LanguageTool fixes that only
+  moved a space ("women steam") are gone, and "Although it was late we kept
+  talking" is no longer called a fragment. Of a 65-sentence probe 29 stay
+  unflagged, 40 before; several of those are matters of style. Frozen v2: rules
+  100.0/51.3/67.8, rules-lt 91.7/84.6/88.0, clean false flags 0.0% and 2.4%.
+  Engine tests 846.
 
 ## 2026-11-20 — bug-hunt hardening (huge pastes, LT OOM, observability)
 

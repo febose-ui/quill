@@ -696,7 +696,8 @@ const STYLE_RULES: PatternRule[] = [
   // the sentence is complete.
   {
     id: "SUBORDINATE_CLAUSE_FRAGMENT",
-    pattern: /(?<=(?:^|[.!?]\s+))(?:Although|Though|While|Whereas)\s+[^,.!?]{5,90}[.](?=\s|$)/g,
+    // "Although it was late we kept talking" has its main clause, only no comma.
+    pattern: /(?<=(?:^|[.!?]\s+))(?:Although|Though|While|Whereas)\s+(?!(?:[^\s,.!?]+ ){3,}(?<!\b(?:that|said|what|because|if|when|where|how|why|which|and|thought|think|knew|know|believed|hoped|claimed|felt) )(?:I|we|he|she|they) )[^,.!?]{5,90}[.](?=\s|$)/g,
     category: "correctness",
     title: "Sentence fragment",
     message: "This looks like a fragment: finish the thought with a main clause.",

@@ -391,3 +391,7 @@ it.each([
 it("still corrects lead in the present tense", () => {
   expect(shouldIgnoreLanguageToolMatch("He lead the team.", { offset: 3, length: 4, message: "Grammar", rule: { id: "HE_VERB_AGR", issueType: "grammar" } })).toBe(false);
 });
+
+it("never leads with a spelling fix that only moves the space", () => {
+  expect(rankCorrections("MORFOLOGIK_RULE_EN_US", "My ", "mums car", ["mum scar", "mum's car"])).toEqual(["mum's car", "mum scar"]);
+});

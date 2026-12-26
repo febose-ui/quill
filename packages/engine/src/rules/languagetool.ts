@@ -244,6 +244,11 @@ export function rankCorrections(
     ...candidates.filter(wanted),
     ...candidates.filter((candidate) => !wanted(candidate)),
   ];
+  // "mums car" is never "mum scar": a fix that only moves the space comes last.
+  if (ruleId.startsWith("MORFOLOGIK") && original.includes(" ")) {
+    const letters = original.replaceAll(" ", "");
+    return first((c) => c.replaceAll(" ", "") !== letters);
+  }
   switch (ruleId) {
     case "PERS_PRONOUN_AGREEMENT":
       return original.toLowerCase() === "was" ? first((c) => c.toLowerCase() === "were") : candidates;
@@ -405,6 +410,10 @@ export function shouldIgnoreLanguageToolMatch(text: string, match: LtMatch): boo
   if (match.rule?.id === "I_IF" && /^ no\b/.test(text.slice(end))) return true;
   if (match.rule?.id === "HE_VERB_AGR" && original === "lead" && /^[^.!?]*\b(?:last|yesterday|ago|in (?:19|20)\d\d)\b/.test(text.slice(end))) return true;
   if (/\bbreak$/.test(original) && /^ (?:fluid|pads?|pedals?|discs?)\b/.test(text.slice(end))) return true;
+  // "Tired so, I went" needs its comma moved, not "tired so; I went".
+  if (original === "," && /[a-z] (?:so|but)$/.test(text.slice(0, start))) return true;
+  // "womens team" is "women's team"; the speller only moves the space ("women steam").
+  if (/^(?:wo)?mens\b|^childrens\b/i.test(original)) return true;
   // "It is depend on" means "it depends on" (IS_DEPEND_ON), not "is depended".
   if (match.rule?.id === "BEEN_PART_AGREEMENT" && original === "depend") return true;
   // Both the musical noun and conversational idiom are valid without a hyphen.
