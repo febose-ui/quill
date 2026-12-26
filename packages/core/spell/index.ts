@@ -1,5 +1,6 @@
 import type { CheckContext, Issue, Locale, PersonalDictionary, Replacement } from '@quill/core';
 import nspell from 'nspell';
+import { isForeignLine } from './foreignText';
 import enGbAff from 'dictionary-en-gb/index.aff?raw';
 import enGbDic from 'dictionary-en-gb/index.dic?raw';
 import enUsAff from 'dictionary-en-us/index.aff?raw';
@@ -68,6 +69,69 @@ function getSpeller(locale: Locale): Speller {
 /** Letters (plus internal apostrophes) form a word; digits are left alone. */
 const WORD_PATTERN = /[\p{L}]+(?:['’][\p{L}]+)*/gu;
 
+/** Links, addresses, file paths and code: never prose to correct. */
+const NOT_PROSE =
+  /```[\s\S]*?```|`[^`\n]+`|\b(?:https?:\/\/|www\.)\S+|\S+@\S+\.\S+|(?:\.{0,2}\/)?[\w.-]+(?:\/[\w.-]+)+\.\w+|\b[\w-]+\.(?:com|org|net|io|js|ts|tsx|py|json|md|html|css|pdf|docx?)\b/gu;
+
+const LATIN_ABBREVIATIONS = new Set(['et', 'al', 'ibid', 'viz']);
+const NAME_PARTICLE = /^(?:da|das|de|del|della|den|der|di|do|dos|du|el|la|le|van|von)$/;
+
+type Span = readonly [start: number, end: number];
+
+function skippedSpans(text: string): Span[] {
+  const spans: Span[] = [];
+  for (const match of text.matchAll(NOT_PROSE)) {
+    spans.push([match.index, match.index + match[0].length]);
+  }
+  for (const line of text.matchAll(/[^\n]+/g)) {
+    if (isForeignLine(line[0])) spans.push([line.index, line.index + line[0].length]);
+  }
+  return spans;
+}
+
+/**
+ * Real words one common slip away: a double letter missed or added ("realy"),
+ * or two letters swapped ("teh"). The dictionary engine ranks by distance
+ * and never offers "the" for "teh".
+ */
+function slipFixes(word: string, speller: Speller): string[] {
+  if (word.length > MAX_SUGGEST_WORD_LENGTH) return [];
+  const lower = word.toLowerCase();
+  const candidates = new Set<string>();
+  for (let i = 0; i < lower.length; i++) {
+    const [head, letter, next] = [lower.slice(0, i), lower.charAt(i), lower.charAt(i + 1)];
+    candidates.add(head + letter + letter + lower.slice(i + 1));
+    if (letter === next) candidates.add(head + lower.slice(i + 1));
+  }
+  for (let i = 1; i < lower.length; i++) {
+    candidates.add(
+      lower.slice(0, i - 1) + lower.charAt(i) + lower.charAt(i - 1) + lower.slice(i + 1),
+    );
+  }
+  candidates.delete(lower);
+  const capitalised = /^\p{Lu}/u.test(word);
+  return [...candidates]
+    .filter((candidate) => speller.correct(candidate))
+    .map((fix) => (capitalised ? fix.charAt(0).toUpperCase() + fix.slice(1) : fix));
+}
+
+/** Whether an unknown word is a name, identifier or accented spelling. */
+function isNotAMistake(text: string, start: number, word: string, speller: Speller): boolean {
+  if (LATIN_ABBREVIATIONS.has(word)) return true;
+  if (/^[a-z]+[A-Z]/.test(word)) return true;
+  if (NAME_PARTICLE.test(word)) {
+    const before = /\p{Lu}[\p{L}'’-]*\s+(?:\p{Ll}{2,3}\s+)?$/u.test(
+      text.slice(0, start).slice(-60),
+    );
+    const after = /^\s+(?:\p{Ll}{2,3}\s+)?\p{Lu}/u.test(
+      text.slice(start + word.length, start + word.length + 20),
+    );
+    if (before && after) return true;
+  }
+  const plain = word.normalize('NFD').replace(/\p{M}/gu, '');
+  return plain !== word && speller.correct(plain);
+}
+
 function isPersonalWord(word: string, personal: PersonalDictionary | undefined): boolean {
   if (!personal || typeof personal.has !== 'function') return false;
   try {
@@ -132,6 +196,7 @@ export function createSpellChecker(locale?: Locale): SpellingChecker {
       const speller = getSpeller(activeLocale);
       const personal = context?.personalDictionary;
       const issues: Issue[] = [];
+      const skipped = skippedSpans(text);
 
       for (const match of text.matchAll(WORD_PATTERN)) {
         const word = match[0] ?? '';
@@ -139,11 +204,12 @@ export function createSpellChecker(locale?: Locale): SpellingChecker {
 
         const start = match.index ?? 0;
         const end = start + word.length;
+        if (skipped.some(([from, to]) => start < to && end > from)) continue;
 
         let correct = true;
         let rawSuggestions: unknown = [];
         try {
-          correct = speller.correct(word) === true;
+          correct = speller.correct(word) === true || isNotAMistake(text, start, word, speller);
           // Guard the expensive path: a long unknown token is still reported as
           // a misspelling, but we skip suggestion generation to avoid an OOM.
           if (!correct && word.length <= MAX_SUGGEST_WORD_LENGTH) {
@@ -154,7 +220,14 @@ export function createSpellChecker(locale?: Locale): SpellingChecker {
         }
         if (correct) continue;
 
-        const replacements: Replacement[] = suggestionValues(rawSuggestions).map((value) => ({
+        const slips = slipFixes(word, speller);
+        // A capitalised word is a name unless it is plainly a slip of the keys.
+        if (/^\p{Lu}/u.test(word) && slips.length === 0) continue;
+        const suggestions = suggestionValues(
+          slips.concat(Array.isArray(rawSuggestions) ? rawSuggestions : []),
+        );
+
+        const replacements: Replacement[] = suggestions.map((value) => ({
           value,
           label: value,
         }));

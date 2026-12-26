@@ -16,23 +16,28 @@ export const repeatedWordRule: Rule = defineRule(
   (context) =>
     // Match the whole run so the 3rd+ word is covered, and only allow
     // horizontal whitespace so a normal line wrap is not a false positive
-    // (BUGS-core-algorithms 4).
-    scanAsIssues(context.text, /\b(\w+)(?:[ \t]+\1)+\b/gi, (match, text) => {
-      const start = match.index ?? 0;
-      const end = start + match[0].length;
-      const word = match[1] ?? '';
-      return makeIssue(
-        'repeated-word',
-        CATEGORY,
-        'warning',
-        'Repeated word',
-        `The word "${word}" is repeated.`,
-        start,
-        end,
-        text,
-        [replacement(word, word)],
-      );
-    }),
+    // (BUGS-core-algorithms 4). "He had had enough" and "I know that that is
+    // true" are correct English.
+    scanAsIssues(
+      context.text,
+      /(?!\b(?:had had|that that)\b(?! (?:had|that)\b))\b(\w+)(?:[ \t]+\1)+\b/gi,
+      (match, text) => {
+        const start = match.index ?? 0;
+        const end = start + match[0].length;
+        const word = match[1] ?? '';
+        return makeIssue(
+          'repeated-word',
+          CATEGORY,
+          'warning',
+          'Repeated word',
+          `The word "${word}" is repeated.`,
+          start,
+          end,
+          text,
+          [replacement(word, word)],
+        );
+      },
+    ),
 );
 
 export const couldHaveRule: Rule = defineRule(

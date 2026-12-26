@@ -14,11 +14,14 @@ Branch `quill/8h-loop-20261225`, base `9db631c`.
 - **Offline extension:** the spelling, grammar, style and underline switches now
   take effect and re-check the active field. Ignores, pending checks and word
   counts are kept per tab.
+- **Offline spelling:** names, accented words, links, addresses, code and lines
+  in other languages are no longer flagged. A probe of 50 correct English
+  sentences and one Portuguese one went from 39 flags to none. "Teh" now offers "The" first; it was never offered.
 - **Mac shell:** the global shortcut now reaches the window. Not run on a Mac;
   see `docs/VERIFY-BUGFIXES.md`.
 - `pnpm audit` and `npm audit` report 0 advisories.
 
-`pnpm check` 77 files / 902 tests pass; both headless smokes pass. Playwright on
+`pnpm check` 78 files / 919 tests pass; both headless smokes pass. Playwright on
 the real engine: 184 passed, 81 skipped, 10 failed. All 10 are rewrite and reply
 tests that need the model proxy, and the same 10 failed on the base commit.
 

@@ -1,0 +1,51 @@
+import type { Issue, PersonalDictionary } from '@quill/core';
+import { describe, expect, it } from 'vitest';
+import { runEngineCheck } from '@quill/core/engine';
+
+const personalDictionary: PersonalDictionary = {
+  has: () => false,
+  add: () => undefined,
+  remove: () => undefined,
+  words: () => [],
+};
+const mistakes = (text: string): Issue[] =>
+  runEngineCheck({
+    text,
+    locale: 'en-GB',
+    personalDictionary,
+    options: { checkStyle: false },
+  });
+
+describe('correct writing is left alone', () => {
+  it.each([
+    'Benfica beat Porto at the Estádio da Luz on Saturday night.',
+    'José Müller-Østergård moved from Kraków to São Paulo in 2019.',
+    'Siobhan met Nguyen Thi Hoa in Coimbra.',
+    'The café ran a résumé workshop.',
+    'As Smith et al. (2021) argue, the data is not neutral.',
+    'Run `npm install` and then open src/index.ts in your editor.',
+    'Write to maria.silva@example.com or visit https://example.com/teh-guide?x=1.',
+    'The function returns null when userId is undefined.',
+    'He had had enough of the noise by then.',
+    'I know that that decision was difficult.',
+    'Ontem fui ao mercado com a minha irmã e comprámos fruta fresca.',
+  ])('%s', (text) => expect(mistakes(text)).toEqual([]));
+});
+
+describe('mistakes are still found', () => {
+  it.each([
+    ['Teh cat sat down.', 'Teh', 'The'],
+    ['Realy good work.', 'Realy', 'Really'],
+    ['Maria will recieve it.', 'recieve', 'receive'],
+    ['We went to teh Benfica game.', 'teh', 'the'],
+    ['Bom dia, tudo bem com você?\nI recieve it.', 'recieve', 'receive'],
+  ])('%s', (text, original, replacement) => {
+    const found = mistakes(text);
+    expect(found.map((issue) => issue.original)).toEqual([original]);
+    expect(found[0]?.replacements[0]?.value).toBe(replacement);
+  });
+
+  it('reports a word typed three times', () => {
+    expect(mistakes('He had had had enough.')).toHaveLength(1);
+  });
+});
