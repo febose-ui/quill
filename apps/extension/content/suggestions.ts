@@ -28,6 +28,8 @@ const TEXT_NODE = 3;
 export interface SuggestionOptions {
   /** Message sink for Ignore / Add-to-dictionary; defaults to chrome.runtime. */
   send?: SendMessage;
+  /** The person closed the card with Escape or its close button. */
+  onDismiss?: () => void;
   /**
    * Zero-based index of the issue to display first. Defaults to 0; callers may
    * also pass it as the fourth argument to showSuggestionFor. Out-of-range
@@ -163,6 +165,15 @@ function captureDomSelection(field: HTMLElement): DomSelection | null {
     start: textOffsetOf(content, range.startContainer, range.startOffset),
     end: textOffsetOf(content, range.endContainer, range.endOffset),
   };
+}
+
+/** Where the caret is in the field's text, or null when text is selected or the caret is elsewhere. */
+export function caretIn(field: HTMLElement): number | null {
+  const selection =
+    field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement
+      ? { start: field.selectionStart, end: field.selectionEnd }
+      : captureDomSelection(field);
+  return selection && selection.start === selection.end ? selection.start : null;
 }
 
 function restoreDomSelection(
@@ -451,20 +462,24 @@ export function showSuggestionFor(
       applyUndo: (_value, target) => undoReplacement(field, target.ruleId, target.start),
     });
 
-    const nextCard = renderSuggestionCard(issue, handlers, {
-      currentIndex: index,
-      total: issues.length,
-      onPrevious: (): void => {
-        if (dismissed || index <= 0) return;
-        index -= 1;
-        mount();
+    const nextCard = renderSuggestionCard(
+      issue,
+      { ...handlers, onDismiss: options.onDismiss },
+      {
+        currentIndex: index,
+        total: issues.length,
+        onPrevious: (): void => {
+          if (dismissed || index <= 0) return;
+          index -= 1;
+          mount();
+        },
+        onNext: (): void => {
+          if (dismissed || index >= issues.length - 1) return;
+          index += 1;
+          mount();
+        },
       },
-      onNext: (): void => {
-        if (dismissed || index >= issues.length - 1) return;
-        index += 1;
-        mount();
-      },
-    });
+    );
 
     card = nextCard;
     mountOver(card, field);

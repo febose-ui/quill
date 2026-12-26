@@ -192,6 +192,10 @@ Offline style rules no longer flag ordinary uses such as "what kind of dog",
   since, they go to every frame, each of which still verifies the text first.
   Google Docs' own hidden frame is skipped. Covered by `offline-frames.spec.ts`.
 
+- Offline extension: clicking an underlined word opens its card, and a card the
+  person closes stays closed until they do that or move to another box. Before,
+  it came back after the next keystroke and only ever began at the first issue.
+
 ## 2026-11-20 — bug hunt: synonyms flake root-caused; suites green
 
 Baseline gate on a clean tree (main `cf3f802`): `pnpm check` **77 files /

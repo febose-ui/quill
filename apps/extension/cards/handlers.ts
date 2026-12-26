@@ -7,6 +7,8 @@ import type { Message } from '@quill/extension/shared/messages';
 
 /** Callbacks a suggestion card invokes when the user picks an action. */
 export interface CardHandlers {
+  /** The person closed the card without choosing anything. */
+  onDismiss?: () => void;
   /** Called with the exact replacement value chosen by the user. */
   onAccept: (value: string) => void;
   onIgnore: () => void;

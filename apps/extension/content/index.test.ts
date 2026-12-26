@@ -360,6 +360,31 @@ describe('content controller', () => {
     expect(document.querySelectorAll('.quill-suggestion-card')).toHaveLength(1);
   });
 
+  it('keeps a closed card closed until an underlined word is clicked', () => {
+    const textarea = makeTextarea('teh cat');
+    start();
+    textarea.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    const answer = (): void => {
+      const request = messagesOfType('CHECK_REQUEST').at(-1) as SentMessage;
+      deliver({ type: 'CHECK_RESULT', requestId: request.requestId, issues: [fixableIssue()] });
+    };
+    const card = (): Element | null => document.querySelector('.quill-suggestion-card');
+    answer();
+    expect(card()).not.toBeNull();
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    deliver({ type: 'IGNORE_ISSUE', ruleId: 'other', start: 0, end: 1 });
+    answer();
+    expect(card()).toBeNull();
+
+    textarea.setSelectionRange(6, 6);
+    textarea.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(card()).toBeNull();
+    textarea.setSelectionRange(1, 1);
+    textarea.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(card()).not.toBeNull();
+  });
+
   it('does not show a card for a CHECK_RESULT with no issues', () => {
     const textarea = makeTextarea();
     start();

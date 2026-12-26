@@ -170,6 +170,11 @@ export function renderSuggestionCard(
     card.remove();
   };
   Object.defineProperty(card, 'close', { value: close });
+  /** Closed by the person, not by a newer result. */
+  const dismiss = (): void => {
+    close();
+    handlers.onDismiss?.();
+  };
 
   document.addEventListener(
     'keydown',
@@ -178,7 +183,7 @@ export function renderSuggestionCard(
         controller.abort();
         return;
       }
-      if (event.key === 'Escape') close();
+      if (event.key === 'Escape') dismiss();
     },
     { signal: controller.signal },
   );
@@ -267,7 +272,7 @@ export function renderSuggestionCard(
   const closeButton = makeButton('quill-card-close', '\u00d7');
   closeButton.setAttribute('aria-label', 'Close suggestion');
   closeButton.setAttribute('aria-keyshortcuts', 'Escape');
-  closeButton.addEventListener('click', close);
+  closeButton.addEventListener('click', dismiss);
   header.appendChild(closeButton);
   card.appendChild(header);
 

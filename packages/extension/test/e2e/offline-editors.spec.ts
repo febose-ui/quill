@@ -125,3 +125,27 @@ test("offline, react-input: a fix lands, and underlines sit under the words, als
     await expect.poll(() => modelText(page)).toBe(LINES[1].replace("Thier", "Their"));
   });
 });
+
+for (const ed of EDITORS.filter((e) => ["react-textarea", "react-input", "slate", "draft", "plain-p"].includes(e.name))) {
+  test(`offline, ${ed.name}: a closed card stays closed until an underlined word is clicked`, async ({ fixture }) => {
+    await open(fixture(ed.page), async (page) => {
+      const card = page.locator(".quill-suggestion-card");
+      await expect(card).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(card).toHaveCount(0);
+      await page.keyboard.type(" ok");
+      await page.waitForTimeout(1000);
+      await expect(card).toHaveCount(0);
+
+      const word = await page.evaluate(() => {
+        const lines = [...document.querySelectorAll("[data-quill-underline]")].map((u) => u.getBoundingClientRect());
+        const b = lines.sort((x, y) => x.top - y.top || x.left - y.left)[1]!;
+        return { x: b.left + b.width / 2, y: b.top - 5 };
+      });
+      await page.mouse.click(word.x, word.y);
+      await expect(card.locator(".quill-card-original")).toHaveText(ed.name === "react-input" ? "recieve" : "Thier");
+      await page.keyboard.type("x");
+      await expect(card).toBeVisible();
+    });
+  });
+}

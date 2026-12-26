@@ -28,6 +28,7 @@ import {
 } from './fields';
 import { buildDecorationPlan } from './logic';
 import {
+  getOverlay,
   redraw,
   redrawAll,
   refreshMoved,
@@ -39,6 +40,7 @@ import {
 import {
   acceptReplacement,
   applyReplacement,
+  caretIn,
   repositionSuggestion,
   showSuggestionFor,
   undoReplacement,
@@ -76,6 +78,8 @@ let fieldResizeObserver: ResizeObserver | null = null;
 /** Desktop browser zoom resizes the visual viewport, not always `window`. */
 let visualViewportTarget: VisualViewport | null = null;
 let dismissSuggestion: (() => void) | null = null;
+/** The field whose card the person closed: it stays closed until they click an underlined word. */
+let closedIn: HTMLElement | null = null;
 let layoutTimer: ReturnType<typeof setInterval> | null = null;
 
 /** Dismiss any suggestion card from a previous result / field. */
@@ -83,6 +87,17 @@ function clearSuggestion(): void {
   if (!dismissSuggestion) return;
   dismissSuggestion();
   dismissSuggestion = null;
+}
+
+function showCard(field: HTMLElement, issues: Issue[], index = 0): void {
+  clearSuggestion();
+  if (issues.length === 0) return;
+  dismissSuggestion = showSuggestionFor(field, issues, {
+    currentIndex: index,
+    onDismiss: () => {
+      closedIn = field;
+    },
+  });
 }
 
 function chromeRuntime(): typeof chrome.runtime | null {
@@ -173,6 +188,7 @@ function setActiveField(field: HTMLElement): void {
   clearSuggestion();
   if (activeField) removeOverlay(activeField);
   activeField = field;
+  closedIn = null;
   // Watch for size-only reflows (e.g. a panel opening) that no window resize
   // event would otherwise announce.
   fieldResizeObserver?.disconnect();
@@ -362,9 +378,7 @@ function handleMessage(raw: unknown): void {
 
   if (message.showUnderlines === false) removeOverlay(field);
   else renderPlan(field, buildDecorationPlan(text, message.issues));
-  if (field === activeField && message.issues.length > 0) {
-    dismissSuggestion = showSuggestionFor(field, message.issues);
-  }
+  if (field === activeField && field !== closedIn) showCard(field, message.issues);
 }
 
 /** Settings changed in the popup: refresh what this page and the panel show. */
@@ -389,6 +403,23 @@ function onInput(event: Event): void {
   if (!field) return;
   if (field !== activeField) setActiveField(field);
   else scheduleCheck(field);
+}
+
+/** Open the card of the underlined word that was clicked. */
+function onClick(event: MouseEvent): void {
+  const field = findEditableField(eventTarget(event));
+  if (!field || field !== activeField || !getOverlay(field)) return;
+  const caret = caretIn(field);
+  if (caret === null) return;
+  const issues = issuesByField.get(field) ?? [];
+  const text = readFieldText(field);
+  const index = issues.findIndex(
+    ({ start, end, original }) =>
+      start <= caret && caret <= end && text.slice(start, end) === original,
+  );
+  if (index < 0) return;
+  closedIn = null;
+  showCard(field, issues, index);
 }
 
 function registerField(field: HTMLElement): void {
@@ -442,6 +473,7 @@ export function start(): void {
 
   document.addEventListener('focusin', onFocusIn, true);
   document.addEventListener('input', onInput, true);
+  document.addEventListener('click', onClick, true);
   window.addEventListener('scroll', onViewportChange, true);
   window.addEventListener('resize', onViewportChange);
   // Browser zoom (and mobile pinch zoom) fires `resize` on visualViewport even
@@ -494,6 +526,7 @@ export function stop(): void {
 
   document.removeEventListener('focusin', onFocusIn, true);
   document.removeEventListener('input', onInput, true);
+  document.removeEventListener('click', onClick, true);
   window.removeEventListener('scroll', onViewportChange, true);
   window.removeEventListener('resize', onViewportChange);
   visualViewportTarget?.removeEventListener('resize', onViewportChange);
@@ -532,5 +565,6 @@ export function stop(): void {
   issuesByField.clear();
   knownFields.clear();
   activeField = null;
+  closedIn = null;
   sentText = null;
 }
