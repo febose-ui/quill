@@ -4,22 +4,30 @@
 //
 // Nothing is ever inserted into the page's DOM except Quill's own shadow root;
 // focus and the caret are never moved except when the user accepts a change.
-import type { Category, Suggestion } from "../../shared/contract";
-import type { DocState, PanelCommand, UndoBatch } from "../../shared/messages";
-import { emptyCounts } from "../../shared/messages";
-import { UNDO_ALL_MS, invertEdits, type BatchEdit, movedBy } from "./batch";
-import { addToDictionary, hostOf, type Settings } from "../../shared/settings";
-import { engine } from "../../shared/client";
-import type { ContentContext, ContentController, FieldSessionHandle } from "../context";
-import type { UiRoot } from "../ui/root";
-import type { Offsets } from "../adapters/types";
-import { createAdapter, editableRoot, isLocked } from "../adapters/fields";
-import css from "./inline.css?inline";
-import { Session, type SessionHost } from "./session";
-import { HoverCard } from "./card";
-import { Badge, BADGE_INSET, BADGE_MIN_H, BADGE_MIN_W, BADGE_SIZE } from "./badge";
-import { badgeView, byPosition, contains, countByCategory, dismissKey, feedbackFingerprint, type Box } from "./logic";
-import { deepActiveElement } from "./dom";
+import type { Category, Suggestion } from '../../shared/contract';
+import type { DocState, PanelCommand, UndoBatch } from '../../shared/messages';
+import { emptyCounts } from '../../shared/messages';
+import { UNDO_ALL_MS, invertEdits, type BatchEdit, movedBy } from './batch';
+import { addToDictionary, hostOf, type Settings } from '../../shared/settings';
+import { engine } from '../../shared/client';
+import type { ContentContext, ContentController, FieldSessionHandle } from '../context';
+import type { UiRoot } from '../ui/root';
+import type { Offsets } from '../adapters/types';
+import { createAdapter, editableRoot, isLocked } from '../adapters/fields';
+import css from './inline.css?inline';
+import { Session, type SessionHost } from './session';
+import { HoverCard } from './card';
+import { Badge, BADGE_INSET, BADGE_MIN_H, BADGE_MIN_W, BADGE_SIZE } from './badge';
+import {
+  badgeView,
+  byPosition,
+  contains,
+  countByCategory,
+  dismissKey,
+  feedbackFingerprint,
+  type Box,
+} from './logic';
+import { deepActiveElement } from './dom';
 
 export type InlineController = ContentController & {
   sessionFor(el: Element | null): FieldSessionHandle | null;
@@ -28,13 +36,23 @@ export type InlineController = ContentController & {
 
 /** How long the side panel offers "Undo all" after a batch. */
 
-type Batch = { id: string; s: Session; before: string; after: string; edits: BatchEdit[]; expired: boolean };
+type Batch = {
+  id: string;
+  s: Session;
+  before: string;
+  after: string;
+  edits: BatchEdit[];
+  expired: boolean;
+};
 
-const SIDEBAR_HINT = "Press Alt+Shift+Q to open the Quill sidebar";
+const SIDEBAR_HINT = 'Press Alt+Shift+Q to open the Quill sidebar';
 
 type Snapshot = { dictionary: string; language: string; goals: string; showBadge: boolean };
 const snap = (s: Settings): Snapshot => ({
-  dictionary: JSON.stringify(s.dictionary), language: s.language, goals: JSON.stringify(s.goals), showBadge: s.showBadge,
+  dictionary: JSON.stringify(s.dictionary),
+  language: s.language,
+  goals: JSON.stringify(s.goals),
+  showBadge: s.showBadge,
 });
 
 export function startInline(ctx: ContentContext): InlineController {
@@ -56,7 +74,7 @@ export function startInline(ctx: ContentContext): InlineController {
   const getUi = (): UiRoot => {
     if (ui) return ui;
     ui = ctx.ui;
-    ui.addStyle("inline", css);
+    ui.addStyle('inline', css);
     ui.onMoved(() => {
       // An element moved from under the pointer never gets its mouseleave.
       if (card) card.hovered = false;
@@ -64,24 +82,52 @@ export function startInline(ctx: ContentContext): InlineController {
       relayout();
     });
     card = new HoverCard(ui.floating, {
-      accept: (s, r) => { const o = ownerOfCard(); if (o) void accept(o, s, r); },
-      dismiss: (s) => { const o = ownerOfCard(); if (o) dismiss(o, s); },
-      neverShow: (s) => { const o = ownerOfCard(); if (o) neverShow(o, s); },
-      acceptAll: (category) => { const o = ownerOfCard(); if (o) void runBatch(() => fixAll(o, category)).catch(() => {}); },
-      addToDictionary: (s) => { void addWord(s.original); },
+      accept: (s, r) => {
+        const o = ownerOfCard();
+        if (o) void accept(o, s, r);
+      },
+      dismiss: (s) => {
+        const o = ownerOfCard();
+        if (o) dismiss(o, s);
+      },
+      neverShow: (s) => {
+        const o = ownerOfCard();
+        if (o) neverShow(o, s);
+      },
+      acceptAll: (category) => {
+        const o = ownerOfCard();
+        if (o) void runBatch(() => fixAll(o, category)).catch(() => {});
+      },
+      addToDictionary: (s) => {
+        void addWord(s.original);
+      },
       explain: async (s) => {
         const o = ownerOfCard();
-        const r = await engine({ kind: "explain", body: { text: o?.text ?? "", suggestion: s } });
+        const r = await engine({ kind: 'explain', body: { text: o?.text ?? '', suggestion: s } });
         return r.ok && r.data.explanation ? r.data : null;
       },
       nextFlag: (s) => {
         const o = ownerOfCard();
         if (o) void focusNextFlag(o, s);
       },
+      position: (s) => {
+        const o = ownerOfCard();
+        if (!o) return null;
+        const sorted = [...o.suggestions].sort((a, b) => a.start - b.start || a.end - b.end);
+        const i = sorted.findIndex((x) => x.id === s.id);
+        return i < 0 ? null : { index: i, total: sorted.length };
+      },
       openPanel: () => openPanel(true),
-      hoverChange: (over) => { if (!over) card?.scheduleHide(); schedule(); },
+      hoverChange: (over) => {
+        if (!over) card?.scheduleHide();
+        schedule();
+      },
     });
-    badge = new Badge(ui.floating, () => openPanel(false), () => schedule());
+    badge = new Badge(
+      ui.floating,
+      () => openPanel(false),
+      () => schedule(),
+    );
     return ui;
   };
 
@@ -108,7 +154,10 @@ export function startInline(ctx: ContentContext): InlineController {
   /** A schedule() during a frame: run one more frame afterwards instead of dropping the request. */
   let again = false;
   const schedule = () => {
-    if (inFrame) { again = true; return; }
+    if (inFrame) {
+      again = true;
+      return;
+    }
     if (!raf && !destroyed) raf = requestAnimationFrame(frame);
   };
 
@@ -134,7 +183,8 @@ export function startInline(ctx: ContentContext): InlineController {
     schedule();
   };
 
-  const needsGeometry = (s: Session) => s.suggestions.length > 0 || s === badgeOwner || s === focused;
+  const needsGeometry = (s: Session) =>
+    s.suggestions.length > 0 || s === badgeOwner || s === focused;
 
   function frame() {
     raf = 0;
@@ -172,17 +222,26 @@ export function startInline(ctx: ContentContext): InlineController {
       }
 
       // 5. Hover.
-      if (mouseMoved) { mouseMoved = false; updateHover(); }
+      if (mouseMoved) {
+        mouseMoved = false;
+        updateHover();
+      }
 
       // 6. Writes.
       for (const s of sessions.values()) s.render(origin, highlightFor(s), true);
       renderBadge();
 
       // 7. Side panel.
-      if (publishPending) { publishPending = false; publishActive(); }
+      if (publishPending) {
+        publishPending = false;
+        publishActive();
+      }
     } finally {
       inFrame = false;
-      if (again) { again = false; schedule(); }
+      if (again) {
+        again = false;
+        schedule();
+      }
     }
   }
 
@@ -196,18 +255,34 @@ export function startInline(ctx: ContentContext): InlineController {
     if (!badge) return;
     const s = badgeOwner;
     const g = s?.geo;
-    if (!s || !g || !g.visible || !ctx.settings.showBadge || g.fr.width < BADGE_MIN_W || g.fr.height < BADGE_MIN_H) {
+    if (
+      !s ||
+      !g ||
+      !g.visible ||
+      !ctx.settings.showBadge ||
+      g.fr.width < BADGE_MIN_W ||
+      g.fr.height < BADGE_MIN_H
+    ) {
       badge.render(null, null);
       return;
     }
     const fr = g.fr;
     const x = fr.right - BADGE_INSET - BADGE_SIZE;
-    const y = fr.height >= BADGE_SIZE + 2 * BADGE_INSET ? fr.bottom - BADGE_INSET - BADGE_SIZE : fr.top + (fr.height - BADGE_SIZE) / 2;
+    const y =
+      fr.height >= BADGE_SIZE + 2 * BADGE_INSET
+        ? fr.bottom - BADGE_INSET - BADGE_SIZE
+        : fr.top + (fr.height - BADGE_SIZE) / 2;
     // Hidden when its corner is scrolled out of a scroll container.
-    if (g.outer && !contains(g.outer, x + BADGE_SIZE / 2, y + BADGE_SIZE / 2)) { badge.render(null, null); return; }
+    if (g.outer && !contains(g.outer, x + BADGE_SIZE / 2, y + BADGE_SIZE / 2)) {
+      badge.render(null, null);
+      return;
+    }
     const ox = s.fixed ? 0 : origin.x;
     const oy = s.fixed ? 0 : origin.y;
-    badge.render({ x: x - ox, y: y - oy, fixed: s.fixed }, badgeView(s.status, s.suggestions, s.checked, s.error));
+    badge.render(
+      { x: x - ox, y: y - oy, fixed: s.fixed },
+      badgeView(s.status, s.suggestions, s.checked, s.error),
+    );
   }
 
   // ---------------------------------------------------------------- hover card
@@ -216,18 +291,25 @@ export function startInline(ctx: ContentContext): InlineController {
     let best: { s: Session; sug: Suggestion; box: Box } | null = null;
     for (const s of sessions.values()) {
       const h = s.hit(x, y);
-      if (h && (!best || h.item.end - h.item.start < best.sug.end - best.sug.start)) best = { s, sug: h.item, box: h.rect };
+      if (h && (!best || h.item.end - h.item.start < best.sug.end - best.sug.start))
+        best = { s, sug: h.item, box: h.rect };
     }
     return best;
   }
 
   function clearShowTimer() {
-    if (showTimer) { clearTimeout(showTimer); showTimer = null; }
+    if (showTimer) {
+      clearTimeout(showTimer);
+      showTimer = null;
+    }
   }
 
   function updateHover() {
     if (!card) return;
-    if (card.hovered || badge?.hovered) { card.cancelHide(); return; }
+    if (card.hovered || badge?.hovered) {
+      card.cancelHide();
+      return;
+    }
     const hit = mouse.x < 0 ? null : hitAt(mouse.x, mouse.y);
     if (hit) {
       card.cancelHide();
@@ -237,15 +319,22 @@ export function startInline(ctx: ContentContext): InlineController {
       clearShowTimer();
       if (card.visible && card.isFor(hit.s.id, hit.sug)) return;
       const target = hit;
-      showTimer = setTimeout(() => {
-        showTimer = null;
-        // Still over the same suggestion (later moves inside it replace `hover`
-        // with a fresh hit, so compare by identity of session + suggestion id).
-        const cur = hover;
-        if (cur && cur.s === target.s && cur.sug.id === target.sug.id && !cur.s.destroyed) openCard(cur, false);
-      }, card.visible ? 90 : 150);
+      showTimer = setTimeout(
+        () => {
+          showTimer = null;
+          // Still over the same suggestion (later moves inside it replace `hover`
+          // with a fresh hit, so compare by identity of session + suggestion id).
+          const cur = hover;
+          if (cur && cur.s === target.s && cur.sug.id === target.sug.id && !cur.s.destroyed)
+            openCard(cur, false);
+        },
+        card.visible ? 90 : 150,
+      );
     } else {
-      if (hover) { hover = null; clearShowTimer(); }
+      if (hover) {
+        hover = null;
+        clearShowTimer();
+      }
       if (card.visible) card.scheduleHide();
     }
   }
@@ -261,7 +350,10 @@ export function startInline(ctx: ContentContext): InlineController {
   function hideCard() {
     clearShowTimer();
     hover = null;
-    if (card?.visible) { card.hide(); schedule(); }
+    if (card?.visible) {
+      card.hide();
+      schedule();
+    }
   }
 
   /**
@@ -273,13 +365,20 @@ export function startInline(ctx: ContentContext): InlineController {
     if (sorted.length === 0) return;
     const i = sorted.findIndex((x) => x.id === cur.id);
     const next = sorted[(i < 0 ? 0 : i + 1) % sorted.length];
-    if (!next || next.id === cur.id) { s.flash(cur.id); return; }
+    if (!next || next.id === cur.id) {
+      s.flash(cur.id);
+      return;
+    }
     await focusSuggestion(s, next);
     const rs = s.adapter.rangeRects(next.start, next.end);
     if (rs.length) {
       const r0 = rs[0];
       openCard(
-        { s, sug: next, box: { x: r0.left, y: r0.top, w: r0.right - r0.left, h: r0.bottom - r0.top } },
+        {
+          s,
+          sug: next,
+          box: { x: r0.left, y: r0.top, w: r0.right - r0.left, h: r0.bottom - r0.top },
+        },
         true,
       );
     }
@@ -288,21 +387,23 @@ export function startInline(ctx: ContentContext): InlineController {
   // ---------------------------------------------------------------- actions
 
   const stat = (
-    type: "accepted" | "dismissed",
+    type: 'accepted' | 'dismissed',
     category: Category,
     sug?: { original: string; title: string },
     mute = false,
   ) => {
     void engine({
-      kind: "statsEvent",
+      kind: 'statsEvent',
       body: {
         type,
         category,
-        ...(sug ? {
-          fingerprint: feedbackFingerprint(sug),
-          original: sug.original,
-          title: sug.title,
-        } : {}),
+        ...(sug
+          ? {
+              fingerprint: feedbackFingerprint(sug),
+              original: sug.original,
+              title: sug.title,
+            }
+          : {}),
         ...(mute ? { mute: true } : {}),
       },
     });
@@ -312,17 +413,22 @@ export function startInline(ctx: ContentContext): InlineController {
     hideCard();
     s.sync();
     const cur = s.find(sug.id) ?? sug;
-    if (s.text.slice(cur.start, cur.end) !== cur.original) { s.checkNow(); return false; }
+    if (s.text.slice(cur.start, cur.end) !== cur.original) {
+      s.checkNow();
+      return false;
+    }
     markActive(s);
     s.remove(cur.id);
     let ok = false;
     try {
       ok = await s.adapter.replaceRange(cur.start, cur.end, replacement);
-    } catch { ok = false; }
+    } catch {
+      ok = false;
+    }
     if (destroyed || s.destroyed) return ok;
     const changed = s.sync();
     if (!changed) s.checkNow(); // nothing happened: bring the suggestion back
-    if (ok) stat("accepted", cur.category, cur);
+    if (ok) stat('accepted', cur.category, cur);
     schedule();
     return ok;
   }
@@ -331,7 +437,7 @@ export function startInline(ctx: ContentContext): InlineController {
     hideCard();
     s.dismissed.add(dismissKey(sug));
     s.refilter();
-    stat("dismissed", sug.category, sug, mute);
+    stat('dismissed', sug.category, sug, mute);
     schedule();
   }
 
@@ -345,7 +451,8 @@ export function startInline(ctx: ContentContext): InlineController {
     const w = word.trim();
     if (!w) return;
     const lw = w.toLowerCase();
-    for (const s of sessions.values()) s.setSuggestions(s.suggestions.filter((x) => x.original.trim().toLowerCase() !== lw));
+    for (const s of sessions.values())
+      s.setSuggestions(s.suggestions.filter((x) => x.original.trim().toLowerCase() !== lw));
     schedule();
     await addToDictionary(w);
   }
@@ -381,7 +488,11 @@ export function startInline(ctx: ContentContext): InlineController {
 
   function markActive(s: Session) {
     s.lastUsed = Date.now();
-    if (active !== s) { active = s; publishPending = true; schedule(); }
+    if (active !== s) {
+      active = s;
+      publishPending = true;
+      schedule();
+    }
   }
 
   function dropSession(s: Session) {
@@ -401,7 +512,8 @@ export function startInline(ctx: ContentContext): InlineController {
     schedule();
   }
 
-  const isOurs = (path: EventTarget[]) => path.some((n) => n instanceof HTMLElement && n.tagName === "QUILL-ROOT");
+  const isOurs = (path: EventTarget[]) =>
+    path.some((n) => n instanceof HTMLElement && n.tagName === 'QUILL-ROOT');
 
   function targetOf(e: Event): Element | null {
     const path = e.composedPath();
@@ -419,121 +531,183 @@ export function startInline(ctx: ContentContext): InlineController {
   // ---------------------------------------------------------------- DOM listeners
 
   const offs: Array<() => void> = [];
-  const on = (t: EventTarget, type: string, fn: (e: Event) => void, opts?: AddEventListenerOptions | boolean) => {
+  const on = (
+    t: EventTarget,
+    type: string,
+    fn: (e: Event) => void,
+    opts?: AddEventListenerOptions | boolean,
+  ) => {
     t.addEventListener(type, fn, opts);
     offs.push(() => t.removeEventListener(type, fn, opts));
   };
 
-  on(document, "focusin", (e) => {
-    const root = fieldFor(e);
-    if (!root) return;
-    const s = ensure(root);
-    focused = s;
-    markActive(s);
-    geoPending = true;
-    schedule();
-  }, true);
-
-  on(document, "focusout", () => {
-    setTimeout(() => {
-      if (destroyed || !focused) return;
-      const a = deepActiveElement();
-      if (a && (a === focused.el || focused.el.contains(a))) return;
-      focused = null;
+  on(
+    document,
+    'focusin',
+    (e) => {
+      const root = fieldFor(e);
+      if (!root) return;
+      const s = ensure(root);
+      focused = s;
+      markActive(s);
+      geoPending = true;
       schedule();
-    }, 0);
-  }, true);
+    },
+    true,
+  );
 
-  on(document, "pointerdown", (e) => {
-    const path = e.composedPath();
-    if (isOurs(path)) return;
-    if (card?.visible) hideCard();
-    const root = fieldFor(e);
-    if (root) ensure(root);
-  }, true);
+  on(
+    document,
+    'focusout',
+    () => {
+      setTimeout(() => {
+        if (destroyed || !focused) return;
+        const a = deepActiveElement();
+        if (a && (a === focused.el || focused.el.contains(a))) return;
+        focused = null;
+        schedule();
+      }, 0);
+    },
+    true,
+  );
 
-  on(document, "input", (e) => {
-    const root = fieldFor(e);
-    if (!root) return;
-    const s = ensure(root);
-    dirty.add(s);
-    if (!focused) focused = s;
-    markActive(s);
-    if (card?.ownerId === s.id) hideCard();
-    schedule();
-  }, true);
+  on(
+    document,
+    'pointerdown',
+    (e) => {
+      const path = e.composedPath();
+      if (isOurs(path)) return;
+      if (card?.visible) hideCard();
+      const root = fieldFor(e);
+      if (root) ensure(root);
+    },
+    true,
+  );
+
+  on(
+    document,
+    'input',
+    (e) => {
+      const root = fieldFor(e);
+      if (!root) return;
+      const s = ensure(root);
+      dirty.add(s);
+      if (!focused) focused = s;
+      markActive(s);
+      if (card?.ownerId === s.id) hideCard();
+      schedule();
+    },
+    true,
+  );
 
   // Clicking an underlined word (caret lands inside it) opens its card.
-  on(document, "click", (e) => {
-    const me = e as MouseEvent;
-    if (me.button !== 0 || me.detail > 1) return;
-    const root = fieldFor(e);
-    const s = root ? sessions.get(root) : undefined;
-    if (!s || !s.suggestions.length) return;
-    s.readGeometry();
-    const hit = s.hit(me.clientX, me.clientY);
-    if (!hit) return;
-    const sel = s.adapter.getSelection();
-    if (sel && sel.start === sel.end && sel.start >= hit.item.start && sel.start <= hit.item.end) {
-      hover = { s, sug: hit.item, box: hit.rect };
-      clearShowTimer();
-      openCard(hover, true);
-    }
-  }, true);
+  on(
+    document,
+    'click',
+    (e) => {
+      const me = e as MouseEvent;
+      if (me.button !== 0 || me.detail > 1) return;
+      const root = fieldFor(e);
+      const s = root ? sessions.get(root) : undefined;
+      if (!s || !s.suggestions.length) return;
+      s.readGeometry();
+      const hit = s.hit(me.clientX, me.clientY);
+      if (!hit) return;
+      const sel = s.adapter.getSelection();
+      if (
+        sel &&
+        sel.start === sel.end &&
+        sel.start >= hit.item.start &&
+        sel.start <= hit.item.end
+      ) {
+        hover = { s, sug: hit.item, box: hit.rect };
+        clearShowTimer();
+        openCard(hover, true);
+      }
+    },
+    true,
+  );
 
-  on(document, "keydown", (e) => {
-    const k = e as KeyboardEvent;
-    if (k.key === "Escape" && card?.visible) {
-      // Task 7: Esc dismisses the suggestion (and closes the card), rather than
-      // merely hiding it so it pops straight back on the next hover.
-      const s = card.suggestion;
-      const o = ownerOfCard();
-      if (s && o) dismiss(o, s);
-      else hideCard();
-      k.preventDefault();
-      k.stopPropagation();
-    }
-  }, true);
+  on(
+    document,
+    'keydown',
+    (e) => {
+      const k = e as KeyboardEvent;
+      if (k.key === 'Escape' && card?.visible) {
+        // Task 7: Esc dismisses the suggestion (and closes the card), rather than
+        // merely hiding it so it pops straight back on the next hover.
+        const s = card.suggestion;
+        const o = ownerOfCard();
+        if (s && o) dismiss(o, s);
+        else hideCard();
+        k.preventDefault();
+        k.stopPropagation();
+      }
+    },
+    true,
+  );
 
-  on(document, "selectionchange", () => {
+  on(document, 'selectionchange', () => {
     if (!focused) return;
     selPending = true;
     schedule();
   });
 
-  on(document, "mousemove", (e) => {
-    const me = e as MouseEvent;
-    mouse.x = me.clientX;
-    mouse.y = me.clientY;
-    if (!hover && !card?.visible) {
-      let any = false;
-      for (const s of sessions.values()) if (s.suggestions.length) { any = true; break; }
-      if (!any) return;
-    }
-    mouseMoved = true;
-    schedule();
-  }, { capture: true, passive: true });
+  on(
+    document,
+    'mousemove',
+    (e) => {
+      const me = e as MouseEvent;
+      mouse.x = me.clientX;
+      mouse.y = me.clientY;
+      if (!hover && !card?.visible) {
+        let any = false;
+        for (const s of sessions.values())
+          if (s.suggestions.length) {
+            any = true;
+            break;
+          }
+        if (!any) return;
+      }
+      mouseMoved = true;
+      schedule();
+    },
+    { capture: true, passive: true },
+  );
 
-  on(document.documentElement, "mouseleave", () => {
-    mouse.x = mouse.y = -1;
-    mouseMoved = true;
-    schedule();
-  }, { passive: true });
+  on(
+    document.documentElement,
+    'mouseleave',
+    () => {
+      mouse.x = mouse.y = -1;
+      mouseMoved = true;
+      schedule();
+    },
+    { passive: true },
+  );
 
-  on(window, "scroll", (e) => {
-    geoPending = true;
-    if (card?.visible && !(card.el.contains(e.composedPath()[0] as Node))) hideCard();
-    schedule();
-  }, { capture: true, passive: true });
+  on(
+    window,
+    'scroll',
+    (e) => {
+      geoPending = true;
+      if (card?.visible && !card.el.contains(e.composedPath()[0] as Node)) hideCard();
+      schedule();
+    },
+    { capture: true, passive: true },
+  );
 
   const relayout = () => {
-    for (const s of sessions.values()) { s.refreshStructure(); s.invalidateGeometry(); }
+    for (const s of sessions.values()) {
+      s.refreshStructure();
+      s.invalidateGeometry();
+    }
     geoPending = true;
     if (card?.visible) hideCard();
     schedule();
   };
-  on(window, "resize", relayout, { passive: true });
-  if (document.fonts) on(document.fonts, "loadingdone", relayout);
+  on(window, 'resize', relayout, { passive: true });
+  if (document.fonts) on(document.fonts, 'loadingdone', relayout);
 
   function adoptFocusedField() {
     const root = editableRoot(deepActiveElement());
@@ -553,7 +727,8 @@ export function startInline(ctx: ContentContext): InlineController {
     if (!sessions.size) return;
     ticks++;
     for (const s of sessions.values()) {
-      if (s.adapter.kind !== "contenteditable" && (s.el as HTMLTextAreaElement).value !== s.text) dirty.add(s);
+      if (s.adapter.kind !== 'contenteditable' && (s.el as HTMLTextAreaElement).value !== s.text)
+        dirty.add(s);
       if (ticks % 3 === 0 && needsGeometry(s)) s.refreshStructure();
     }
     ui?.place();
@@ -561,9 +736,9 @@ export function startInline(ctx: ContentContext): InlineController {
   }, 1000);
   offs.push(() => clearInterval(timer));
   // Sooner than the next tick where there is a hint: a toolbar click, the end of a transition.
-  on(document, "click", () => setTimeout(verify, 50), { capture: true, passive: true });
-  on(document, "transitionend", verify, { capture: true, passive: true });
-  on(document, "animationend", verify, { capture: true, passive: true });
+  on(document, 'click', () => setTimeout(verify, 50), { capture: true, passive: true });
+  on(document, 'transitionend', verify, { capture: true, passive: true });
+  on(document, 'animationend', verify, { capture: true, passive: true });
 
   // The content script may load after the user already focused a field.
   adoptFocusedField();
@@ -574,7 +749,7 @@ export function startInline(ctx: ContentContext): InlineController {
     const status = s.status;
     return {
       fieldId: s.id,
-      mode: "field",
+      mode: 'field',
       url: location.href,
       host: location.hostname || hostOf(document.referrer),
       title: document.title,
@@ -588,7 +763,12 @@ export function startInline(ctx: ContentContext): InlineController {
       categoryScores: s.full?.categoryScores ?? null,
       status,
       undoBatch: undoOffer(s),
-      error: status === "offline" ? "Quill engine is not running." : status === "error" ? (s.error ?? undefined) : undefined,
+      error:
+        status === 'offline'
+          ? 'Quill engine is not running.'
+          : status === 'error'
+            ? (s.error ?? undefined)
+            : undefined,
       updatedAt: Date.now(),
     };
   }
@@ -609,11 +789,14 @@ export function startInline(ctx: ContentContext): InlineController {
     const a = liveActive();
     const x = a?.find(id);
     if (a && x) return { s: a, sug: x };
-    for (const s of sessions.values()) { const f = s.find(id); if (f) return { s, sug: f }; }
+    for (const s of sessions.values()) {
+      const f = s.find(id);
+      if (f) return { s, sug: f };
+    }
     return null;
   }
 
-  const gone = () => Promise.reject(new Error("That suggestion is no longer available."));
+  const gone = () => Promise.reject(new Error('That suggestion is no longer available.'));
 
   function currentSelection(s: Session): Offsets {
     const len = s.text.length;
@@ -634,11 +817,11 @@ export function startInline(ctx: ContentContext): InlineController {
     if (batchTimer) clearTimeout(batchTimer);
     batchTimer = b
       ? setTimeout(() => {
-        batchTimer = null;
-        b.expired = true;
-        publishPending = true;
-        schedule();
-      }, UNDO_ALL_MS)
+          batchTimer = null;
+          b.expired = true;
+          publishPending = true;
+          schedule();
+        }, UNDO_ALL_MS)
       : null;
     publishPending = true;
     schedule();
@@ -647,12 +830,16 @@ export function startInline(ctx: ContentContext): InlineController {
   /** A batch moves the selection from word to word; put it back where the writer was. */
   function returnTo(s: Session, was: Offsets | null, edits: readonly BatchEdit[]) {
     if (!was || !edits.length) return;
-    try { s.adapter.select(movedBy(was.start, edits), movedBy(was.end, edits)); } catch { /* the editor rebuilt itself */ }
+    try {
+      s.adapter.select(movedBy(was.start, edits), movedBy(was.end, edits));
+    } catch {
+      /* the editor rebuilt itself */
+    }
   }
 
   /** One batch at a time: two interleaved ones would each edit text the other has moved. */
   async function runBatch<T>(fn: () => Promise<T>): Promise<T> {
-    if (batchRunning) throw new Error("Quill is still changing this text. Try again in a moment.");
+    if (batchRunning) throw new Error('Quill is still changing this text. Try again in a moment.');
     batchRunning = true;
     try {
       return await fn();
@@ -663,13 +850,21 @@ export function startInline(ctx: ContentContext): InlineController {
 
   async function undoFixAll(batchId: string): Promise<{ undone: number }> {
     const b = lastBatch;
-    if (!b || b.id !== batchId || b.expired) throw new Error("That can no longer be undone here. Press Ctrl/Cmd+Z in the text box instead.");
+    if (!b || b.id !== batchId || b.expired)
+      throw new Error(
+        'That can no longer be undone here. Press Ctrl/Cmd+Z in the text box instead.',
+      );
     const { s } = b;
-    if (s.destroyed || !s.el.isConnected) { setBatch(null); throw new Error("That text box is no longer on the page."); }
+    if (s.destroyed || !s.el.isConnected) {
+      setBatch(null);
+      throw new Error('That text box is no longer on the page.');
+    }
     hideCard();
     const text = s.adapter.read();
     if (text !== b.after && text !== b.before) {
-      throw new Error("The text changed since Fix all, so nothing was undone. Press Ctrl/Cmd+Z in the text box instead.");
+      throw new Error(
+        'The text changed since Fix all, so nothing was undone. Press Ctrl/Cmd+Z in the text box instead.',
+      );
     }
     if (text === b.after) {
       const was = s.adapter.getSelection() ?? s.lastSelection;
@@ -678,17 +873,21 @@ export function startInline(ctx: ContentContext): InlineController {
         if (destroyed || s.destroyed) break;
         const now = s.adapter.read();
         if (now.slice(e.start, e.end) !== e.original) break;
-        if (!(await s.adapter.replaceRange(e.start, e.end, e.replacement).catch(() => false))) break;
+        if (!(await s.adapter.replaceRange(e.start, e.end, e.replacement).catch(() => false)))
+          break;
       }
       if (!destroyed && !s.destroyed && s.adapter.read() === b.before) returnTo(s, was, undo);
     }
-    if (destroyed || s.destroyed) throw new Error("That text box is no longer on the page.");
+    if (destroyed || s.destroyed) throw new Error('That text box is no longer on the page.');
     const restored = s.adapter.read() === b.before;
     setBatch(null);
     s.sync();
     s.checkNow();
     markActive(s);
-    if (!restored) throw new Error("Quill couldn’t undo every fix. Press Ctrl/Cmd+Z in the text box to undo the rest.");
+    if (!restored)
+      throw new Error(
+        'Quill couldn’t undo every fix. Press Ctrl/Cmd+Z in the text box to undo the rest.',
+      );
     return { undone: b.edits.length };
   }
 
@@ -699,7 +898,9 @@ export function startInline(ctx: ContentContext): InlineController {
     const was = s.adapter.getSelection() ?? s.lastSelection;
     let expected = before;
     const edits: BatchEdit[] = [];
-    const list = s.suggestions.filter((x) => x.category === category && x.replacements.length > 0).sort((a, b) => b.start - a.start);
+    const list = s.suggestions
+      .filter((x) => x.category === category && x.replacements.length > 0)
+      .sort((a, b) => b.start - a.start);
     let applied = 0;
     let limit = Infinity;
     for (const x of list) {
@@ -708,20 +909,34 @@ export function startInline(ctx: ContentContext): InlineController {
       const text = s.adapter.read();
       if (text.slice(x.start, x.end) !== x.original) continue;
       let ok = false;
-      try { ok = await s.adapter.replaceRange(x.start, x.end, x.replacements[0]); } catch { ok = false; }
+      try {
+        ok = await s.adapter.replaceRange(x.start, x.end, x.replacements[0]);
+      } catch {
+        ok = false;
+      }
       if (!ok) continue; // the suggestion stays: the text still has the mistake
       s.remove(x.id);
       applied++;
       limit = x.start;
-      edits.push({ start: x.start, end: x.end, original: x.original, replacement: x.replacements[0] });
+      edits.push({
+        start: x.start,
+        end: x.end,
+        original: x.original,
+        replacement: x.replacements[0],
+      });
       expected = expected.slice(0, x.start) + x.replacements[0] + expected.slice(x.end);
-      stat("accepted", x.category);
+      stat('accepted', x.category);
     }
     if (!s.destroyed) {
       if (!s.sync()) s.checkNow();
       if (s.text === expected) returnTo(s, was, edits);
       // Offer the undo only when the field holds exactly the text this batch produced.
-      if (applied) setBatch(s.text === expected ? { id: `b${++batchCounter}`, s, before, after: expected, edits, expired: false } : null);
+      if (applied)
+        setBatch(
+          s.text === expected
+            ? { id: `b${++batchCounter}`, s, before, after: expected, edits, expired: false }
+            : null,
+        );
     }
     markActive(s);
     schedule();
@@ -734,73 +949,87 @@ export function startInline(ctx: ContentContext): InlineController {
     const el = s.el;
     const vh = window.innerHeight;
     const fr = el.getBoundingClientRect();
-    if (fr.bottom < 0 || fr.top > vh) el.scrollIntoView({ block: fr.height > vh * 0.8 ? "start" : "center", inline: "nearest" });
+    if (fr.bottom < 0 || fr.top > vh)
+      el.scrollIntoView({ block: fr.height > vh * 0.8 ? 'start' : 'center', inline: 'nearest' });
     s.sync();
     const cur = s.find(sug.id) ?? sug;
     let rs = s.adapter.rangeRects(cur.start, cur.end);
     if (rs.length) {
       const f = el.getBoundingClientRect();
-      const top = f.top + el.clientTop, left = f.left + el.clientLeft;
+      const top = f.top + el.clientTop,
+        left = f.left + el.clientLeft;
       const r0 = rs[0];
-      if (el.scrollHeight > el.clientHeight + 1 && (r0.top < top || r0.bottom > top + el.clientHeight)) {
+      if (
+        el.scrollHeight > el.clientHeight + 1 &&
+        (r0.top < top || r0.bottom > top + el.clientHeight)
+      ) {
         const next = el.scrollTop + r0.top - top - el.clientHeight / 3;
         // Within a line of the start, go all the way: a few px of scroll only clips the first line.
         el.scrollTop = next < r0.height ? 0 : next;
       }
-      if (el.scrollWidth > el.clientWidth + 1 && (r0.left < left || r0.right > left + el.clientWidth)) {
+      if (
+        el.scrollWidth > el.clientWidth + 1 &&
+        (r0.left < left || r0.right > left + el.clientWidth)
+      ) {
         el.scrollLeft += r0.left - left - el.clientWidth / 3;
       }
       rs = s.adapter.rangeRects(cur.start, cur.end);
       const r1 = rs[0];
-      if (r1 && (r1.top < 0 || r1.bottom > vh)) window.scrollBy({ top: r1.top - vh / 3, behavior: "instant" as ScrollBehavior });
+      if (r1 && (r1.top < 0 || r1.bottom > vh))
+        window.scrollBy({ top: r1.top - vh / 3, behavior: 'instant' as ScrollBehavior });
     }
     s.adapter.select(cur.start, cur.end);
     focused = s;
     geoPending = true;
     schedule();
-    requestAnimationFrame(() => requestAnimationFrame(() => { if (!s.destroyed) s.flash(cur.id); }));
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        if (!s.destroyed) s.flash(cur.id);
+      }),
+    );
     return { ok: true };
   }
 
   function handleCommand(cmd: PanelCommand): Promise<unknown> | undefined {
     switch (cmd.kind) {
-      case "apply": {
+      case 'apply': {
         const f = findSuggestion(cmd.suggestionId);
         if (!f) return gone();
         const r = f.sug.replacements[cmd.replacementIndex ?? 0];
-        if (r === undefined) return Promise.reject(new Error("This suggestion has no replacement."));
+        if (r === undefined)
+          return Promise.reject(new Error('This suggestion has no replacement.'));
         return accept(f.s, f.sug, r).then((applied) => ({ applied }));
       }
-      case "dismiss": {
+      case 'dismiss': {
         const f = findSuggestion(cmd.suggestionId);
         if (!f) return gone();
         dismiss(f.s, f.sug, cmd.mute === true);
         return Promise.resolve({ ok: true });
       }
-      case "addToDictionary": {
+      case 'addToDictionary': {
         return addWord(cmd.word).then(() => ({ ok: true }));
       }
-      case "fixAll": {
+      case 'fixAll': {
         const s = liveActive();
         if (!s) return undefined;
         return runBatch(() => fixAll(s, cmd.category));
       }
-      case "undoFixAll":
+      case 'undoFixAll':
         // Broadcasts reach every frame: stay silent unless the batch is ours.
         if (!lastBatch) return undefined;
         return runBatch(() => undoFixAll(cmd.batchId));
-      case "focus": {
+      case 'focus': {
         const f = findSuggestion(cmd.suggestionId);
         if (!f) return gone();
         return focusSuggestion(f.s, f.sug);
       }
-      case "recheck": {
+      case 'recheck': {
         const s = liveActive();
         if (!s) return undefined;
         s.recheck();
         return Promise.resolve({ ok: true });
       }
-      case "insertText": {
+      case 'insertText': {
         const s = liveActive();
         if (!s) return undefined;
         const sel = currentSelection(s);
@@ -810,12 +1039,16 @@ export function startInline(ctx: ContentContext): InlineController {
           return { ok };
         });
       }
-      case "getSelectionText": {
+      case 'getSelectionText': {
         const s = liveActive();
         if (!s) return undefined;
         s.sync();
         const sel = currentSelection(s);
-        return Promise.resolve({ text: s.text.slice(sel.start, sel.end), start: sel.start, end: sel.end });
+        return Promise.resolve({
+          text: s.text.slice(sel.start, sel.end),
+          start: sel.start,
+          end: sel.end,
+        });
       }
     }
     return undefined;
@@ -838,7 +1071,8 @@ export function startInline(ctx: ContentContext): InlineController {
       const recheck = dictChanged || next.language !== prev.language || next.goals !== prev.goals;
       prev = next;
       if (dictChanged) for (const x of sessions.values()) x.refilter();
-      if (recheck) for (const x of sessions.values()) if (x.el.isConnected && x.hasText) x.checkNow();
+      if (recheck)
+        for (const x of sessions.values()) if (x.el.isConnected && x.hasText) x.checkNow();
       geoPending = true;
       schedule();
     },
