@@ -47,6 +47,17 @@ plus the side panel and popup with the engine down. It found, and this fixes:
 Not covered: the count badges, which are white on the category colour, were not
 measured. No screen reader was used.
 
+### Side panel: layout, keyboard, engine restarts
+
+- At normal panel widths the labels in the suggestion toolbar were cut off and
+  scores sat under their bars. `panel-layout.spec.ts` checks 300 to 520 px.
+- Accepting with the keyboard, or "Fix all", could drop focus to the top of the
+  page. It now moves to the next card, or to the tab when none are left
+  (`useKeepFocus`, `panel-keyboard.spec.ts`).
+- Engine stopped and restarted under an open panel: suggestions stay until the
+  next check, then the offline card shows; it recovered by itself within 13
+  seconds of the restart. Nothing needed changing.
+
 ## 2026-11-20 — bug hunt: synonyms flake root-caused; suites green
 
 Baseline gate on a clean tree (main `cf3f802`): `pnpm check` **77 files /

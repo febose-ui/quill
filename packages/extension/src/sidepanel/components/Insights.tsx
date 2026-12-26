@@ -26,10 +26,10 @@ export function CategoryScores({ scores }: { scores: Record<string, number> | nu
             <div key={c} class="sp-perf-cell" data-category={c}>
               <span class="sp-dot" aria-hidden="true" style={{ "--cat": CATEGORY_META[c].color }} />
               <span class="sp-perf-label">{CATEGORY_META[c].label}</span>
+              <span class="sp-perf-value">{v}</span>
               <span class="sp-meter" role="meter" aria-valuemin={0} aria-valuemax={99} aria-valuenow={v} aria-label={`${CATEGORY_META[c].label} score`}>
                 <span class="sp-meter-fill" style={{ width: `${v}%`, background: color }} />
               </span>
-              <span class="sp-perf-value">{v}</span>
             </div>
           );
         })}

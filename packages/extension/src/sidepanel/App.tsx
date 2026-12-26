@@ -3,7 +3,7 @@ import type { PanelCommand } from "../shared/messages";
 import { hostOf, isSiteEnabled, updateSettings } from "../shared/settings";
 import { DEFAULT_ENGINE_URL } from "../shared/contract";
 import type { CommandOutcome, PanelConnection } from "./connection";
-import { useConnection, useEngineHealth, useSettings, useWeekly } from "./hooks";
+import { useConnection, useEngineHealth, useSettings, useWeekly, useKeepFocus } from "./hooks";
 import { Header } from "./components/Header";
 import { Suggestions } from "./components/Suggestions";
 import { AiWritingCard, CategoryScores, GoalsEditor, OriginalityCard, TextStats, TonePanel } from "./components/Insights";
@@ -55,6 +55,7 @@ export function App({ connection, weeklyIntervalMs, healthPollMs }: AppProps) {
   useEffect(() => () => { clearTimeout(toastTimer.current); clearTimeout(noticeTimer.current); }, []);
 
   // The engine came back (a check succeeded): refresh what depends on it.
+  useKeepFocus();
   const status = state?.status;
   useEffect(() => {
     if (status === "ok" && health !== "ok") void checkHealth();
