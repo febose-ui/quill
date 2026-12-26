@@ -51,7 +51,3 @@ code { font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 .q-footnote { margin: 0; font-size: 11.5px; }
 
 @keyframes q-spin { to { transform: rotate(360deg); } }
-
-/* Dark accent is bright: dark text on primary buttons keeps contrast. */
-:root[data-theme="dark"] .q-btn-primary { color: #0c2419; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .q-btn-primary { color: #0c2419; } }

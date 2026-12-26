@@ -106,7 +106,8 @@ export function App({ connection, weeklyIntervalMs, healthPollMs }: AppProps) {
     <div class="sp-app">
       <Header host={host} score={disabled || offline ? null : state?.score ?? null} busy={busy} />
       {state?.mode === "gdocs" && !disabled && <GdocsBanner source={state.source} onRefresh={() => send({ kind: "recheck" })} busy={busy} />}
-      <nav class="sp-tabs" role="tablist" aria-label="Quill side panel">
+      <nav aria-label="Quill side panel">
+      <div class="sp-tabs" role="tablist" aria-label="Quill side panel">
         <button type="button" role="tab" id="sp-tab-s" aria-controls="sp-panel-s" aria-selected={tab === "suggestions"} tabIndex={tab === "suggestions" ? 0 : -1}
           class="sp-tab" onClick={() => setTab("suggestions")} onKeyDown={(e) => { if (e.key === "ArrowRight") { setTab("insights"); document.getElementById("sp-tab-i")?.focus(); } }}>
           Suggestions{nSuggestions > 0 && !disabled && !offline && <span class="sp-tab-count">{nSuggestions}</span>}
@@ -116,6 +117,7 @@ export function App({ connection, weeklyIntervalMs, healthPollMs }: AppProps) {
           Insights
         </button>
         <span class="sp-tab-ink" data-tab={tab} aria-hidden="true" />
+      </div>
       </nav>
       <main class="sp-main">
         <div role="tabpanel" id="sp-panel-s" aria-labelledby="sp-tab-s" hidden={tab !== "suggestions"} class="sp-panel">

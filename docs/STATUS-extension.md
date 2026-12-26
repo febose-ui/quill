@@ -30,6 +30,23 @@ Branch `quill/8h-loop-20261225`, base `9db631c`.
 the real engine: 184 passed, 81 skipped, 10 failed. All 10 are rewrite and reply
 tests that need the model proxy, and the same 10 failed on the base commit.
 
+### Accessibility
+
+`test/e2e/a11y.spec.ts` scans the side panel, popup, settings, suggestion card
+and rewrite panel with axe-core (WCAG A/AA and best practice), light and dark,
+plus the side panel and popup with the engine down. It found, and this fixes:
+
+- small grey text, filled buttons and score numbers below 4.5:1. Filled buttons
+  now use `--q-primary` and `--q-on-primary`; inside web pages, dark mode had
+  white text on bright green. Scores are plain text; the bar or ring keeps the
+  colour;
+- suggestion and snippet lists marked up wrongly, no main heading in the side
+  panel or settings, an empty readability meter, and start commands in the side
+  panel that could only be scrolled with a mouse (they now wrap).
+
+Not covered: the count badges, which are white on the category colour, were not
+measured. No screen reader was used.
+
 ## 2026-11-20 — bug hunt: synonyms flake root-caused; suites green
 
 Baseline gate on a clean tree (main `cf3f802`): `pnpm check` **77 files /

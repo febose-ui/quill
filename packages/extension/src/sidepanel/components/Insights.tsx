@@ -29,7 +29,7 @@ export function CategoryScores({ scores }: { scores: Record<string, number> | nu
               <span class="sp-meter" role="meter" aria-valuemin={0} aria-valuemax={99} aria-valuenow={v} aria-label={`${CATEGORY_META[c].label} score`}>
                 <span class="sp-meter-fill" style={{ width: `${v}%`, background: color }} />
               </span>
-              <span class="sp-perf-value" style={{ color }}>{v}</span>
+              <span class="sp-perf-value">{v}</span>
             </div>
           );
         })}
@@ -80,10 +80,10 @@ export function AiWritingCard({ ai, text, send }: { ai: AiWritingResult | null |
       <p class="q-faint sp-section-blurb">A calibrated local signal — never proof. A deep scan adds a model judge.</p>
       <div class="sp-aiw" data-label={shown.label}>
         <div class="sp-aiw-row">
-          <span class="sp-aiw-pct" style={{ color: signal.color }} role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="AI likelihood">
+          <span class="sp-aiw-pct" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="AI likelihood">
             {pct}<span class="q-faint">% AI</span>
           </span>
-          <span class="sp-aiw-title" style={{ color: signal.color }}>{signal.title}</span>
+          <span class="sp-aiw-title">{signal.title}</span>
         </div>
         <span class="sp-meter sp-meter-lg" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="AI likelihood">
           <span class="sp-meter-fill" style={{ width: `${pct}%`, background: signal.color }} />
@@ -202,7 +202,7 @@ export function OriginalityCard({ text, title }: { text: string; title: string }
             <div key={m.docId} class="sp-orig-match">
               <button type="button" class="sp-orig-match-head" aria-expanded={expanded === i} onClick={() => setExpanded(expanded === i ? null : i)}>
                 <span class="sp-orig-match-title">{m.title}</span>
-                <span class="sp-orig-match-pct" style={{ color: m.overlap >= 0.25 ? "#e5484d" : "#e0a100" }}>
+                <span class="sp-orig-match-pct">
                   {Math.round(m.overlap * 100)}% of this text
                 </span>
               </button>
@@ -430,7 +430,7 @@ export function TextStats({ text, stats }: { text: string; stats: CheckStats | n
           <span class="sp-stat-label">Readability</span>
           <span class="sp-readability-score">{readability === null ? "—" : readability}<span class="q-faint">/100</span></span>
         </div>
-        <span class="sp-meter sp-meter-lg" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={readability ?? undefined} aria-label="Readability">
+        <span class="sp-meter sp-meter-lg" {...(readability === null ? { "aria-hidden": true } : { role: "meter" as const, "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": readability, "aria-label": "Readability" })}>
           <span class="sp-meter-fill" style={{ width: `${Math.max(0, Math.min(100, readability ?? 0))}%` }} />
         </span>
         <p class="sp-readability-label">

@@ -13,17 +13,17 @@ export function SnippetsCard({ snippets, hasField, send }: { snippets: Snippet[]
       <p class="q-faint sp-section-blurb">
         Click to insert at the caret{withShortcut ? " — or type its ;shortcut and a space in the field." : "."}
       </p>
-      <div class="sp-snips" role="list">
+      <ul class="sp-snips">
         {snippets.map((s) => (
-          <button key={s.id} type="button" role="listitem" class="q-btn q-btn-ghost sp-snip" data-testid="snip-insert" data-id={s.id}
+          <li key={s.id}><button type="button" class="q-btn q-btn-ghost sp-snip" data-testid="snip-insert" data-id={s.id}
             title={s.text.slice(0, 300)}
             disabled={!hasField}
             onClick={() => send({ kind: "insertText", text: s.text })}>
             <span class="sp-snip-name">{s.name}</span>
             {s.shortcut && <code class="sp-snip-sc">;{s.shortcut}</code>}
-          </button>
+          </button></li>
         ))}
-      </div>
+      </ul>
     </section>
   );
 }

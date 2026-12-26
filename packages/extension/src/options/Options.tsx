@@ -51,7 +51,7 @@ export function Options() {
   return (
     <div class="o-app">
       <aside class="o-side">
-        <div class="o-brand"><Logo size={30} /><span>Quill</span><span class="o-brand-sub">Settings</span></div>
+        <h1 class="o-brand"><Logo size={30} /><span>Quill</span> <span class="o-brand-sub">Settings</span></h1>
         <nav class="o-nav" aria-label="Settings sections">
           {NAV.map((n) => (
             <a key={n.id} href={`#${n.id}`} class={"o-nav-item" + (active === n.id ? " is-active" : "")}

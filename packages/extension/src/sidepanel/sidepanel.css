@@ -12,7 +12,7 @@ code { font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
 .sp-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .sp-logo { flex: none; border-radius: 9px; box-shadow: 0 2px 6px rgba(18, 122, 85, .25); }
 .sp-brand-text { display: flex; flex-direction: column; min-width: 0; }
-.sp-name { font-weight: 700; font-size: 15px; letter-spacing: -.01em; }
+h1.sp-name { margin: 0; font-weight: 700; font-size: 15px; letter-spacing: -.01em; }
 .sp-host { font-size: 12px; color: var(--q-text-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 210px; }
 
 .sp-score-wrap { position: relative; display: flex; align-items: center; gap: 8px; flex: none; }
@@ -60,7 +60,7 @@ code { font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
 .sp-pill:active { transform: scale(.97); }
 .sp-pill:focus-visible { box-shadow: var(--q-focus); }
 .sp-pill[aria-pressed="true"] { color: var(--q-text); border-color: var(--cat); background: color-mix(in srgb, var(--cat) 12%, var(--q-bg-elev)); }
-.sp-pill.is-zero { opacity: .6; }
+.sp-pill.is-zero { color: var(--q-text-faint); background: transparent; }
 .sp-pill-count { font-variant-numeric: tabular-nums; min-width: 16px; padding: 0 5px; border-radius: 999px; background: var(--q-bg-sunken); font-size: 11px; text-align: center; }
 .sp-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--cat); flex: none; }
 
@@ -75,7 +75,7 @@ code { font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
 
 /* ---------------------------------------------------------------- list + cards */
 .sp-list { display: flex; flex-direction: column; }
-.sp-group { display: flex; flex-direction: column; }
+.sp-group, .sp-group-items { display: flex; flex-direction: column; }
 /* Collapsible wrapper: animating grid rows keeps neighbours sliding smoothly instead of jumping. */
 .sp-item { display: grid; grid-template-rows: 1fr; opacity: 1;
   transition: grid-template-rows .24s var(--q-ease), opacity .18s var(--q-ease), transform .24s var(--q-ease); }
@@ -99,7 +99,7 @@ code { font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
 .sp-card-preview > span { overflow: hidden; text-overflow: ellipsis; }
 .sp-from.is-struck { text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--cat) 70%, transparent); }
 .sp-to { color: var(--q-text); font-weight: 600; flex: 0 1 auto; }
-.sp-to.is-remove { color: var(--cat); }
+.sp-to.is-remove { color: var(--q-danger-text); }
 .sp-arrow { color: var(--q-text-faint); flex: none; }
 .sp-chev { color: var(--q-text-faint); transition: transform .2s var(--q-ease); }
 .sp-card.is-open .sp-chev { transform: rotate(180deg); }
@@ -116,7 +116,7 @@ code { font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
 .sp-repl:hover { background: color-mix(in srgb, var(--q-accent) 22%, transparent); }
 .sp-repl:active { transform: scale(.97); }
 .sp-repl:focus-visible { box-shadow: var(--q-focus); }
-.sp-repl.is-remove { border-color: color-mix(in srgb, var(--q-correctness) 45%, transparent); background: color-mix(in srgb, var(--q-correctness) 12%, transparent); color: var(--q-correctness); }
+.sp-repl.is-remove { border-color: color-mix(in srgb, var(--q-correctness) 45%, transparent); background: color-mix(in srgb, var(--q-correctness) 12%, transparent); color: var(--q-danger-text); }
 .sp-nofix { font-size: 12.5px; }
 .sp-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 /* One button scale across the whole panel — every card action, retry and list
@@ -164,7 +164,7 @@ code { font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
 .sp-offline-head p { margin: 2px 0 0; font-size: 12.5px; }
 .sp-steps { margin: 0 0 10px; padding-left: 18px; font-size: 12.5px; display: flex; flex-direction: column; gap: 8px; }
 .sp-cmd { display: flex; align-items: center; gap: 6px; margin-top: 4px; padding: 6px 6px 6px 10px; border-radius: var(--q-radius-sm); background: var(--q-bg-sunken); border: 1px solid var(--q-border); }
-.sp-cmd code { flex: 1; overflow-x: auto; white-space: nowrap; }
+.sp-cmd code { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .sp-cmd-copy { flex: none; height: 24px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--q-border); background: var(--q-bg-elev); cursor: pointer; font-size: 11.5px; font-weight: 600; }
 .sp-cmd-copy:focus-visible { box-shadow: var(--q-focus); }
 .sp-offline-url { font-size: 11.5px; margin: 0 0 12px; }
@@ -188,7 +188,7 @@ code { font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
 .sp-saved.is-on { opacity: 1; }
 
 /* ---------------------------------------------------------------- Snippets */
-.sp-snips { display: flex; flex-direction: column; gap: 6px; }
+.sp-snips { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 /* List buttons reuse .q-btn .q-btn-ghost; this only owns the row layout. */
 .sp-snip { width: 100%; justify-content: space-between; text-align: left; }
 .sp-snip:disabled { opacity: .55; cursor: default; }

@@ -204,21 +204,22 @@ export function Suggestions({ state, send, onResult, busy, onNotice }: Suggestio
         </button>
       </div>
 
-      <div class="sp-list" role="list" aria-label="Suggestion cards" ref={listRef} onKeyDown={onKeyDown}>
+      <div class="sp-list" role="group" aria-label="Suggestion cards" ref={listRef} onKeyDown={onKeyDown}>
         {groups.map((g) => {
           const groupLeaving = g.items.every((s) => leaving.has(s.id));
           return (
-            <div key={g.category} class="sp-group" role="presentation">
-              <div class={`sp-item sp-group-head${groupLeaving ? " is-leaving" : ""}`} role="presentation">
+            <div key={g.category} class="sp-group">
+              <div class={`sp-item sp-group-head${groupLeaving ? " is-leaving" : ""}`}>
                 <div class="sp-item-inner">
-                  <h3 class="sp-group-title" style={{ "--cat": CATEGORY_META[g.category].color }}>
+                  <h2 class="sp-group-title" style={{ "--cat": CATEGORY_META[g.category].color }}>
                     <span class="sp-dot" aria-hidden="true" />
                     {CATEGORY_META[g.category].label}
                     <span class="sp-group-count">{g.items.filter((s) => !leaving.has(s.id)).length}</span>
                     <span class="sp-group-blurb">{CATEGORY_META[g.category].blurb}</span>
-                  </h3>
+                  </h2>
                 </div>
               </div>
+              <div class="sp-group-items" role="list" aria-label={CATEGORY_META[g.category].label}>
               {g.items.map((s) => (
                 <Card
                   key={s.id} s={s} expanded={expanded === s.id} leaving={leaving.has(s.id)} tabbable={tabStop === s.id}
@@ -227,6 +228,7 @@ export function Suggestions({ state, send, onResult, busy, onNotice }: Suggestio
                   onAccept={(i) => accept(s, i)} onDismiss={() => dismiss(s)} onNeverShow={() => neverShow(s)} onAddWord={() => addWord(s)} onLearnMore={() => learnMore(s)}
                 />
               ))}
+              </div>
             </div>
           );
         })}

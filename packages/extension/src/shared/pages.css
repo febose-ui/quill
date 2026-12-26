@@ -11,8 +11,8 @@ button { font: inherit; color: inherit; }
 .q-btn:active { transform: scale(.97); }
 .q-btn:focus-visible { outline: none; box-shadow: var(--q-focus); }
 .q-btn[disabled] { opacity: .5; cursor: default; transform: none; }
-.q-btn-primary { background: var(--q-accent); border-color: var(--q-accent); color: #fff; }
-.q-btn-primary:hover { background: var(--q-accent-strong); border-color: var(--q-accent-strong); }
+.q-btn-primary { background: var(--q-primary); border-color: var(--q-primary); color: var(--q-on-primary); }
+.q-btn-primary:hover { background: var(--q-primary-hover); border-color: var(--q-primary-hover); }
 .q-btn-ghost { border-color: transparent; background: transparent; }
 .q-chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--q-border);
   background: transparent; cursor: pointer; font-size: 12.5px; font-weight: 500; transition: all .15s var(--q-ease); }

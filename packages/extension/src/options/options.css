@@ -6,7 +6,7 @@ html, body { background: var(--q-bg-sunken); }
 
 /* Sidebar nav */
 .o-side { position: sticky; top: 0; align-self: start; height: 100vh; padding: 28px 16px 24px 24px; display: flex; flex-direction: column; gap: 22px; }
-.o-brand { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 700; letter-spacing: -.01em; padding: 0 8px; }
+.o-brand { margin: 0; display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 700; letter-spacing: -.01em; padding: 0 8px; }
 .o-brand-sub { color: var(--q-text-faint); font-weight: 500; font-size: 14px; }
 .o-nav { display: grid; gap: 2px; }
 .o-nav-item { display: block; padding: 7px 10px; border-radius: 8px; color: var(--q-text-soft); font-weight: 500; font-size: 13.5px;

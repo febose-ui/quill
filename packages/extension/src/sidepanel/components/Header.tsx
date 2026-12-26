@@ -38,7 +38,7 @@ export function ScoreRing({ score, busy }: { score: number | null; busy: boolean
             style={{ stroke: color, strokeDasharray: `${C}`, strokeDashoffset: `${C * (1 - frac)}` }}
           />
         </svg>
-        <span class="sp-score-num" style={{ color: score === null ? undefined : color }}>{score === null ? "—" : Math.round(shown)}</span>
+        <span class="sp-score-num">{score === null ? "—" : Math.round(shown)}</span>
       </button>
       <span class="sp-score-label">Overall score</span>
       <div class="sp-tip" role="tooltip" id="sp-score-tip">{SCORE_TOOLTIP}</div>
@@ -52,7 +52,7 @@ export function Header({ host, score, busy }: { host: string; score: number | nu
       <div class="sp-brand">
         <Logo />
         <div class="sp-brand-text">
-          <span class="sp-name">Quill</span>
+          <h1 class="sp-name">Quill</h1>
           <span class="sp-host" title={host || undefined} data-testid="host">{host || "No page"}</span>
         </div>
       </div>

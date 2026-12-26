@@ -123,6 +123,7 @@ export function Popup({ search = location.search }: { search?: string }) {
         </button>
       </header>
 
+      <main class="p-main">
       <EngineCard state={state} onRetry={retry} engineUrl={settings.engineUrl} />
 
       <section class="p-group q-card">
@@ -155,6 +156,7 @@ export function Popup({ search = location.search }: { search?: string }) {
         <IconPanel size={16} /> Open sidebar
       </button>
       {panelError && <p class="p-error" role="alert">Couldn't open the sidebar: {panelError}</p>}
+      </main>
 
       <footer class="p-footer">
         <span class="p-shortcut" data-testid="shortcut-hint">

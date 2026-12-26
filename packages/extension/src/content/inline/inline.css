@@ -119,14 +119,14 @@
 }
 .q-btn:hover { border-color: var(--q-text-faint); }
 .q-btn:active { transform: scale(.97); }
-.q-btn.q-primary { background: var(--q-accent); border-color: var(--q-accent); color: #fff; }
-.q-btn.q-primary:hover { background: var(--q-accent-strong); border-color: var(--q-accent-strong); }
+.q-btn.q-primary { background: var(--q-primary); border-color: var(--q-primary); color: var(--q-on-primary); }
+.q-btn.q-primary:hover { background: var(--q-primary-hover); border-color: var(--q-primary-hover); }
 .q-card-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--q-border); }
 .q-link {
   all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
   font: 500 12px/1.2 var(--q-font); color: var(--q-text-faint); transition: color .15s;
 }
-.q-link:hover { color: var(--q-accent); }
+.q-link:hover { color: var(--q-accent-strong); }
 .q-link:disabled { cursor: default; opacity: .6; }
 .q-link:disabled:hover { color: var(--q-text-faint); }
 .q-card-note { margin-top: 8px; padding: 6px 8px; border-radius: var(--q-radius-sm); background: var(--q-accent-soft); color: var(--q-text); font-size: 12px; }
