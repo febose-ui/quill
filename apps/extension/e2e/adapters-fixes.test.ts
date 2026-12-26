@@ -12,6 +12,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Issue } from '@quill/core';
 import { applyReplacement } from '@quill/extension/content/suggestions';
+import { readFieldText } from '@quill/extension/content/fields';
 
 interface Point {
   node: Text;
@@ -220,9 +221,9 @@ describe('contenteditable fixes (Gmail, Notion-style, Outlook-style)', () => {
       '<div data-block="a">Hello teh</div><div data-block="b">world tail</div>',
     );
     const original = editor.textContent ?? '';
-    // The checker offsets are over textContent, so an issue may cross a block
+    // The checker sees a line break between blocks, so an issue may cross a
     // boundary. Replacing it must not drop or re-parent either block's text.
-    const crossBoundary = issue(6, 10, 'tehw');
+    const crossBoundary = issue(6, 11, 'teh\nw');
 
     expect(applyReplacement(editor, 'the', crossBoundary)).toBe(true);
 
@@ -241,19 +242,22 @@ describe('contenteditable fixes (Gmail, Notion-style, Outlook-style)', () => {
     }
     const editor = makeContentEditable(html);
     const original = editor.textContent ?? '';
-    const marker = '.Paragraph 399';
-    const start = original.indexOf(marker);
+    const marker = '.\nParagraph 399';
+    const start = readFieldText(editor).indexOf(marker);
     expect(start).toBeGreaterThan(0);
 
     const replacement = '. Paragraph ';
-    const delta = replacement.length - marker.length;
+    // Offsets below count characters of textContent, which has no line breaks.
+    const removed = marker.replace('\n', '');
+    const at = original.indexOf(removed);
+    const delta = replacement.length - removed.length;
     setDomSelection(editor, original.length - 3, original.length - 3);
     expect(applyReplacement(editor, replacement, issue(start, start + marker.length, marker))).toBe(
       true,
     );
 
     expect(editor.textContent).toBe(
-      original.slice(0, start) + replacement + original.slice(start + marker.length),
+      original.slice(0, at) + replacement + original.slice(at + removed.length),
     );
     expect(editor.querySelectorAll('[data-block]')).toHaveLength(count);
     expect([...editor.childNodes].every((node) => node.nodeType !== Node.TEXT_NODE)).toBe(true);

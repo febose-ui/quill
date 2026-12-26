@@ -357,3 +357,12 @@ covers streaming, applying, stopping and retrying, not the quality of the text.
 dictionary in quick succession could lose the first: both changes started from
 the same old settings. Changes made on one page now run one after another. Two
 different tabs saving within the same few milliseconds can still collide.
+
+**Offline extension (`apps/extension`): paragraphs and double edits
+(2026-12-26).** It read rich editors through `textContent`, which glues
+paragraphs together, so it could report mistakes between two paragraphs, and a
+fix at the end of one merged it with the next. It now reads one line per visual
+line (`content/fieldText.ts`). A fix that changed a word's length could also be
+applied twice ("alot" became "a lott"), because the browser's own edit was not
+recognised as done. Both were reproduced and rechecked in Chromium. Three
+existing tests described the glued text and now describe the separate lines.

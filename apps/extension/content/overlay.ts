@@ -5,6 +5,7 @@
  */
 
 import type { Category } from '@quill/core';
+import { readDomText, textPointAt } from './fieldText';
 import type { Decoration, DecorationPlan, DecorationRange } from './logic';
 
 interface Rect {
@@ -12,11 +13,6 @@ interface Rect {
   top: number;
   width: number;
   height: number;
-}
-
-interface TextPoint {
-  node: Text;
-  offset: number;
 }
 
 const overlayByField = new Map<HTMLElement, HTMLElement>();
@@ -106,39 +102,11 @@ function toLocalRect(client: DOMRectReadOnly, fieldRect: DOMRect, scrollX = 0, s
   };
 }
 
-/** Map an absolute character offset to a text node + offset within `root`. */
-function textPointAt(root: Node, target: number): TextPoint | null {
-  const TEXT_NODE = 3;
-  let consumed = 0;
-  let result: TextPoint | null = null;
-
-  const visit = (node: Node): boolean => {
-    if (node.nodeType === TEXT_NODE) {
-      const text = node.textContent ?? '';
-      if (consumed + text.length >= target) {
-        result = {
-          node: node as Text,
-          offset: Math.max(0, Math.min(text.length, target - consumed)),
-        };
-        return true;
-      }
-      consumed += text.length;
-      return false;
-    }
-    for (const child of Array.from(node.childNodes)) {
-      if (visit(child)) return true;
-    }
-    return false;
-  };
-
-  visit(root);
-  return result;
-}
-
 /** Measure an issue inside a contenteditable using a DOM Range. */
 function measureContentEditable(field: HTMLElement, range: DecorationRange): Rect[] {
-  const start = textPointAt(field, range.start);
-  const end = textPointAt(field, range.end);
+  const content = readDomText(field);
+  const start = textPointAt(content, range.start);
+  const end = textPointAt(content, range.end);
   if (!start || !end) return [];
 
   const domRange = document.createRange();

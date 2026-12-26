@@ -122,7 +122,7 @@ describe('generic contenteditable adapters', () => {
     expect(fields).toContain(notion);
     expect(fields).toContain(outlook);
     expect(findEditableField(inner)).toBe(notion);
-    expect(readFieldText(notion)).toBe('Paragraph oneParagraph two');
+    expect(readFieldText(notion)).toBe('Paragraph one\nParagraph two');
     expect(readFieldText(outlook)).toBe('Outlook body');
   });
 });

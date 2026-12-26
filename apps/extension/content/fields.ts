@@ -9,6 +9,8 @@
  * No model / engine imports; only DOM inspection.
  */
 
+import { readDomText } from './fieldText';
+
 export const GMAIL_EDITOR_SELECTOR = '.ark-apa-container';
 const CONTENTEDITABLE_SELECTOR = '[contenteditable]';
 const FIELD_SELECTORS = ['textarea', CONTENTEDITABLE_SELECTOR, GMAIL_EDITOR_SELECTOR].join(', ');
@@ -69,5 +71,5 @@ export function readFieldText(field: HTMLElement): string {
   if (field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement) {
     return field.value;
   }
-  return field.textContent ?? '';
+  return readDomText(field).text;
 }

@@ -17,6 +17,8 @@ import {
   type SendMessage,
 } from '@quill/extension/cards';
 
+import { readDomText, textOffsetOf, textPointAt, type TextPoint } from './fieldText';
+
 const CARD_OFFSET_Y = 6;
 const TEXT_NODE = 3;
 
@@ -40,11 +42,6 @@ function clampIndex(value: number, total: number): number {
 interface TextRange {
   start: number;
   end: number;
-}
-
-interface TextPoint {
-  node: Text;
-  offset: number;
 }
 
 /** The only issue fields the safe edit path needs to verify and splice text. */
@@ -148,58 +145,6 @@ function applyToTextControl(
   return true;
 }
 
-/** Map an absolute character offset to a text node + offset within `root`. */
-function textPointAt(root: Node, target: number): TextPoint | null {
-  const nodes: Text[] = [];
-  const collect = (node: Node): void => {
-    if (node.nodeType === TEXT_NODE) {
-      nodes.push(node as Text);
-      return;
-    }
-    node.childNodes.forEach(collect);
-  };
-  collect(root);
-
-  let consumed = 0;
-  for (const node of nodes) {
-    const length = node.textContent?.length ?? 0;
-    // Prefer the *start* of the node that contains the offset. Using >= here
-    // anchors a boundary offset to the END of the previous node, which made a
-    // one-word fix insert its text into the wrong (previous) DOM node.
-    if (consumed + length > target) {
-      return { node, offset: Math.max(0, target - consumed) };
-    }
-    consumed += length;
-  }
-  // target === total length: anchor at the end of the final text node.
-  const last = nodes[nodes.length - 1];
-  if (!last) return null;
-  const lastLength = last.textContent?.length ?? 0;
-  return { node: last, offset: Math.max(0, Math.min(lastLength, target - consumed + lastLength)) };
-}
-
-/** Absolute character offset of a DOM point inside `root`. */
-function absoluteTextOffset(root: HTMLElement, container: Node, offset: number): number {
-  let consumed = 0;
-  let found = false;
-  const visit = (node: Node): boolean => {
-    if (node.nodeType === TEXT_NODE) {
-      if (node === container) {
-        found = true;
-        return true;
-      }
-      consumed += node.textContent?.length ?? 0;
-      return false;
-    }
-    for (const child of Array.from(node.childNodes)) {
-      if (visit(child)) return true;
-    }
-    return false;
-  };
-  visit(root);
-  return consumed + (found ? offset : 0);
-}
-
 interface DomSelection {
   start: number;
   end: number;
@@ -214,9 +159,10 @@ function captureDomSelection(field: HTMLElement): DomSelection | null {
   if (!selection || selection.rangeCount === 0) return null;
   const range = selection.getRangeAt(0);
   if (!field.contains(range.startContainer) || !field.contains(range.endContainer)) return null;
+  const content = readDomText(field);
   return {
-    start: absoluteTextOffset(field, range.startContainer, range.startOffset),
-    end: absoluteTextOffset(field, range.endContainer, range.endOffset),
+    start: textOffsetOf(content, range.startContainer, range.startOffset),
+    end: textOffsetOf(content, range.endContainer, range.endOffset),
   };
 }
 
@@ -227,8 +173,9 @@ function restoreDomSelection(
   insertedLength: number,
 ): void {
   if (!captured) return;
-  const from = textPointAt(field, shiftOffset(captured.start, range, insertedLength));
-  const to = textPointAt(field, shiftOffset(captured.end, range, insertedLength));
+  const content = readDomText(field);
+  const from = textPointAt(content, shiftOffset(captured.start, range, insertedLength));
+  const to = textPointAt(content, shiftOffset(captured.end, range, insertedLength));
   if (!from || !to) return;
   const selection = currentSelection(field.ownerDocument);
   if (!selection) return;
@@ -279,28 +226,36 @@ function replaceTextNodesInPlace(
   nodes[last]!.data = nodes[last]!.data.slice(end.offset);
 }
 
+/** Non-breaking spaces and line breaks vary with how the browser writes the edit. */
+const comparable = (text: string): string =>
+  text
+    .replace(/\u00a0/g, ' ')
+    .replace(/\n+/g, '\n')
+    .trim();
+
+/** Returns whether the edit was made, or null when the browser changed nothing. */
 function tryNativeInsertInDom(
   field: HTMLElement,
   domRange: Range,
   value: string,
   expected: string,
-): boolean {
+): boolean | null {
   const doc = field.ownerDocument;
   const execCommand = doc.execCommand;
-  if (typeof execCommand !== 'function') return false;
+  if (typeof execCommand !== 'function') return null;
+  const before = field.innerHTML;
   try {
     const selection = currentSelection(doc);
     if (selection) {
       selection.removeAllRanges();
       selection.addRange(domRange);
     }
-    return (
-      execCommand.call(doc, 'insertText', false, value) === true &&
-      (field.textContent ?? '') === expected
-    );
+    execCommand.call(doc, 'insertText', false, value);
   } catch {
-    return false;
+    /* the comparison below decides */
   }
+  if (field.innerHTML === before) return null;
+  return comparable(readDomText(field).text) === comparable(expected);
 }
 
 function applyToContentEditable(
@@ -308,12 +263,13 @@ function applyToContentEditable(
   value: string,
   issue: ReplacementIssue,
 ): boolean {
-  const text = field.textContent ?? '';
+  const content = readDomText(field);
+  const { text } = content;
   const range = resolveRange(text, issue);
   if (!range) return false;
 
-  const start = textPointAt(field, range.start);
-  const end = textPointAt(field, range.end);
+  const start = textPointAt(content, range.start);
+  const end = textPointAt(content, range.end);
   if (!start || !end) return false;
 
   const domRange = field.ownerDocument.createRange();
@@ -323,14 +279,19 @@ function applyToContentEditable(
   } catch {
     return false;
   }
-  if (domRange.toString() !== issue.original) return false;
+  const joined = (part: string): string => part.replaceAll('\n', '');
+  if (joined(domRange.toString()) !== joined(issue.original)) return false;
 
   const expected = text.slice(0, range.start) + value + text.slice(range.end);
   const captured = captureDomSelection(field);
-  if (tryNativeInsertInDom(field, domRange, value, expected)) return true;
+  // Never edit twice: after a partial native edit the offsets point at other words.
+  const native = tryNativeInsertInDom(field, domRange, value, expected);
+  if (native !== null) return native;
 
   replaceTextNodesInPlace(field, start, end, value);
-  restoreDomSelection(field, captured, range, value.length);
+  // A break between two blocks survives this edit, so measure what really changed.
+  const inserted = readDomText(field).text.length - text.length + (range.end - range.start);
+  restoreDomSelection(field, captured, range, inserted);
   field.dispatchEvent(new Event('input', { bubbles: true }));
   return true;
 }
