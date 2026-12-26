@@ -118,8 +118,10 @@ Engine suite: 45 files / 480 tests pass.
   print as "(2024, March 5)" in APA while in-text citations carry only the
   year in every style; 21 or more APA authors list the first 19, an ellipsis
   and the last; Chicago in-text citations with no author include the year.
-  The error for an unknown citation style now lists Harvard too. Engine tests
-  899; frozen v2 unchanged.
+  The error for an unknown citation style now lists Harvard too. Hyphenated
+  given names keep both initials ("Picard, J.-L."), an author-less APA book
+  keeps its edition, and an untitled one no longer repeats "Untitled". Engine
+  tests 901; frozen v2 unchanged.
 
 ## 2026-11-20 — bug-hunt hardening (huge pastes, LT OOM, observability)
 

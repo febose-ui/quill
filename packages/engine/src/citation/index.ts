@@ -115,7 +115,12 @@ function initialsOf(a: Author): string {
   if (!a.given) return a.family;
   const initials = a.given
     .split(/\s+/)
-    .map((g) => `${g[0].toUpperCase()}.`)
+    .map((g) =>
+      g
+        .split('-')
+        .map((part) => `${part[0].toUpperCase()}.`)
+        .join('-'),
+    )
     .join(' ');
   return a.suffix ? `${a.family}, ${initials}, ${a.suffix}` : `${a.family}, ${initials}`;
 }
@@ -370,10 +375,12 @@ function apaCitation(req: CitationRequest, authors: Author[]): CitationResult {
     source = [container, doi].filter(Boolean).join(' ');
   }
 
-  // No author: the title already leads the entry, so it is not repeated.
-  const titlePart = authorList || !f.title?.trim() ? `${title}${edition}. ` : '';
+  // No author: the title leads the entry and takes the edition before the
+  // date, so neither the title nor the edition is repeated or dropped.
   const bibliography = tidy(
-    `${head}${titlePart ? '' : edition}. ${datePart} ${titlePart}${source}`,
+    authorList
+      ? `${authorList}. ${datePart} ${title}${edition}. ${source}`
+      : `${head}${edition}. ${datePart} ${source}`,
   );
 
   const family = inTextNames(authors, 2, ' & ');

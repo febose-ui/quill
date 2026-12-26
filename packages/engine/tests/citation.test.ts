@@ -286,6 +286,34 @@ describe('author names', () => {
 });
 
 describe('citation edge cases', () => {
+  const one = (authors: string, style = 'apa') =>
+    formatCitation({
+      source: 'book',
+      fields: { authors, title: 'A Study', year: '2020' },
+      styles: [style as never],
+    }).citations[0];
+
+  it('keeps both initials of a hyphenated given name', () => {
+    expect(one('Jean-Luc Picard').bibliography).toContain('Picard, J.-L.');
+    expect(one('Jean-Luc Picard').inText).toBe('(Picard, 2020)');
+    expect(one('Anne-Marie de la Cruz').bibliography).toContain('de la Cruz, A.-M.');
+  });
+
+  it('keeps an edition on an author-less APA book and does not repeat Untitled', () => {
+    const edition = formatCitation({
+      source: 'book',
+      fields: { title: 'Silent Spring', edition: '2', year: '1962', container: 'Houghton Mifflin' },
+      styles: ['apa'],
+    }).citations[0].bibliography;
+    expect(edition).toBe('Silent Spring (2nd ed.). (1962). Houghton Mifflin.');
+    const untitled = formatCitation({
+      source: 'web',
+      fields: { url: 'https://example.org/x' },
+      styles: ['apa'],
+    }).citations[0].bibliography;
+    expect(untitled).toBe('Untitled. (n.d.). https://example.org/x');
+  });
+
   it('turns a numeric edition into an ordinal in every style', () => {
     const r = formatCitation({
       source: 'book',
