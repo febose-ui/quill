@@ -37,7 +37,7 @@ function IssueRow({
         class: 'apply-button',
         onClick: () => onApply(issue, replacement),
       },
-      `Apply: ${replacement.label ?? replacement.value}`,
+      replacement.value === '' ? 'Remove' : `Apply: ${replacement.label ?? replacement.value}`,
     ),
   );
 
@@ -130,6 +130,7 @@ function ReadabilitySection({ readability }: { readability?: ReadabilitySummary 
 export function ResultsPanel({
   issues,
   readability,
+  hasText = true,
   onApply,
   onIgnore,
   onAddToDictionary,
@@ -141,7 +142,9 @@ export function ResultsPanel({
       ? h(
           'p',
           { class: 'empty-state', role: 'status' },
-          'No issues found. Your writing looks good!',
+          hasText
+            ? 'No issues found. Your writing looks good!'
+            : 'No issues found yet. Type above, or select text in any app and press Cmd+Shift+.',
         )
       : h(
           'div',

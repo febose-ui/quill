@@ -40,6 +40,12 @@ describe('mac-selection NDJSON protocol contract', () => {
     expect(Object.keys(exampleReplaceSelectionRequest).sort()).toEqual(['cmd', 'text']);
   });
 
+  it('accepts an optional expected text on replace_selection', () => {
+    const request = { cmd: 'replace_selection', text: 'the', expected: 'teh' };
+    expect(isSelectionRequest(request)).toBe(true);
+    expect(isSelectionRequest({ ...request, expected: 3 })).toBe(false);
+  });
+
   it('validates the get_selection response shape', () => {
     const parsed = parseJsonLine('{"text":"Hello world","start":0,"end":5}');
     expect(parsed).toEqual({ text: 'Hello world', start: 0, end: 5 });

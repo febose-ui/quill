@@ -21,4 +21,6 @@ export interface InsightsPanelProps extends InsightsPanelHandlers {
   insights: InsightsPayload;
   /** Optional issues to render as actionable rows with Apply / Ignore buttons. */
   issues?: Issue[];
+  /** `false` before there is anything to check, so an empty box is not praised. */
+  hasText?: boolean;
 }

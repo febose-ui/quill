@@ -37,6 +37,8 @@ attribute; otherwise the helper slices the element's value with the same range.
 Replaces the current selection in the focused element with `text`.
 
 - `text` (string) — the replacement text. Required.
+- `expected` (string) — optional. When present, the text is written only if the
+  current selection still holds exactly this text (line-ending style aside).
 - Response `{"ok":true}` on success. If the replacement could not be applied, the
   response is `{"ok":false}` (the same shape, with a false value).
 
@@ -50,6 +52,8 @@ whitespace-only input lines are ignored (they produce no response).
   been granted (see README).
 - `{"error":"selection_unavailable"}` — no focused element or no readable
   selection was found.
+- `{"error":"selection_changed"}` — `expected` was sent and the selection now
+  holds something else. Nothing was written.
 - `{"error":"missing_text"}` — `replace_selection` was sent without `text`.
 - `{"error":"unknown_command"}` — unrecognised `cmd` value.
 

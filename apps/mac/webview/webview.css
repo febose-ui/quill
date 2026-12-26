@@ -146,5 +146,102 @@ button:hover {
 }
 
 .empty-state {
-  color: #059669;
+  color: #047857;
+}
+
+.quill-status {
+  margin: 0 0 8px;
+  padding: 8px;
+  border-radius: 6px;
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+.text-source {
+  margin: 0 0 8px;
+  color: #4b5563;
+}
+
+.category-title {
+  font-size: 13px;
+  margin: 12px 0 0;
+}
+
+.issue-list,
+.insight-issues,
+.category-counts,
+.tone-evidence,
+.dictionary ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.issue p {
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}
+
+.issue-heading,
+.tone-result {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.severity-badge {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #f3f4f6;
+  color: #374151;
+  font-size: 11px;
+}
+
+[data-severity='error'] .severity-badge {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+[data-severity='warning'] .severity-badge {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.insight-issue .issue-title {
+  display: block;
+}
+
+.tone-evidence {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.readability-stats,
+.analytics-stats {
+  margin: 0;
+}
+
+.stat,
+.category-counts .category-count,
+.dictionary li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0;
+}
+
+.stat dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.dictionary summary {
+  margin-top: 12px;
+  cursor: pointer;
+}
+
+.dictionary span {
+  overflow-wrap: anywhere;
 }

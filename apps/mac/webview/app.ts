@@ -30,6 +30,7 @@ export interface WebviewActions {
   onApply?: (issue: Issue, replacement: Replacement) => void;
   onIgnore?: (issue: Issue) => void;
   onAddToDictionary?: (word: string) => void;
+  onRemoveFromDictionary?: (word: string) => void;
 }
 
 /** Handle returned by {@link mountWebview}. */
@@ -54,19 +55,60 @@ export function renderPanels(
   roots: WebviewRoots,
   actions: WebviewActions = {},
 ): void {
-  const status = state.error ? h('p', { class: 'quill-status', role: 'alert' }, state.error) : null;
+  const status = (role?: string) =>
+    state.error ? h('p', { class: 'quill-status', role }, state.error) : null;
+  const hasText = state.result.text.trim().length > 0;
 
   render(
     h(
       'div',
       { class: 'quill-panel-wrapper' },
-      status,
+      status('alert'),
+      state.source && hasText
+        ? h(
+            'p',
+            { class: 'text-source' },
+            state.source === 'selection'
+              ? 'Fixes replace the text you selected in the other app.'
+              : 'Fixes change the text in the box above.',
+          )
+        : null,
       h(ResultsPanel, {
         issues: state.result.issues,
+        readability: state.readability,
+        hasText,
         onApply: (issue, replacement) => actions.onApply?.(issue, replacement),
         onIgnore: (issue) => actions.onIgnore?.(issue),
         onAddToDictionary: (word) => actions.onAddToDictionary?.(word),
       }),
+      state.dictionary?.length
+        ? h(
+            'details',
+            { class: 'dictionary' },
+            h('summary', null, `Your dictionary (${state.dictionary.length})`),
+            h(
+              'ul',
+              null,
+              ...state.dictionary.map((word) =>
+                h(
+                  'li',
+                  { key: word },
+                  h('span', null, word),
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      class: 'remove-word-button',
+                      'aria-label': `Remove ${word} from your dictionary`,
+                      onClick: () => actions.onRemoveFromDictionary?.(word),
+                    },
+                    'Remove',
+                  ),
+                ),
+              ),
+            ),
+          )
+        : null,
     ),
     roots.results,
   );
@@ -75,9 +117,10 @@ export function renderPanels(
     h(
       'div',
       { class: 'quill-panel-wrapper' },
-      status,
+      status(),
       h(InsightsPanel, {
         insights: state.insights,
+        hasText,
         issues: state.result.issues,
         onApply: (issue, replacement) => actions.onApply?.(issue, replacement),
         onIgnore: (issue) => actions.onIgnore?.(issue),
@@ -122,7 +165,7 @@ export function mountWebview(
   const check = async (text: string): Promise<CheckPayload> => {
     const payload = localCheck(text);
     if (!disposed) {
-      store.setState({ result: payload.result, insights: payload.insights });
+      store.setState(payload);
     }
     return payload;
   };
@@ -145,7 +188,7 @@ export function mountWebview(
         roots.editor.value = current.text;
       }
       if (!disposed) {
-        store.setState({ error: null });
+        store.setState({ error: null, source: 'selection' });
       }
       return await check(current.text);
     } catch (reason) {
@@ -165,6 +208,9 @@ export function mountWebview(
   if (roots.editor) {
     const editor = roots.editor;
     onEditorInput = () => {
+      // Typing here leaves the other app's selection behind: from now on fixes
+      // belong to the box, or they would overwrite text the user never checked.
+      store.setState({ error: null, source: 'box' });
       // Checking is local and deterministic, so it cannot fail on IPC; still
       // guard the UI against an unexpected exception from a core module.
       void check(editor.value).catch(() => undefined);

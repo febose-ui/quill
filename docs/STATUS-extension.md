@@ -106,6 +106,15 @@ Offline style rules no longer flag ordinary uses such as "what kind of dog",
 "speak clearly", "I believe you", "the very first" or "quite a while"
 (`packages/core/grammar/rules/style-precision.test.ts`).
 
+### Mac window and offline words (pass 2)
+
+- Mac window: Apply on typed text changed the selection in another app instead of
+  the box; failed writes were silent; Ignore came back on the next keystroke;
+  readability was never filled in; added words were lost on quit. All fixed.
+- Mac write-back names the text it expects to replace, and the helper refuses if
+  the selection changed. The Swift side is **not compiled here** (needs Xcode).
+- Offline checker accepts about 70 modern words ("ok", "wifi", "onboarding").
+
 ## 2026-11-20 — bug hunt: synonyms flake root-caused; suites green
 
 Baseline gate on a clean tree (main `cf3f802`): `pnpm check` **77 files /

@@ -7,6 +7,10 @@
  * framework-free so it can be unit-tested without a DOM.
  */
 import type { CheckResult, InsightsPayload } from '@quill/core';
+import type { ReadabilitySummary } from '../ui/src/index';
+
+/** Where the text on show came from, and so where a fix is written. */
+export type TextSource = 'box' | 'selection';
 
 /** The complete state both panels render from. */
 export interface WebviewState {
@@ -14,6 +18,10 @@ export interface WebviewState {
   insights: InsightsPayload;
   /** A host-level status/error (e.g. missing Accessibility permission). */
   error?: string | null;
+  readability?: ReadabilitySummary | null;
+  source?: TextSource;
+  /** Words the user added to the dictionary. */
+  dictionary?: string[];
 }
 
 /** Called whenever the state changes. */

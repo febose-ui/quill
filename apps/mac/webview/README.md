@@ -16,9 +16,10 @@ Both are pure Preact views. This folder is only their host:
   both the issue list and a finite `InsightsPayload`. No text is sent to Rust.
 - `store.ts` holds the single `{ result, insights }` snapshot both panels render
   from. It is a framework-free observable store, unit-tested without a DOM.
-- `ipc.ts` is a thin wrapper around Tauri's in-process IPC. Its **only** command
-  is `check_selection`, which asks the local Swift accessibility helper for the
-  current system selection. Checking never crosses IPC. There is no `fetch`,
+- `ipc.ts` is a thin wrapper around Tauri's in-process IPC. `check_selection` asks
+  the local Swift accessibility helper for the current system selection, and
+  `replace_selection` writes a fix back, naming the text the selection must still
+  hold so that nothing else is overwritten. Checking never crosses IPC. There is no `fetch`,
   `XMLHttpRequest`, WebSocket, remote script/font or any other network code.
 - `app.ts` mounts both panels, re-renders them from the store, checks editor
   input locally, and forwards Apply/Ignore/Add-to-dictionary actions to the
@@ -39,6 +40,12 @@ core modules into a single self-contained `dist/webview.js`, inlines the
 Hunspell dictionaries as strings, and copies the local HTML/CSS alongside it.
 `src-tauri/tauri.conf.json` points `build.distDir` at this `dist` folder while
 keeping the window hidden and the menu-bar tray.
+
+## Where a fix goes
+
+Text read with the shortcut is written back to the app it came from. Text typed
+in Quill's box, or edited there after the shortcut, is fixed in the box only.
+Added words are kept in `localStorage`; ignored suggestions last until Quill quits.
 
 ## Runtime flow
 

@@ -37,6 +37,7 @@ function makeDom(): RootRefs {
 }
 
 beforeEach(() => {
+  localStorage.clear();
   // Prevent entry.ts from auto-starting with the real (absent) Tauri bridges.
   (window as unknown as { __QUILL_NO_AUTOSTART__?: boolean }).__QUILL_NO_AUTOSTART__ = true;
   vi.resetModules();
@@ -167,5 +168,122 @@ describe('production webview wiring', () => {
       expect(spelling).not.toContain('recieve');
     });
     expect(invokeMock).not.toHaveBeenCalled();
+  });
+
+  function type(text: string): void {
+    roots.editor.value = text;
+    roots.editor.dispatchEvent(new Event('input'));
+  }
+
+  function press(selector: string, root: HTMLElement = roots.results): void {
+    const button = root.querySelector<HTMLElement>(selector);
+    expect(button).not.toBeNull();
+    button?.focus();
+    button?.click();
+  }
+
+  function originals(): string[] {
+    return [...roots.results.querySelectorAll('.issue-original')].map((el) => el.textContent ?? '');
+  }
+
+  it('applies a fix to typed text in the box, never in another app', async () => {
+    await start();
+    type(TEXT);
+    press('.apply-button');
+
+    expect(roots.editor.value).toBe('I receive teh letter. This is is a test.');
+    expect(invokeMock).not.toHaveBeenCalled();
+    expect(originals()).not.toContain('\u201crecieve\u201d');
+  });
+
+  it('stops writing to the other app once its text is edited in the box', async () => {
+    await start();
+    fireShortcut();
+    await vi.waitFor(() => expect(roots.editor.value).toBe(TEXT));
+    type(`${TEXT} More.`);
+    press('.apply-button');
+
+    expect(roots.editor.value).toBe('I receive teh letter. This is is a test. More.');
+    expect(invokeMock.mock.calls.map(([cmd]) => cmd)).toEqual(['check_selection']);
+  });
+
+  it('names the text a selection must still hold, and shows each fix in the box', async () => {
+    await start();
+    fireShortcut();
+    await vi.waitFor(() => expect(roots.editor.value).toBe(TEXT));
+    press('.apply-button');
+    press('.apply-button'); // A second press during the write is not a second fix.
+
+    const fixed = 'I receive teh letter. This is is a test.';
+    await vi.waitFor(() => expect(roots.editor.value).toBe(fixed));
+    const writes = invokeMock.mock.calls.filter(([cmd]) => cmd === 'replace_selection');
+    expect(writes).toEqual([['replace_selection', { text: fixed, expected: TEXT }]]);
+  });
+
+  it.each([
+    ['refused', async () => false, 'did not accept'],
+    ['failed', async () => Promise.reject('The selection has changed'), 'has changed'],
+  ])('says so when a write is %s and keeps the suggestion', async (_name, reply, message) => {
+    await start();
+    fireShortcut();
+    await vi.waitFor(() => expect(roots.editor.value).toBe(TEXT));
+    invokeMock.mockImplementation(reply);
+    press('.apply-button');
+
+    await vi.waitFor(() =>
+      expect(roots.results.querySelector('[role="alert"]')?.textContent).toContain(message),
+    );
+    expect(roots.editor.value).toBe(TEXT);
+    expect(originals()).toContain('\u201crecieve\u201d');
+
+    type('Fine.');
+    expect(roots.results.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('keeps an ignored suggestion away after more typing, in both panels', async () => {
+    await start();
+    type(TEXT);
+    press('.ignore-button');
+    expect(roots.insights.querySelector('.issue-count')?.textContent).toBe('2 issues');
+
+    type(`${TEXT} More.`);
+    expect(originals()).not.toContain('\u201crecieve\u201d');
+  });
+
+  it('moves focus to the next suggestion, then to the box', async () => {
+    await start();
+    type(TEXT);
+    press('.ignore-button');
+    expect(document.activeElement?.closest('.issue')).toBe(roots.results.querySelector('.issue'));
+    press('.ignore-button');
+    press('.ignore-button');
+    expect(roots.results.querySelector('.issue')).toBeNull();
+    expect(document.activeElement).toBe(roots.editor);
+  });
+
+  it('remembers added words after a restart and lets them be removed', async () => {
+    localStorage.clear();
+    vi.resetModules();
+    await start();
+    type(TEXT);
+    press('.add-dictionary-button');
+    expect(originals()).not.toContain('\u201crecieve\u201d');
+
+    handles.splice(0).forEach((handle) => handle.dispose());
+    vi.resetModules();
+    await start();
+    type(TEXT);
+    expect(originals()).not.toContain('\u201crecieve\u201d');
+
+    press('.remove-word-button');
+    expect(originals()).toContain('\u201crecieve\u201d');
+    expect(roots.results.querySelector('.dictionary')).toBeNull();
+  });
+
+  it('shows readability once there is enough text, and does not praise an empty box', async () => {
+    await start();
+    expect(roots.results.querySelector('.empty-state')?.textContent).toContain('Type above');
+    type('The cat sat on the mat. The dog lay by the door all day.');
+    expect(roots.results.querySelector('.readability-stats')?.textContent).toContain('Very easy');
   });
 });

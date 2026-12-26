@@ -132,16 +132,28 @@ try {
     if (snap.results || snap.insights) break;
   }
   const aiSlot = ((snap?.results || '') + (snap?.insights || '')).includes('AI not connected');
+  // Type a mistake and press Apply: the box itself must change.
+  const applied = await evalJs(`(() => {
+    const box = document.getElementById('quill-editor');
+    box.focus();
+    document.execCommand('insertText', false, 'I recieve it.');
+    const fix = document.querySelector('#quill-results .apply-button');
+    fix?.focus();
+    fix?.click();
+    return box.value;
+  })()`);
+  log('box after Apply:', applied);
   log('snapshot results:', snap?.results);
   log('snapshot insights:', snap?.insights);
   log('js errors:', errors.length ? errors.join(' | ') : 'none');
   result = {
-    ok: !!snap?.results && !!snap?.insights && aiSlot,
+    ok: !!snap?.results && !!snap?.insights && aiSlot && applied === 'I receive it.',
     reason: aiSlot
       ? 'webview rendered results + insights panels with AI-not-connected slot'
       : 'panels did not render expected content',
     results: snap?.results,
     insights: snap?.insights,
+    applied,
     errors,
   };
   ws.close();

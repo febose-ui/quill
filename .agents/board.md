@@ -6,7 +6,17 @@
 
 ## Handoff log
 
-### 2026-12-26 03:20 UTC — Capy cloud loop, pass 2 continued (same branch, still running)
+### 2026-12-26 04:32 UTC — Capy cloud loop, pass 2 continued (same branch, still running)
+
+- Changed, Mac window: Apply on typed text stays in Quill's box; failed writes are
+  shown; Ignore lasts; readability shown; added words kept and removable; the
+  helper refuses to write over a selection that changed.
+- Changed, offline checker: about 70 modern words accepted.
+- Verified: root `pnpm check` 993 tests; both headless smokes; Rust type-checks
+  for macOS, including its tests, which were not run.
+- Open: `apps/mac/selection/main.swift` changed and was not compiled (needs Xcode).
+
+### 2026-12-26 03:10 UTC — Capy cloud loop, pass 2 continued (same branch, still running)
 
 - Changed, main extension: side panel state, layout, keyboard focus; contrast and
   screen-reader markup with a permanent axe scan; underlines on restyled text;
@@ -16,7 +26,8 @@
 - Changed, engine: reported questions, "we are five", "me and my friend goes".
 - Verified: root `pnpm check` 979 tests; engine 559; mock Playwright 299 passed,
   11 skipped, 0 failed; both headless smokes. Frozen v2 unchanged. Full real-engine
-  Playwright: only the 10 tests that need a model still fail.
+  Playwright: 12 failed, 10 for want of a model and 2 through test faults since
+  fixed and passing.
 - Open: as below. Word totals saved by earlier versions are not corrected.
 
 ### 2026-12-26 01:50 UTC — Capy cloud loop, pass 2 (same branch, still running)

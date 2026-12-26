@@ -87,7 +87,7 @@ function ScoreDial({
       'aria-valuemax': '100',
       'aria-valuenow': String(score),
       style: {
-        background: `conic-gradient(#0ea5e9 ${score}%, #e5e7eb ${score}% 100%)`,
+        background: `radial-gradient(closest-side, #fff 86%, transparent 87%), conic-gradient(#0ea5e9 ${score}%, #e5e7eb ${score}% 100%)`,
       },
     },
     h('span', { class: 'score-value' }, String(score)),
@@ -134,7 +134,7 @@ function IssueRow({
         class: 'apply-button',
         onClick: () => onApply(issue, replacement),
       },
-      `Apply: ${replacement.label ?? replacement.value}`,
+      replacement.value === '' ? 'Remove' : `Apply: ${replacement.label ?? replacement.value}`,
     ),
   );
 
@@ -161,7 +161,13 @@ function IssueRow({
  * callbacks are supplied, actionable rows are shown beneath the counts;
  * otherwise the panel is a read-only summary.
  */
-export function InsightsPanel({ insights, issues, onApply, onIgnore }: InsightsPanelProps) {
+export function InsightsPanel({
+  insights,
+  issues,
+  hasText = true,
+  onApply,
+  onIgnore,
+}: InsightsPanelProps) {
   const { scores, tone, stats, categoryCounts, goalAdherence, issueCount } = insights;
   const hasIssues = issueCount > 0 || (issues?.length ?? 0) > 0;
 
@@ -252,11 +258,15 @@ export function InsightsPanel({ insights, issues, onApply, onIgnore }: InsightsP
         categoryRows.length > 0 ? h('ul', { class: 'category-counts' }, ...categoryRows) : null,
         issueRows,
       )
-    : h('p', { class: 'empty-state', role: 'status' }, 'No issues found. Your writing looks good!');
+    : h(
+        'p',
+        { class: 'empty-state' },
+        hasText ? 'No issues found. Your writing looks good!' : 'No issues found yet.',
+      );
 
   const aiSlot = h(
     'section',
-    { class: 'ai-slot', 'aria-label': 'AI features' },
+    { class: 'ai-slot', 'aria-label': 'AI insights' },
     h('h2', { class: 'section-title' }, 'AI rewrite'),
     h('p', { class: 'ai-status' }, AI_NOT_CONNECTED),
   );
@@ -273,7 +283,7 @@ export function InsightsPanel({ insights, issues, onApply, onIgnore }: InsightsP
     scoresSection,
     toneSection,
     analyticsSection,
-    h('section', { class: 'issues', 'aria-label': 'Issues' }, issueContent),
+    h('section', { class: 'issues', 'aria-label': 'Issue summary' }, issueContent),
     aiSlot,
   );
 }

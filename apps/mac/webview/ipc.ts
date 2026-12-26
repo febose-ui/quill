@@ -110,9 +110,17 @@ export function getSelection(invoke: Invoke): Promise<Selection> {
  * Ask the shell to replace the current system selection with `text`. The Rust
  * command returns a boolean (or `{ ok: boolean }`); both shapes are accepted.
  * Text is only sent to Rust for the accessibility write-back, never for checks.
+ * With `expected`, the helper writes only if the selection still holds that text.
  */
-export async function replaceSelection(invoke: Invoke, text: string): Promise<boolean> {
-  const result = await invoke<boolean | { ok?: boolean }>(REPLACE_SELECTION_COMMAND, { text });
+export async function replaceSelection(
+  invoke: Invoke,
+  text: string,
+  expected?: string,
+): Promise<boolean> {
+  const result = await invoke<boolean | { ok?: boolean }>(
+    REPLACE_SELECTION_COMMAND,
+    expected === undefined ? { text } : { text, expected },
+  );
   if (typeof result === 'boolean') return result;
   if (result && typeof result === 'object' && typeof result.ok === 'boolean') return result.ok;
   return false;

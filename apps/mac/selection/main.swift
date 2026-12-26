@@ -12,6 +12,7 @@ import Cocoa
 struct GetSelectionRequest: Decodable {
   let cmd: String
   let text: String?
+  let expected: String?
 }
 
 struct SelectionResponse: Encodable {
@@ -143,6 +144,20 @@ func replaceSelection(with text: String) -> Bool {
   return true
 }
 
+/// Whether the current selection still holds `expected`. Apps disagree on line
+/// endings, so those are compared as one kind.
+func selectionStillHolds(_ expected: String) -> Bool {
+  guard let element = focusedElement(), let text = selectedText(from: element) else {
+    return false
+  }
+  func normalised(_ value: String) -> String {
+    return value
+      .replacingOccurrences(of: "\r\n", with: "\n")
+      .replacingOccurrences(of: "\r", with: "\n")
+  }
+  return normalised(text) == normalised(expected)
+}
+
 // MARK: - Main loop
 
 while let line = readLine(strippingNewline: true) {
@@ -173,7 +188,11 @@ while let line = readLine(strippingNewline: true) {
     }
   case "replace_selection":
     if let text = request.text {
-      emit(OkResponse(ok: replaceSelection(with: text)))
+      if let expected = request.expected, !selectionStillHolds(expected) {
+        emit(ErrorResponse(error: "selection_changed"))
+      } else {
+        emit(OkResponse(ok: replaceSelection(with: text)))
+      }
     } else {
       emit(ErrorResponse(error: "missing_text"))
     }

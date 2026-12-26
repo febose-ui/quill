@@ -16,7 +16,12 @@ import {
   type MountedWebview,
   type WebviewActions,
 } from './app';
-import { addToPersonalDictionary } from './engine';
+import {
+  addToPersonalDictionary,
+  ignoreIssue,
+  personalWords,
+  removeFromPersonalDictionary,
+} from './engine';
 import {
   createTauriInvoke,
   createTauriListen,
@@ -28,6 +33,34 @@ import { createShortcutBridge, type BridgePorts } from '../shell/bridge/shortcut
 
 function byId<T extends HTMLElement>(id: string): T | null {
   return document.getElementById(id) as T | null;
+}
+
+/** Replace part of the box the way typing would, so Cmd+Z takes it back. */
+function editBox(editor: HTMLTextAreaElement, start: number, end: number, value: string): void {
+  editor.focus();
+  editor.setSelectionRange(start, end);
+  const done =
+    value === ''
+      ? document.execCommand?.('delete')
+      : document.execCommand?.('insertText', false, value);
+  if (done) return;
+  editor.setRangeText(value, start, end, 'end');
+  editor.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+/**
+ * Run an action that may remove the button that was pressed, then move keyboard
+ * focus to the suggestion that took its place, or to the box when none is left.
+ */
+function keepFocus(panel: HTMLElement, editor: HTMLElement | null, action: () => void): void {
+  const selector = '.issue, .insight-issue';
+  const row = document.activeElement?.closest(selector);
+  const index = row ? [...panel.querySelectorAll(selector)].indexOf(row) : -1;
+  action();
+  if (index < 0 || document.activeElement?.closest(selector)) return;
+  const rows = panel.querySelectorAll(selector);
+  const next = rows[Math.min(index, rows.length - 1)]?.querySelector<HTMLElement>('button');
+  (next ?? editor)?.focus();
 }
 
 /** Injectable bridges, so happy-dom tests can drive a fake Tauri event bus. */
@@ -62,42 +95,69 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
   // `app` is assigned right after the actions object is built; every action
   // reads it lazily at click time.
   let app: MountedWebview | null = null;
+  let applying = false;
+
+  const keepPanelFocus = (action: () => void): void =>
+    keepFocus(insights.contains(document.activeElement) ? insights : results, editor, action);
+
+  const recheck = (): void => {
+    const current = app;
+    if (!current) return;
+    keepPanelFocus(() => {
+      current.store.setState({ dictionary: personalWords() });
+      void current.refresh();
+    });
+  };
 
   const actions: WebviewActions = {
     onApply(issue, replacement) {
       const current = app;
-      if (!current) return;
-      const text = current.store.getState().result.text;
+      if (!current || applying) return;
+      const { result, source } = current.store.getState();
+      const text = result.text;
       if (issue.start < 0 || issue.end > text.length || issue.start > issue.end) return;
+
+      if (source === 'box' && editor) {
+        editBox(editor, issue.start, issue.end, replacement.value);
+        return;
+      }
 
       // Apply the fix to the full text and write it back through the helper.
       const next = text.slice(0, issue.start) + replacement.value + text.slice(issue.end);
-      void replaceSelection(invoke, next).then((ok) => {
-        if (ok) void current.check(next);
-      });
+      applying = true;
+      replaceSelection(invoke, next, source === 'selection' ? text : undefined)
+        .then((ok) => {
+          if (!ok) throw new Error('The other app did not accept the change.');
+          // A new selection may have been read while the write was under way.
+          if (current.store.getState().result.text !== text) return;
+          if (editor) editor.value = next;
+          current.store.setState({ error: null });
+          keepPanelFocus(() => void current.check(next));
+        })
+        .catch((reason: unknown) => {
+          current.store.setState({ error: selectionErrorMessage(reason) });
+        })
+        .finally(() => {
+          applying = false;
+        });
     },
     onIgnore(issue) {
-      const current = app;
-      if (!current) return;
-      const state = current.store.getState();
-      const issues = state.result.issues.filter(
-        (candidate) =>
-          !(
-            candidate.ruleId === issue.ruleId &&
-            candidate.start === issue.start &&
-            candidate.end === issue.end
-          ),
-      );
-      current.store.setState({ result: { ...state.result, issues } });
+      ignoreIssue(issue);
+      recheck();
     },
     onAddToDictionary(word) {
       addToPersonalDictionary(word);
-      const current = app;
-      if (current) void current.refresh();
+      recheck();
+    },
+    onRemoveFromDictionary(word) {
+      removeFromPersonalDictionary(word);
+      recheck();
+      if (document.activeElement === document.body) editor?.focus();
     },
   };
 
   app = mountWebview({ results, insights, editor }, invoke, actions);
+  app.store.setState({ dictionary: personalWords() });
 
   // Adapt the generic Tauri `listen` payload to the shortcut bridge's typed
   // event. The payload emitted by Rust is the accelerator string.

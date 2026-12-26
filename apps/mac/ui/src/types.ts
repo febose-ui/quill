@@ -34,6 +34,8 @@ export interface ResultsPanelProps extends ResultsPanelHandlers {
   issues: Issue[];
   /** Optional readability analysis. `null`/`undefined` renders a placeholder. */
   readability?: ReadabilitySummary | null;
+  /** `false` before there is anything to check, so an empty box is not praised. */
+  hasText?: boolean;
 }
 
 /** A category bucket ready for rendering. */

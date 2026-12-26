@@ -15,6 +15,8 @@ export interface GetSelectionRequest {
 export interface ReplaceSelectionRequest {
   cmd: 'replace_selection';
   text: string;
+  /** Write only while the selection still holds this text. */
+  expected?: string;
 }
 
 export type SelectionRequest = GetSelectionRequest | ReplaceSelectionRequest;
@@ -77,7 +79,11 @@ export function isSelectionRequest(value: unknown): value is SelectionRequest {
   if (value['cmd'] === 'get_selection') {
     return true;
   }
-  return value['cmd'] === 'replace_selection' && typeof value['text'] === 'string';
+  return (
+    value['cmd'] === 'replace_selection' &&
+    typeof value['text'] === 'string' &&
+    (value['expected'] === undefined || typeof value['expected'] === 'string')
+  );
 }
 
 export function isSelectionResponse(value: unknown): value is SelectionResponse {

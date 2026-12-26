@@ -37,6 +37,9 @@ const GET_SELECTION_REQUEST: &str = "{\"cmd\":\"get_selection\"}";
 struct ReplaceSelectionRequest<'a> {
     cmd: &'a str,
     text: &'a str,
+    /// Text the selection must still hold; the helper refuses to write otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    expected: Option<&'a str>,
 }
 
 /// Every possible single-line reply from the Swift helper. The helper emits a
@@ -106,6 +109,11 @@ fn friendly_error(code: &str) -> String {
         .to_string(),
         "selection_unavailable" => "No text is selected in the active application.".to_string(),
         "invalid_json" => "The selection helper received an invalid request.".to_string(),
+        "selection_changed" => concat!(
+            "The selection has changed since Quill read it, so nothing was replaced. ",
+            "Select the text and press the shortcut again."
+        )
+        .to_string(),
         "missing_text" => "No replacement text was supplied.".to_string(),
         "unknown_command" => "The selection helper received an unknown command.".to_string(),
         other => format!("Selection helper error: {other}"),
@@ -140,10 +148,15 @@ pub fn check_selection(window: tauri::Window) -> Result<Selection, String> {
 /// The helper writes to the frontmost app, and clicking Apply makes that Quill.
 /// Hiding Quill hands focus back to the app the selection came from.
 #[tauri::command(async)]
-pub fn replace_selection(app: tauri::AppHandle, text: String) -> Result<bool, String> {
+pub fn replace_selection(
+    app: tauri::AppHandle,
+    text: String,
+    expected: Option<String>,
+) -> Result<bool, String> {
     let request = serde_json::to_string(&ReplaceSelectionRequest {
         cmd: "replace_selection",
         text: &text,
+        expected: expected.as_deref(),
     })
     .map_err(|err| format!("failed to encode selection helper request: {err}"))?;
 
@@ -234,11 +247,26 @@ mod tests {
         let request = ReplaceSelectionRequest {
             cmd: "replace_selection",
             text: "a \"quoted\" line\nsecond line",
+            expected: None,
         };
         let line = serde_json::to_string(&request).unwrap();
         let parsed: serde_json::Value = serde_json::from_str(&line).unwrap();
         assert_eq!(parsed["cmd"], "replace_selection");
         assert_eq!(parsed["text"], "a \"quoted\" line\nsecond line");
         assert!(!line.contains('\n'));
+        assert!(parsed.get("expected").is_none());
+    }
+
+    #[test]
+    fn replace_request_carries_the_text_it_expects_to_replace() {
+        let request = ReplaceSelectionRequest {
+            cmd: "replace_selection",
+            text: "the",
+            expected: Some("teh"),
+        };
+        let parsed: serde_json::Value =
+            serde_json::from_str(&serde_json::to_string(&request).unwrap()).unwrap();
+        assert_eq!(parsed["expected"], "teh");
+        assert!(friendly_error("selection_changed").contains("nothing was replaced"));
     }
 }
