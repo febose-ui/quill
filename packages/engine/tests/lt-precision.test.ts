@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { shouldIgnoreLanguageToolMatch } from "../src/rules/languagetool.js";
+import { rankSpellings, shouldIgnoreLanguageToolMatch } from "../src/rules/languagetool.js";
 import { LT_PRECISION_CONTROLS } from "../evals/tuning/lt-precision.js";
 for (const item of LT_PRECISION_CONTROLS)
   it(`preserves ${item.text}`, () => {
@@ -282,3 +282,12 @@ for (const [text, token] of [
       }),
     ).toBe(false);
   });
+
+it.each([
+  ["realy", ["real", "ready", "really"], "really"],
+  ["shoping", ["hoping", "shopping"], "shopping"],
+  ["centr", ["CENTR", "centre"], "centre"],
+  ["teh", ["the", "tech"], "the"],
+])("puts the likeliest spelling of %s first", (typo, candidates, best) => {
+  expect(rankSpellings(typo, candidates)[0]).toBe(best);
+});

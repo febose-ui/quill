@@ -159,6 +159,22 @@ function isNameParticle(text: string, start: number, end: number): boolean {
   );
 }
 
+const undouble = (word: string) => word.toLowerCase().replace(/(\p{L})\1/gu, "$1");
+
+/**
+ * LanguageTool puts the nearest word first, which is often not the one meant.
+ * A missing or extra double letter is the commonest slip ("realy" -> "really",
+ * not "real"), and an acronym is rarely intended ("centr" -> "CENTR").
+ */
+export function rankSpellings(original: string, candidates: string[]): string[] {
+  const rank = (candidate: string): number => {
+    const isAcronym = candidate.length > 1 && candidate === candidate.toUpperCase();
+    if (isAcronym && original !== original.toUpperCase()) return 2;
+    return undouble(candidate) === undouble(original) ? 0 : 1;
+  };
+  return [...candidates].sort((a, b) => rank(a) - rank(b));
+}
+
 /** Strip diacritics: "café" -> "cafe". */
 const stripAccents = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
@@ -721,10 +737,12 @@ export class RulesChecker {
         continue;
       }
 
-      const replacements = (match.replacements ?? [])
+      const candidates = (match.replacements ?? [])
         .map((r) => r.value)
-        .filter((v) => typeof v === "string" && v !== original)
-        .slice(0, 5);
+        .filter((v) => typeof v === "string" && v !== original);
+      const replacements = (
+        issueType === "misspelling" ? rankSpellings(original, candidates) : candidates
+      ).slice(0, 5);
 
       const category = mapLanguageToolCategory(match);
       const title = buildShortTitle(match, category);
