@@ -196,6 +196,13 @@ Offline style rules no longer flag ordinary uses such as "what kind of dog",
   person closes stays closed until they do that or move to another box. Before,
   it came back after the next keystroke and only ever began at the first issue.
 
+- Offline side panel: it asks the page for its text when it opens, when the
+  person changes tab and when its own box is emptied (new local message
+  `GET_EDITOR_TEXT`); before, it stayed empty until the next keystroke. Fixes and
+  rewrites of text typed into the panel now change that text; before, they were
+  sent to the page. Covered by `offline-panel.spec.ts`; changing tab was not
+  tried in a browser.
+
 ## 2026-11-20 — bug hunt: synonyms flake root-caused; suites green
 
 Baseline gate on a clean tree (main `cf3f802`): `pnpm check` **77 files /

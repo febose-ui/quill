@@ -75,6 +75,8 @@ export interface SidepanelStore {
   check(): Promise<void>;
   /** Request only a fresh insights payload. */
   refreshInsights(): Promise<void>;
+  /** Ask the page for the text of the box last written in. */
+  loadEditorText(): Promise<void>;
   /** Load persisted goals via the settings contract. */
   loadGoals(): Promise<void>;
   /** Request the persisted activity summary on load. */
@@ -301,6 +303,11 @@ export function createSidepanelStore(options: SidepanelStoreOptions): SidepanelS
     await dispatch({ type: 'INSIGHTS_REQUEST', requestId: nextRequestId(), text: state.text });
   }
 
+  /** Show what is already written in the page; it answers with EDITOR_TEXT. */
+  async function loadEditorText(): Promise<void> {
+    await dispatch({ type: 'GET_EDITOR_TEXT' });
+  }
+
   async function loadGoals(): Promise<void> {
     await dispatch({ type: 'GET_SETTINGS' });
   }
@@ -312,13 +319,14 @@ export function createSidepanelStore(options: SidepanelStoreOptions): SidepanelS
   function setText(text: string): void {
     if (state.text === text) return;
     // Typing in the panel deliberately takes precedence over the editor mirror
-    // and cancels any queued automatic check.
-    manualOverride = true;
+    // and cancels any queued automatic check. Emptying the box hands it back.
+    manualOverride = text !== '';
     cancelEditorCheck();
     // Taking manual control of the text invalidates any remembered rewrite.
     humanizeSnapshot = null;
     state = { ...state, text };
     notify();
+    if (!manualOverride) void loadEditorText();
   }
 
   function setCategory(category: CategoryFilter): void {
@@ -341,13 +349,24 @@ export function createSidepanelStore(options: SidepanelStoreOptions): SidepanelS
     void refreshInsights();
   }
 
+  /** Change text typed or pasted into the panel itself; the page has no part in it. */
+  function editOwnText(start: number, expected: string, value: string): void {
+    const { text } = state;
+    if (text.slice(start, start + expected.length) !== expected) return;
+    state = { ...state, text: text.slice(0, start) + value + text.slice(start + expected.length) };
+    notify();
+    void runCheckForText(state.text);
+  }
+
   function acceptIssue(issue: Issue, value?: string): void {
     const chosen = value ?? issue.replacements[0]?.value;
     // Always dismiss the card locally, even when there is no fix to apply.
     state = { ...state, issues: state.issues.filter((item) => !sameIssue(item, issue)) };
     notify();
 
-    if (chosen !== undefined) {
+    if (chosen !== undefined && manualOverride) {
+      editOwnText(issue.start, issue.original, chosen);
+    } else if (chosen !== undefined) {
       // The panel cannot edit the active editor itself: the background
       // forwards this message to the content script, which applies the edit
       // through the same safe path used by suggestion cards.
@@ -400,6 +419,10 @@ export function createSidepanelStore(options: SidepanelStoreOptions): SidepanelS
    */
   function restoreIssue(issue: Issue, value: string, index: number): void {
     if (state.issues.some((item) => sameIssue(item, issue))) return;
+    if (manualOverride) {
+      editOwnText(issue.start, value, issue.original);
+      return;
+    }
     void dispatch({
       type: 'UNDO_REPLACEMENT',
       ruleId: issue.ruleId,
@@ -432,6 +455,10 @@ export function createSidepanelStore(options: SidepanelStoreOptions): SidepanelS
     const status: HumanizeStatus = { changed: result?.changed === true, changeCount };
     if (status.changed && typeof result?.text === 'string') {
       humanizeSnapshot = { previousText, newText: result.text };
+      if (manualOverride) {
+        editOwnText(0, previousText, result.text);
+        return status;
+      }
       await dispatch({
         type: 'REPLACE_DOCUMENT',
         expectedText: previousText,
@@ -446,6 +473,10 @@ export function createSidepanelStore(options: SidepanelStoreOptions): SidepanelS
     const snapshot = humanizeSnapshot;
     if (!snapshot) return;
     humanizeSnapshot = null;
+    if (manualOverride) {
+      if (state.text === snapshot.newText) editOwnText(0, snapshot.newText, snapshot.previousText);
+      return;
+    }
     await dispatch({
       type: 'REPLACE_DOCUMENT',
       expectedText: snapshot.newText,
@@ -463,6 +494,7 @@ export function createSidepanelStore(options: SidepanelStoreOptions): SidepanelS
     setText,
     check,
     refreshInsights,
+    loadEditorText,
     loadGoals,
     loadAnalytics,
     setCategory,

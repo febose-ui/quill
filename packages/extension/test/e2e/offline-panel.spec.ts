@@ -1,0 +1,53 @@
+// The offline extension's side panel (apps/extension), opened as a page, beside a page with a half-written text.
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
+import { chromium, test, expect, type BrowserContext, type Page } from "@playwright/test";
+
+const OFFLINE = resolve(import.meta.dirname, "../../../../apps/extension/dist");
+test.skip(!existsSync(OFFLINE), "build it first: pnpm --filter @quill/extension build");
+
+const TEXT = "I like teh plan.";
+let context: BrowserContext;
+let page: Page;
+let panel: Page;
+test.beforeEach(async () => {
+  context = await chromium.launchPersistentContext("", {
+    channel: "chromium",
+    args: [`--disable-extensions-except=${OFFLINE}`, `--load-extension=${OFFLINE}`],
+  });
+  await context.route("http://127.0.0.1:9779/x", (r) => r.fulfill({ contentType: "text/html", body: `<!doctype html><title>t</title><textarea style="width:400px;height:80px"></textarea>` }));
+  page = await context.newPage();
+  await page.goto("http://127.0.0.1:9779/x");
+  await page.click("textarea");
+  await page.keyboard.type(TEXT);
+  await expect(page.locator("[data-quill-underline]")).toHaveCount(1);
+  const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker"));
+  panel = await context.newPage();
+  await panel.goto(`chrome-extension://${new URL(worker.url()).host}/sidepanel/sidepanel.html`);
+});
+test.afterEach(() => context.close());
+
+const own = () => panel.locator("#quill-text");
+const chip = (text: string) => panel.locator(".quill-issue-card button", { hasText: text }).first();
+
+test("shows and fixes text that was written before it opened", async () => {
+  await expect(own()).toHaveValue(TEXT);
+  await chip("the").click();
+  await expect(page.locator("textarea")).toHaveValue("I like the plan.");
+  await expect(own()).toHaveValue("I like the plan.");
+});
+
+test("fixes text pasted into the panel there, not in the page, and goes back to the page when emptied", async () => {
+  await expect(own()).toHaveValue(TEXT);
+  await own().fill("I like teh idea. We was late.");
+  await panel.click("#quill-check-button");
+  await chip("the").click();
+  await expect(own()).toHaveValue("I like the idea. We was late.");
+  await chip("were").click();
+  await expect(own()).toHaveValue("I like the idea. We were late.");
+  await expect(page.locator("textarea")).toHaveValue(TEXT);
+
+  await own().fill("");
+  await panel.locator("#quill-text").blur();
+  await expect(own()).toHaveValue(TEXT);
+});

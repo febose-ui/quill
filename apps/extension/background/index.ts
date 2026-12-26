@@ -727,6 +727,11 @@ export function createBackground(options: BackgroundOptions): BackgroundControll
         await forwardToExtensionPages(message);
         return undefined;
 
+      case 'GET_EDITOR_TEXT':
+        // The page in front, unless the panel itself is in front as a tab.
+        await forwardToActiveTab(message, sender?.tab ? lastEditorTabId : undefined);
+        return undefined;
+
       case 'GET_ANALYTICS': {
         await ensureHydrated();
         return { type: 'ANALYTICS_RESULT', analytics: currentAnalytics() };

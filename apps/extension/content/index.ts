@@ -350,6 +350,10 @@ function handleMessage(raw: unknown): void {
     void replaceDocumentFromMessage(message);
     return;
   }
+  if (message.type === 'GET_EDITOR_TEXT') {
+    if (activeField) broadcastEditorText(activeField);
+    return;
+  }
   if (message.type === 'IGNORE_ISSUE') {
     if (activeField) requestCheck(activeField);
     return;

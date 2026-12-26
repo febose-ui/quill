@@ -318,6 +318,22 @@ describe('CHECK_RESULT correlation', () => {
     expect(store.getState().issues).toEqual(sampleIssues);
   });
 
+  it('fixes the text typed into the panel itself, and hands back to the page when emptied', async () => {
+    const { store, sent } = setup({ initialText: '' });
+    const issue = { ...sampleIssues[0]!, start: 7, end: 10, original: 'teh' };
+    store.setText('I like teh plan.');
+    store.acceptIssue(issue, 'the');
+    expect(store.getState().text).toBe('I like the plan.');
+    store.restoreIssue(issue, 'the', 0);
+    expect(store.getState().text).toBe('I like teh plan.');
+    expect(sent.some(({ type }) => /_REPLACEMENT$/.test(type))).toBe(false);
+
+    store.setText('');
+    expect(sent).toContainEqual({ type: 'GET_EDITOR_TEXT' });
+    store.handleMessage({ type: 'EDITOR_TEXT', text: 'From the page.' });
+    expect(store.getState().text).toBe('From the page.');
+  });
+
   it('ignores a stale CHECK_RESULT from an older text after a manual check', async () => {
     let resolveAaa: (() => void) | undefined;
     const send: SendMessage = async (message) => {
