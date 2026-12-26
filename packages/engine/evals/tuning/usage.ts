@@ -63,6 +63,14 @@ export const TUNING_USAGE: V2Item[] = [
   bad("73", "He built the whole house [[hisself|himself]].", "word_choice"),
   bad("74", "[[Lets|Let's]] meet at the café.", "punctuation"),
   bad("75", "I think [[your|you're]] right about the date.", "homophones"),
+  bad("80", "[[Me and my cousin goes|My cousin and I go]] fishing in July.", "grammar_agreement"),
+  bad("81", "It rained. [[Me and my sister were|My sister and I were]] stuck indoors.", "word_choice"),
+  bad("82", "[[We are six|There are six of us]] in our flat.", "word_choice"),
+  bad("83", "The clerk asked me where [[was I|I was]] born.", "grammar_agreement"),
+  bad("84", "He wondered why [[were they|they were]] so quiet.", "grammar_agreement"),
+  bad("85", "The doctor [[suggested you to |suggested that you ]]stop smoking.", "grammar_agreement"),
+  bad("86", "We had two [[quizes|quizzes]] this week.", "spelling"),
+  bad("87", "The results were [[publically|publicly]] available.", "spelling"),
 ];
 
 export const TUNING_USAGE_CLEAN: V2Item[] = [
@@ -130,4 +138,14 @@ export const TUNING_USAGE_CLEAN: V2Item[] = [
   clean("74", "Your right to vote matters."),
   clean("75", "Before I will sign anything, I want a lawyer."),
   clean("76", "Why we left is a long story."),
+  clean("80", "Me and my big mouth."),
+  clean("81", "They saw me and my sister at the station."),
+  clean("82", "We are two in the morning people."),
+  clean("83", "We are five minutes away in our car."),
+  clean("84", "I asked who was I to judge."),
+  clean("85", "Nobody asked. Where are you going?"),
+  clean("86", "She asked where you were going."),
+  clean("87", "Have you asked when is best?"),
+  clean("88", "I would suggest you to the committee."),
+  clean("89", "What he asked, why was he late, stayed with me."),
 ];

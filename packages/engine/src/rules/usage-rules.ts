@@ -34,7 +34,7 @@ const REPORTING =
   "said|added|replied|asked|recalled|explained|admitted|claimed|believed|insisted|noted|remarked|whispered|shouted|supposed|guessed|suggested|argued|promised|warned|reported|announced|agreed|confessed|answered|repeated|continued|remembered|realised|realized|noticed|decided|hoped|wondered|imagined|assumed|feared";
 /** A finite verb of a plain statement; "have to say" and "was told" are asides. */
 const STATEMENT_VERB = String.raw`(?!(?:${REPORTING})\b|(?:have|had|has) to\b|(?:was|were|am|is|are) (?:told|sure|afraid|sorry|certain|informed)\b)(?:am|is|are|was|were|has|have|had|could|could not|couldn't|did not|didn't|went|got|left|came|made|took|bought|saw|ran|ate|won|lost|sat|slept|spent|gave|found|met|[a-z]{3,}ed)`;
-const SUBJECT: Record<string, string> = { me: "I", him: "he", her: "she", us: "we", them: "they" };
+const SUBJECT: Record<string, string> = { me: "I", him: "he", her: "she", us: "we", them: "they", you: "you" };
 
 const cap = (word: string) => word[0].toUpperCase() + word.slice(1);
 const one = (table: Record<string, string>) => (match: string) => [table[match.toLowerCase()]];
@@ -193,7 +193,7 @@ export const USAGE_RULES: PatternRule[] = [
   },
   {
     id: "SUGGEST_ME_TO",
-    pattern: /\b(suggest(?:s|ed)?) (me|him|us|them) to (?=(?:go|try|read|take|see|visit|use|buy|apply|study|talk|speak|wait|change|start|stop|do|get|look|make)\b)/gi,
+    pattern: /\b(suggest(?:s|ed)?) (me|him|her|us|them|you) to (?=(?:go|try|read|take|see|visit|use|buy|apply|study|talk|speak|wait|change|start|stop|do|get|look|make)\b)/gi,
     category: "correctness",
     title: "Verb pattern",
     message: '"Suggest" is followed by "that" and a subject.',
@@ -504,6 +504,53 @@ export const USAGE_RULES: PatternRule[] = [
     message: 'Write "you\'re" for "you are."',
     explanation: '"Your" shows possession; "you\'re" is short for "you are."',
     replacements: (_match, [y]) => [`${y}ou're`],
+  },
+  {
+    // Singular verbs only; the pronoun rule above handles "me and my sister went."
+    id: "ME_AND_MY_GOES",
+    pattern: new RegExp(
+      String.raw`(?<=${START})Me and my ([a-z]+) (${alternatives(PLURAL)})\b`,
+      "g",
+    ),
+    category: "correctness",
+    title: "Subject pronoun",
+    message: 'Use "I" for the subject, and a plural verb for two people.',
+    explanation: 'Two people are the subject, and "me" is for the object: "My friend and I go to school."',
+    replacements: (_match, [who, verb]) => [`My ${who} and I ${PLURAL[verb]}`],
+  },
+  {
+    id: "WE_ARE_FIVE",
+    pattern: new RegExp(
+      String.raw`(?<=${START})We are (two|three|four|five|six|seven|eight|nine|ten)(?= in (?:my|our|the) (?:family|house|class|team|group|flat|room)\b)`,
+      "g",
+    ),
+    category: "correctness",
+    title: "Counting people",
+    message: 'Use "there are ... of us" to say how many people there are.',
+    explanation: 'English says "there are five of us in my family," not "we are five."',
+    replacements: (_match, [count]) => [`There are ${count} of us`],
+  },
+  {
+    // "I asked who was I to judge" is an idiom, so "who" is left out.
+    id: "ASKED_WHERE_ARE_YOU",
+    pattern: /(?<=\b(?:asked|wondered)(?: (?:me|you|him|her|us|them))? (?:where|why|when|how) )(am|is|are|was|were) (I|you|he|she|we|they)\b(?=[^.!?,;:\n"“”]{0,60}\.(?:\s|$))/g,
+    category: "correctness",
+    title: "Reported question",
+    message: "Put the subject before the verb in a reported question.",
+    explanation: 'A question inside a statement keeps the normal word order: "she asked where you were."',
+    replacements: (_match, [verb, subject]) => [`${subject} ${verb}`],
+  },
+  {
+    id: "MISSPELT_QUIZZES_PUBLICLY",
+    pattern: /\b(?:quizes|publically)\b/gi,
+    category: "correctness",
+    title: "Spelling",
+    message: "This word is misspelled.",
+    explanation: 'The standard spellings are "quizzes" and "publicly."',
+    replacements: (match) => {
+      const word = match.toLowerCase() === "quizes" ? "quizzes" : "publicly";
+      return [/^[A-Z]/.test(match) ? cap(word) : word];
+    },
   },
   {
     // "I was tired, I went to bed early." Two short statements, each with its

@@ -518,3 +518,10 @@ of accuracy. They flag nothing in the 1.1 million words of README and
 documentation text on this machine, nor in the clean tuning sentences. Frozen v2
 rules: 98.3/49.6/65.9 (recall was 48.7), no clean false flags; rules+LT
 unchanged at 90.8/84.6/87.6, 2.4%.
+
+**Four more, and one widened (2026-12-26).** "Me and my friend goes", "we are
+five in my family", "she asked where are you going.", "quizes"/"publically",
+and "suggest you/her to go". No hits in 1,115,705 words of README and
+documentation text; frozen v2 scores did not move. Still unflagged from the
+learner probe: "I am boring in class" and "I would like going there now", which
+are both valid English in some contexts.
