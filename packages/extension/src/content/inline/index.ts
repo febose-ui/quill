@@ -57,6 +57,12 @@ export function startInline(ctx: ContentContext): InlineController {
     if (ui) return ui;
     ui = ctx.ui;
     ui.addStyle("inline", css);
+    ui.onMoved(() => {
+      // An element moved from under the pointer never gets its mouseleave.
+      if (card) card.hovered = false;
+      if (badge) badge.hovered = false;
+      relayout();
+    });
     card = new HoverCard(ui.floating, {
       accept: (s, r) => { const o = ownerOfCard(); if (o) void accept(o, s, r); },
       dismiss: (s) => { const o = ownerOfCard(); if (o) dismiss(o, s); },
@@ -538,6 +544,7 @@ export function startInline(ctx: ContentContext): InlineController {
       if (s.adapter.kind !== "contenteditable" && (s.el as HTMLTextAreaElement).value !== s.text) dirty.add(s);
       if (ticks % 3 === 0 && needsGeometry(s)) s.refreshStructure();
     }
+    ui?.place();
     verify();
   }, 1000);
   offs.push(() => clearInterval(timer));

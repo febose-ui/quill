@@ -67,6 +67,14 @@ field is now compared with the text once a second, 50 ms after a click, and when
 a transition or animation ends (`geometry.spec.ts`). Typing in 2,000 words still
 causes no long tasks.
 
+### Fields in dialogs, popovers and full screen
+
+Quill was invisible and could not be clicked for a field inside a modal
+`<dialog>`, an open popover or a full-screen element, because the browser draws
+those above everything else. Quill's root now moves into that element while it
+holds the focus and returns to the page afterwards (`ui/root.ts`,
+`top-layer.spec.ts`). Escape still closes Quill's panel before the dialog.
+
 ## 2026-11-20 — bug hunt: synonyms flake root-caused; suites green
 
 Baseline gate on a clean tree (main `cf3f802`): `pnpm check` **77 files /

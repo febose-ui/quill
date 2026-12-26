@@ -113,7 +113,7 @@ export class HoverCard {
     this.token++;
     if (this.hovered) { this.hovered = false; this.actions.hoverChange(false); }
     this.el.classList.remove("q-open");
-    this.removeTimer = setTimeout(() => { this.removeTimer = null; if (!this.suggestion) this.el.remove(); }, 180);
+    this.removeTimer = setTimeout(() => { this.removeTimer = null; if (!this.suggestion) { this.el.remove(); this.hovered = false; } }, 180);
   }
 
   private build(s: Suggestion) {
