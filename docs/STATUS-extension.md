@@ -2,8 +2,25 @@ EXTENSION DONE
 
 # STATUS — EXTENSION
 
-Last update: 2026-11-20. The dated sections are newest-first; earlier
+Last update: 2026-12-26. The dated sections are newest-first; earlier
 measurements are retained as history.
+
+## 2026-12-26 — Undo all, working switches, state per tab
+
+Branch `quill/8h-loop-20261225`, base `9db631c`.
+
+- **Undo all** after Fix all and Accept all, for 20 seconds, in one click. It
+  refuses when the text has changed since. Not wired into Google Docs mode.
+- **Offline extension:** the spelling, grammar, style and underline switches now
+  take effect and re-check the active field. Ignores, pending checks and word
+  counts are kept per tab.
+- **Mac shell:** the global shortcut now reaches the window. Not run on a Mac;
+  see `docs/VERIFY-BUGFIXES.md`.
+- `pnpm audit` and `npm audit` report 0 advisories.
+
+`pnpm check` 77 files / 902 tests pass; both headless smokes pass. Playwright on
+the real engine: 184 passed, 81 skipped, 10 failed. All 10 are rewrite and reply
+tests that need the model proxy, and the same 10 failed on the base commit.
 
 ## 2026-11-20 — bug hunt: synonyms flake root-caused; suites green
 

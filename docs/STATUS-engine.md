@@ -2,9 +2,43 @@ ENGINE DONE
 
 # Quill Engine Status
 
-Last update: 2026-11-20. The dated sections below are in reverse
-chronological order; the 2026-11-20 section is authoritative for current
+Last update: 2026-12-26. The dated sections below are in reverse
+chronological order; the 2026-12-26 section is authoritative for current
 numbers. Older measurements are retained as history.
+
+## 2026-12-26 — learner mistakes, protected names, fewer comma-splice flags
+
+Branch `quill/8h-loop-20261225`, base `9db631c`.
+
+| Frozen v2 | P | R | F1 | Clean false flags | Upstream errors |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Rules, before | 98.2% | 47.9% | 64.4% | 0.0% | 0 |
+| Rules, after | 98.3% | 48.7% | 65.1% | 0.0% | 0 |
+| Rules + LT, before | 90.7% | 83.8% | 87.1% | 2.4% | 0 |
+| Rules + LT, after | 90.8% | 84.6% | 87.6% | 2.4% | 0 |
+
+The full pipeline was **not measured**: this machine has no model proxy. For the
+same reason the hard-negative run failed on all 44 items and says nothing.
+
+- `src/rules/usage-rules.ts`: 20 closed-list rules for agreement, tense, word
+  choice and verb patterns, tuned on `evals/tuning/usage.ts`.
+- Accented, hyphenated and mixed-case names, particles inside names ("Estádio da
+  Luz") and camelCase identifiers are no longer spell-checked.
+- "However" and similar words need a clause before and a new subject after. Over
+  210,500 words of documentation and older prose the comma-splice rules went
+  from 10 flags, all wrong, to none.
+- List markers and code after a full stop are ignored. A question followed by a
+  lowercase word now offers a capital.
+- Lines written in Portuguese, Spanish, French, German, Italian or Dutch are
+  skipped (`src/utils/foreign-text.ts`). With English selected, two Portuguese
+  sentences used to get 15 spelling flags. Clearly English lines are unaffected.
+- Protected spans are computed once per paragraph instead of once per match. The
+  contract test with a paragraph over LanguageTool's limit fell from 18.8 s to
+  5.2 s.
+- LanguageTool runs with `TCP_NODELAY`. Kept-alive requests on Linux waited about
+  40 ms without it; the median fell from about 48 ms to 15–19 ms.
+
+Engine suite: 42 files / 427 tests pass.
 
 ## 2026-11-20 — bug-hunt hardening (huge pastes, LT OOM, observability)
 

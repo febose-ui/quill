@@ -9,17 +9,20 @@
  *  - paired single quotations with boundary quotes ('…' and ‘…’), so
  *    apostrophes inside words (don't, won't) never open a span;
  *  - reference-list sections (References / Works Cited / Bibliography /
- *    Citations / Sources heading followed by contiguous entry lines).
+ *    Citations / Sources heading followed by contiguous entry lines);
+ *  - lines written in another language.
  *
  * Pairing is per-line for straight quotes (a stray quote never disables
  * checking for the rest of the document). Curly quotes may span lines.
  * A reference section ends at the first empty line.
  */
 
+import { isForeignLine } from "./foreign-text.js";
+
 export interface ProtectedSpan {
   start: number;
   end: number;
-  reason: "quotation" | "reference";
+  reason: "quotation" | "reference" | "foreign";
 }
 
 const QUOTE_PATTERNS: RegExp[] = [
@@ -41,7 +44,15 @@ const REFERENCE_HEADING =
  * Collect all protected spans. Overlaps are fine for callers that test
  * containment; spans are returned sorted by start.
  */
-export function findProtectedSpans(text: string): ProtectedSpan[] {
+export function findProtectedSpans(text: string): readonly ProtectedSpan[] {
+  // LanguageTool results ask once per match, always about the same paragraph.
+  if (lastResult?.text !== text) lastResult = { text, spans: computeSpans(text) };
+  return lastResult.spans;
+}
+
+let lastResult: { text: string; spans: ProtectedSpan[] } | undefined;
+
+function computeSpans(text: string): ProtectedSpan[] {
   const spans: ProtectedSpan[] = [];
 
   for (const re of QUOTE_PATTERNS) {
@@ -69,6 +80,8 @@ export function findProtectedSpans(text: string): ProtectedSpan[] {
     } else if (REFERENCE_HEADING.test(body)) {
       inRefs = true;
       spans.push({ start: offset, end: lineEnd, reason: "reference" });
+    } else if (isForeignLine(body)) {
+      spans.push({ start: offset, end: lineEnd, reason: "foreign" });
     }
     offset = lineEnd;
   }
