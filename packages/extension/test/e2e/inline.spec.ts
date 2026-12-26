@@ -659,6 +659,37 @@ test.describe("double-click synonyms", () => {
     await expect(page.locator(`${QUILL} .q-syn`)).toHaveCount(0);
   });
 
+  test("a word that moved while the menu was open is still the one replaced", async ({ page, fixture }) => {
+    await page.goto(fixture("basic.html"));
+    await typeInto(page, "#ta", "The plan is very good.");
+    const menu = page.locator(`${QUILL} .q-syn`);
+    const setValue = (v: string) => page.locator("#ta").evaluate((el, v) => { (el as HTMLTextAreaElement).value = v; }, v);
+    await dblclickWord(page, "#ta", "good");
+    await expect(menu).toBeVisible();
+    await setValue("Update: the plan is very good.");
+    await menu.locator(".q-syn-item").first().click();
+    await expect(page.locator("#ta")).toHaveValue("Update: the plan is very fine.");
+
+    // Gone altogether: nothing else may be overwritten.
+    await setValue("The plan is very good.");
+    await dblclickWord(page, "#ta", "good");
+    await expect(menu).toBeVisible();
+    await setValue("The plan is very late now.");
+    await menu.locator(".q-syn-item").first().click();
+    await page.waitForTimeout(200);
+    await expect(page.locator("#ta")).toHaveValue("The plan is very late now.");
+  });
+
+  test("a synonym that does not fit the field's length limit changes nothing", async ({ page, fixture }) => {
+    await page.goto(fixture("basic.html"));
+    await typeInto(page, "#ta", "An idea.");
+    await page.locator("#ta").evaluate((el) => { (el as HTMLTextAreaElement).maxLength = 9; });
+    await dblclickWord(page, "#ta", "idea");
+    await page.locator(`${QUILL} .q-syn-item`, { hasText: "thought" }).first().click();
+    await page.waitForTimeout(200);
+    await expect(page.locator("#ta")).toHaveValue("An idea.");
+  });
+
   test("a stale field model never opens a menu for the wrong word", async ({ page, fixture }) => {
     // A programmatic value change fires no input event, so the adapter's
     // cached text lags the live DOM. The dblclick offsets come from the

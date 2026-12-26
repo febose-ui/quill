@@ -6,6 +6,7 @@
 import type { ContentContext, ContentController } from "../context";
 import { lookupSynonyms, synonymsFor } from "./thesaurus";
 import { intersect, placePanel, toBox, unionBox, type Box } from "../rewrite/position";
+import { fitToSelection, relocate } from "../rewrite/ranges";
 import type { Offsets } from "../adapters/types";
 import type { FieldSessionHandle } from "../context";
 import css from "./synonyms.css?inline";
@@ -19,6 +20,8 @@ type Active = {
   session: FieldSessionHandle;
   sel: Offsets;
   word: string;
+  /** Length of the whole text when the menu opened. */
+  length: number;
   menu: HTMLElement;
 };
 
@@ -113,7 +116,7 @@ export function startSynonyms(ctx: ContentContext): ContentController {
       b.setAttribute("role", "menuitem");
       b.dataset.index = String(index);
       b.textContent = text;
-      b.addEventListener("click", () => void apply(session, sel, text));
+      b.addEventListener("click", () => { if (active) void apply(active, text); });
       menu.appendChild(b);
     };
     list.forEach(makeItem);
@@ -124,7 +127,7 @@ export function startSynonyms(ctx: ContentContext): ContentController {
     menu.appendChild(tip);
 
     ui.floating.appendChild(menu);
-    active = { session, sel, word, menu };
+    active = { session, sel, word, length: session.adapter.text.length, menu };
 
     // Place after insertion so the menu can be measured.
     const rects = session.adapter.rangeRects(sel.start, sel.end);
@@ -139,13 +142,13 @@ export function startSynonyms(ctx: ContentContext): ContentController {
     (menu.querySelector<HTMLElement>(".q-syn-item") ?? menu).focus({ preventScroll: true });
   }
 
-  async function apply(session: FieldSessionHandle, sel: Offsets, replacement: string): Promise<void> {
+  async function apply({ session, sel, word, length }: Active, replacement: string): Promise<void> {
     close();
-    // The text may have moved while the menu was open; re-check the span.
-    const text = session.adapter.text;
-    if (text.slice(sel.start, sel.end).trim().length === 0) return;
+    // The text may have moved while the menu was open: find the word again.
+    const at = relocate(session.adapter.read(), word, sel.start, length);
+    if (!at) return;
     try {
-      const ok = await session.adapter.replaceRange(sel.start, sel.end, replacement);
+      const ok = await session.adapter.replaceRange(at.start, at.end, fitToSelection(word, replacement));
       if (ok) session.recheck();
     } catch { /* the editor refused; nothing to restore — the word is unchanged */ }
   }

@@ -44,6 +44,10 @@ export function editableRoot(target: Element | null): HTMLElement | null {
 
 // ------------------------------------------------------------------ <textarea> / <input>
 
+/** The browser would silently cut an insertion that takes the field past its maxlength. */
+export const overflows = (el: HTMLTextAreaElement | HTMLInputElement, length: number) =>
+  el.maxLength >= 0 && length > el.maxLength && length > el.value.length;
+
 class ValueFieldAdapter implements FieldAdapter {
   readonly kind: FieldKind;
   text = "";
@@ -81,6 +85,7 @@ class ValueFieldAdapter implements FieldAdapter {
     const before = this.el.value;
     if (start < 0 || end > before.length || start > end) return false;
     const expected = before.slice(0, start) + text + before.slice(end);
+    if (overflows(this.el, expected.length)) return false;
     const keepScroll = this.el.scrollTop;
     this.lastStrategy = null;
     this.select(start, end);
