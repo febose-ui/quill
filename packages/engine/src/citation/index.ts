@@ -39,15 +39,33 @@ type Author = { family: string; given?: string; suffix?: string };
  */
 const SUFFIX_RE = /^(jr|sr|ii|iii|iv|v|esq)\.?$/i;
 
+/** An organisation is one author, written as it stands ("World Health Organization"). */
+const ORGANISATION_RE =
+  /\b(?:organi[sz]ation|university|universidade|institut[eo]?|association|agency|ministry|department|foundation|council|committee|commission|bank|group|nations|union|cent(?:re|er)|society|office|bureau|company|corporation|college|academy|inc|ltd|llc)\b/i;
+
+/** Lowercase name particles belong to the family name: "Ludwig van Beethoven". */
+const PARTICLE_RE = /^(?:van|von|der|den|de|da|do|dos|das|di|del|della|du|la|le|ten|ter|bin|ibn|al)$/;
+
+/** Where the family name starts in "Given [Middle] [particles] Family". */
+function familyStart(words: string[]): number {
+  let at = words.length - 1;
+  while (at > 1 && PARTICLE_RE.test(words[at - 1])) at--;
+  return at;
+}
+
 export function parseAuthors(raw: string | undefined): Author[] {
   if (!raw || !raw.trim()) return [];
   const parts = raw
-    .split(/\s*(?:;|\band\b)\s*/i)
+    .split(";")
+    .flatMap((p) => (ORGANISATION_RE.test(p) ? [p] : p.split(/\s+(?:and|&)\s+/i)))
     .map((p) => p.trim())
     .filter(Boolean);
   const authors: Author[] = [];
   for (const part of parts) {
-    if (!part) continue;
+    if (ORGANISATION_RE.test(part)) {
+      authors.push({ family: part });
+      continue;
+    }
     if (part.includes(",")) {
       const segments = part.split(",").map((s) => s.trim());
       const second = segments[1] ?? "";
@@ -77,7 +95,8 @@ export function parseAuthors(raw: string | undefined): Author[] {
       if (words.length === 1) {
         authors.push({ family: words[0] });
       } else {
-        authors.push({ family: words[words.length - 1], given: words.slice(0, -1).join(" ") });
+        const at = familyStart(words);
+        authors.push({ family: words.slice(at).join(" "), given: words.slice(0, at).join(" ") });
       }
     }
   }
@@ -106,9 +125,12 @@ function lastFirst(a: Author): string {
   return a.suffix ? `${a.family}, ${a.given}, ${a.suffix}` : `${a.family}, ${a.given}`;
 }
 
-function firstAuthorFamily(authors: Author[]): string | null {
+/** Names for the in-text reference: up to `max` family names, otherwise "Doe et al.". */
+function inTextNames(authors: Author[], max: number, lastJoiner: string): string | null {
   if (authors.length === 0) return null;
-  return authors[0].family;
+  const names = authors.map((a) => a.family);
+  if (names.length > max) return `${names[0]} et al.`;
+  return names.length === 1 ? names[0] : names.slice(0, -1).join(", ") + lastJoiner + names[names.length - 1];
 }
 
 function etAlCap(authors: Author[], cap: number, joiner: string, lastJoiner: string, fmt: (a: Author) => string): string {
@@ -224,13 +246,15 @@ function apaCitation(req: CitationRequest, authors: Author[]): CitationResult {
   const datePart = `(${year}).`;
 
   let source: string;
+  /** Follows the title: "Silent Spring (2nd ed.). Houghton Mifflin." */
+  let edition = "";
   if (req.source === "web") {
     const url = cleanUrl(f.url);
     source = [f.container?.trim(), url].filter(Boolean).map((p) => (p === url ? p : `${p}.`)).join(" ");
   } else if (req.source === "book") {
     const ed = editionLabel(f.edition);
-    source = [f.container?.trim(), ed ? `(${ed})` : ""].filter(Boolean).join(" ");
-    source = source ? `${source}.` : "";
+    edition = ed ? ` (${ed})` : "";
+    source = f.container?.trim() ? `${f.container.trim()}.` : "";
   } else {
     const vol = f.volume?.trim();
     const iss = f.issue?.trim();
@@ -249,10 +273,10 @@ function apaCitation(req: CitationRequest, authors: Author[]): CitationResult {
   }
 
   // No author: the title already leads the entry, so it is not repeated.
-  const titlePart = authorList || !f.title?.trim() ? `${title}. ` : "";
-  const bibliography = tidy(`${head}. ${datePart} ${titlePart}${source}`);
+  const titlePart = authorList || !f.title?.trim() ? `${title}${edition}. ` : "";
+  const bibliography = tidy(`${head}${titlePart ? "" : edition}. ${datePart} ${titlePart}${source}`);
 
-  const family = firstAuthorFamily(authors);
+  const family = inTextNames(authors, 2, " & ");
   const inText = family ? `(${family}, ${year})` : `("${title.slice(0, 40)}", ${year})`;
   return { style: "apa", bibliography, inText };
 }
@@ -268,7 +292,7 @@ function mlaCitation(req: CitationRequest, authors: Author[]): CitationResult {
     const url = cleanUrl(f.url);
     tail = [f.container?.trim(), date, url].filter(Boolean).join(", ");
   } else if (req.source === "book") {
-    tail = [f.container?.trim(), f.year?.trim()].filter(Boolean).join(", ");
+    tail = [editionLabel(f.edition), f.container?.trim(), f.year?.trim()].filter(Boolean).join(", ");
   } else {
     const vol = f.volume?.trim() ? `vol. ${f.volume.trim()}` : "";
     const no = f.issue?.trim() ? `no. ${f.issue.trim()}` : "";
@@ -281,7 +305,7 @@ function mlaCitation(req: CitationRequest, authors: Author[]): CitationResult {
   let bibliography = tidy(`${head}. ${titlePart} ${tail}`);
   // MLA entries end with a period (or the URL, which is left bare per MLA 9).
   if (!/[.?!"]$/.test(bibliography) && !cleanUrl(f.url)) bibliography += ".";
-  const family = firstAuthorFamily(authors);
+  const family = inTextNames(authors, 2, " and ");
   const pageRef = req.source === "journal" && f.pages?.trim() ? ` ${f.pages.trim().replace(/-/g, "–")}` : "";
   const inText = family ? `(${family}${pageRef})` : `("${title.slice(0, 40)}")`;
   return { style: "mla", bibliography, inText };
@@ -290,14 +314,22 @@ function mlaCitation(req: CitationRequest, authors: Author[]): CitationResult {
 function chicagoCitation(req: CitationRequest, authors: Author[]): CitationResult {
   const f = req.fields;
   const title = f.title?.trim() ?? "Untitled";
-  const head = etAlCap(authors, 10, ", ", ", and ", lastFirst) || title;
+  // Only the first name is inverted: "Doe, Jane, and John Smith".
+  const names = authors.map((a, i) => (i === 0 ? lastFirst(a) : fullName(a)));
+  const head =
+    (names.length > 10
+      ? `${names.slice(0, 7).join(", ")}, et al.`
+      : names.length > 1
+        ? `${names.slice(0, -1).join(", ")}, and ${names[names.length - 1]}`
+        : names[0]) || title;
   let tail: string;
 
   if (req.source === "web") {
     const long = longDate(f.accessed);
     const accessed = long ? `Accessed ${long}.` : "";
     const url = cleanUrl(f.url);
-    tail = [f.container?.trim() ? `${f.container.trim()}.` : "", accessed, url].filter(Boolean).join(" ");
+    const published = [f.container?.trim(), longDate(f.year)].filter(Boolean).join(", ");
+    tail = [published ? `${published}.` : "", accessed, url].filter(Boolean).join(" ");
   } else if (req.source === "book") {
     const ed = editionLabel(f.edition);
     const pubYear = [f.container?.trim(), f.year?.trim()].filter(Boolean).join(", ");
@@ -316,7 +348,7 @@ function chicagoCitation(req: CitationRequest, authors: Author[]): CitationResul
   let bibliography = tidy(`${head}. ${titlePart} ${tail}`);
   // Chicago bibliography entries end with a period; URLs stay bare.
   if (!/[.?!"]$/.test(bibliography) && !cleanUrl(f.url)) bibliography += ".";
-  const family = firstAuthorFamily(authors);
+  const family = inTextNames(authors, 3, authors.length === 2 ? " and " : ", and ");
   const pageRef = req.source === "journal" && f.pages?.trim() ? `, ${f.pages.trim().replace(/-/g, "–")}` : "";
   const yr = f.year?.trim() || "n.d.";
   const inText = family ? `(${family} ${yr}${pageRef})` : `("${title.slice(0, 40)}")`;
@@ -374,10 +406,10 @@ function harvardCitation(req: CitationRequest, authors: Author[]): CitationResul
   // Entries end with a period; URLs and "(Accessed: ...)." already do.
   if (!/[.?!"]$/.test(bibliography) && !cleanUrl(f.url)) bibliography += ".";
 
-  const family = firstAuthorFamily(authors);
+  const family = inTextNames(authors, 3, " and ");
   const pageRef = req.source === "journal" && f.pages?.trim() ? `, pp. ${f.pages.trim().replace(/-/g, "–")}` : "";
   const inText = family
-    ? `(${authors.length > 3 ? `${family} et al.` : family}, ${year}${pageRef})`
+    ? `(${family}, ${year}${pageRef})`
     : `('${title.slice(0, 40)}', ${year})`;
   return { style: "harvard", bibliography, inText };
 }

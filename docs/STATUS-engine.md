@@ -492,3 +492,18 @@ latest version of a paragraph now counts. The engine remembers the last 300 in
 memory, so a paragraph edited after a restart counts twice that day. Totals
 already saved are not corrected. A database error while saving stats is logged
 and no longer fails the check.
+
+**Citations corrected (2026-12-26).** Checked against the APA 7, MLA 9, Chicago
+17 and Harvard rules from memory, not against a published guide.
+
+- In-text references name every author the style asks for: "(Doe & Smith,
+  2026)" in APA, "(Doe et al.)" in MLA. Before, only the first was named. Four
+  assertions in `citation.test.ts` expected the wrong form and were corrected.
+- An organisation is one author: "World Health Organization", not
+  "Organization, W. H.". Particles stay with the family name ("van Beethoven").
+- APA puts the edition after the title, MLA includes it, and Chicago inverts
+  only the first author and shows a web page's publication date.
+
+**Originality** now matches copies that use curly apostrophes, accented letters
+or a different accent encoding. Documents scanned before this keep their old
+index, so passages with those characters match again only after a new scan.

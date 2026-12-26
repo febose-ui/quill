@@ -73,7 +73,7 @@ describe("formatCitation", () => {
     expect(apa.bibliography).toContain("How Bees Navigate.");
     expect(apa.bibliography).toContain("Nature Notes.");
     expect(apa.bibliography).toContain("https://naturenotes.example/bees");
-    expect(apa.inText).toBe("(Doe, 2026)");
+    expect(apa.inText).toBe("(Doe & Smith, 2026)");
   });
 
   it("MLA web entry quotes the title and shows the publication year", () => {
@@ -81,7 +81,7 @@ describe("formatCitation", () => {
     expect(mla.bibliography).toContain(`Doe, Jane, and John Smith.`);
     expect(mla.bibliography).toContain(`"How Bees Navigate."`);
     expect(mla.bibliography).toContain("Nature Notes, 2026, https://naturenotes.example/bees");
-    expect(mla.inText).toBe("(Doe)");
+    expect(mla.inText).toBe("(Doe and Smith)");
   });
 
   it("MLA falls back to the accessed date when no year is given", () => {
@@ -142,9 +142,9 @@ describe("formatCitation", () => {
       },
     });
     const apa = r.citations[0];
-    expect(apa.bibliography).toContain("Carson, R. (1962). Silent Spring. Houghton Mifflin (1st ed.).");
+    expect(apa.bibliography).toContain("Carson, R. (1962). Silent Spring (1st ed.). Houghton Mifflin.");
     const mla = r.citations[1];
-    expect(mla.bibliography).toContain("Carson, Rachel. Silent Spring. Houghton Mifflin, 1962");
+    expect(mla.bibliography).toContain("Carson, Rachel. Silent Spring. 1st ed., Houghton Mifflin, 1962");
     const chicago = r.citations[2];
     expect(chicago.bibliography).toContain("1st ed.");
   });
@@ -173,7 +173,7 @@ describe("formatCitation", () => {
     expect(harvard.bibliography).toContain("Nature Notes.");
     expect(harvard.bibliography).toContain("Available at: https://naturenotes.example/bees");
     expect(harvard.bibliography).toContain("(Accessed: 18 November 2026).");
-    expect(harvard.inText).toBe("(Doe, 2026)");
+    expect(harvard.inText).toBe("(Doe and Smith, 2026)");
   });
 
   it("Harvard collapses four or more authors to et al. in both parts", () => {
@@ -243,5 +243,37 @@ describe("formatCitation", () => {
     expect(() =>
       formatCitation({ source: "journal", fields: { authors: "x" } }),
     ).not.toThrow();
+  });
+});
+
+describe("author names", () => {
+  const cite = (authors: string) =>
+    Object.fromEntries(
+      formatCitation({ source: "book", fields: { authors, title: "A Study", container: "Press", year: "2020" } })
+        .citations.map((c) => [c.style, c]),
+    );
+
+  it.each(["World Health Organization", "Food and Agriculture Organization"])("keeps %s whole", (name) => {
+    expect(parseAuthors(name)).toEqual([{ family: name }]);
+    expect(cite(name).apa).toMatchObject({
+      bibliography: `${name}. (2020). A Study. Press.`,
+      inText: `(${name}, 2020)`,
+    });
+  });
+
+  it("keeps particles with the family name", () => {
+    expect(parseAuthors("Ludwig van Beethoven & Vasco da Gama")).toEqual([
+      { family: "van Beethoven", given: "Ludwig" },
+      { family: "da Gama", given: "Vasco" },
+    ]);
+  });
+
+  it("names three authors the way each style asks", () => {
+    const c = cite("Jane Doe; John Smith; Ann Brown");
+    expect(c.apa.inText).toBe("(Doe et al., 2020)");
+    expect(c.mla.inText).toBe("(Doe et al.)");
+    expect(c.chicago.inText).toBe("(Doe, Smith, and Brown 2020)");
+    expect(c.harvard.inText).toBe("(Doe, Smith and Brown, 2020)");
+    expect(c.chicago.bibliography).toContain("Doe, Jane, John Smith, and Ann Brown. A Study.");
   });
 });
