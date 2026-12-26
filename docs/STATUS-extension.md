@@ -322,3 +322,20 @@ Docs therefore remain explicit (Accept, Fix all). This is from reading
 and lines in other languages, as spelling already did; "wait... mostly" is not
 asked for a capital; and "Hard-to-read sentence" needs at least 15 words and
 grade 14 (was any length and grade 12).
+
+**Three ways Quill could damage text, fixed (2026-12-26).** Each has a browser
+spec that failed before.
+
+- **Autocorrect and snippets in Lexical and Slate** (the libraries behind Reddit
+  and Discord boxes) inserted the fix at the caret instead of over the word:
+  "I beleive teh" became "I beleive believeteh". The edit now names the range it
+  replaces, and in Slate it waits for the editor to finish the keystroke. In a
+  burst with no pause between keys Slate skips the fix, and the underline stays.
+  `autocorrect.spec.ts` now types into all nine editor fixtures. These are the
+  real libraries in test pages; the live sites were not tried.
+- **Synonyms** overwrote whatever stood at the old position if the text changed
+  while the menu was open. The word is now found again, or nothing is changed.
+- **Length-limited fields:** a replacement that does not fit is refused instead
+  of being cut off mid-word.
+
+Mock suite 279 passed, 11 skipped, 0 failed; unit 344 passed.

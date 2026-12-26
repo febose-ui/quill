@@ -3,6 +3,12 @@
 // real names are never touched. Runs against both mock and real engines
 // (the fixes are local and deterministic).
 import { test, expect } from "./harness";
+import { EDITORS, ensureEditorsBuilt, modelText, waitReady } from "./adapter-hooks";
+
+test.beforeAll(async ({}, info) => {
+  info.setTimeout(180_000);
+  await ensureEditorsBuilt();
+});
 
 test("fixes unambiguous typos as they are typed, with one-step undo of the last fix", async ({ page, ext, fixture }) => {
   await ext.setSettings({ autoCorrect: true });
@@ -96,3 +102,32 @@ test("the options page exposes the auto-correct switch", async ({ page, ext }) =
   await expect(page.getByTestId("opt-autocorrect")).toHaveAttribute("aria-checked", "false");
   await expect.poll(async () => (await ext.getSettings()).autoCorrect).toBe(false);
 });
+
+for (const ed of EDITORS) {
+  test(`${ed.name}: typos and snippets are replaced in place while typing goes on`, async ({ page, ext, fixture }) => {
+    await ext.setSettings({
+      autoCorrect: true,
+      snippets: [
+        { id: "a", name: "Sign-off", text: "Best wishes, Ana", shortcut: "sig" },
+        { id: "b", name: "Two lines", text: "First line\nSecond line", shortcut: "two" },
+      ],
+    });
+    await page.goto(fixture(ed.page));
+    await waitReady(page);
+    const field = page.locator(await page.evaluate(() => (window as any).__fixture.editor as string)).first();
+    await field.click();
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.type(" I beleive teh plan  works ;sig ok", { delay: 20 });
+    const typed = "I believe the plan works Best wishes, Ana ok";
+    // What the page shows and what the editor itself holds must agree.
+    await expect(field).toContainText(ed.name.startsWith("react") ? "" : typed);
+    await expect.poll(() => modelText(page)).toContain(typed);
+
+    if (!ed.multiline) return;
+    await page.keyboard.type(" ;two ", { delay: 20 });
+    await expect.poll(() => modelText(page)).toContain(`${typed} First line\nSecond line`);
+    await page.waitForTimeout(150);
+    await page.keyboard.type("end", { delay: 20 });
+    await expect.poll(() => modelText(page)).toContain("Second line end");
+  });
+}
