@@ -46,10 +46,10 @@ type Token = { word: string; start: number; end: number };
  */
 export function tokenize(text: string): Token[] {
   const tokens: Token[] = [];
-  const re = /[A-Za-z0-9']+/g;
+  const re = /[\p{L}\p{N}\p{M}'’]+/gu;
   let m: RegExpExecArray | null;
   while ((m = re.exec(text)) !== null) {
-    tokens.push({ word: m[0].toLowerCase().replace(/'$/, ""), start: m.index, end: m.index + m[0].length });
+    tokens.push({ word: m[0].normalize("NFC").toLowerCase().replaceAll("’", "'").replace(/^'+|'+$/g, ""), start: m.index, end: m.index + m[0].length });
   }
   return tokens;
 }

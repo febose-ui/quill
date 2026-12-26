@@ -83,6 +83,14 @@ describe("OriginalityStore", () => {
     expect(again.matches[0].overlap).toBeGreaterThan(0.99);
   });
 
+  it("matches whatever kind of apostrophe or accent encoding the copy uses", () => {
+    store.scan("Original", "Joana doesn't know why São Paulo wasn't on the list of cities we visited.");
+    const copy = "Joana doesn’t know why São Paulo wasn’t on the list of cities we visited.".normalize("NFD");
+    const [match] = store.scan("Copy", copy).matches;
+    expect(match.overlap).toBe(1);
+    expect(match.passages[0].text).toBe(copy);
+  });
+
   it("does not match unrelated text", () => {
     store.scan("Essay A", MONARCH);
     const scan = store.scan("Essay C", UNRELATED);
