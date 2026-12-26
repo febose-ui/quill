@@ -1,0 +1,110 @@
+// Underlines stay on their words when the page restyles, moves or hides the field without telling anyone.
+import type { Page } from "@playwright/test";
+import { test, expect, QUILL } from "./harness";
+
+const URL = "http://127.0.0.1:9777/x";
+const TEXT = "Well I recieve many letters every day from all of my friends and teh postman is tired of it. We went home then.";
+const RESTYLED: Record<string, string> = {
+  "font size": `el.style.fontSize = "24px"`,
+  "font size set by a class on the page": `document.body.classList.add("big")`,
+  "font face": `el.style.fontFamily = "monospace"`,
+  "letter spacing": `el.style.letterSpacing = "3px"`,
+  "padding": `el.style.paddingLeft = "40px"`,
+  "alignment": `el.style.textAlign = "center"`,
+  "direction": `el.dir = "rtl"`,
+  "scale": `wrap.style.transform = "scale(1.3)"`,
+  "zoom on the container": `wrap.style.zoom = "1.25"`,
+  "zoom on the page": `document.body.style.zoom = "1.25"`,
+  "content inserted above": `document.body.prepend(Object.assign(document.createElement("div"), { style: "height:37px" }))`,
+  "a transition": `wrap.style.transition = "transform .3s"; wrap.style.transform = "translateY(90px)"`,
+};
+
+const run = (page: Page, code: string) => page.evaluate(`{ const el = document.getElementById("f"), wrap = document.getElementById("wrap"); ${code} }`);
+
+/** Left, bottom and width of each misspelling as the browser draws it, and of each visible underline. */
+const positions = (page: Page) => page.evaluate(() => {
+  const words = ["recieve", "teh"];
+  const el = document.getElementById("f")!;
+  let host: HTMLElement = el;
+  let dx = 0, dy = 0;
+  if (el instanceof HTMLTextAreaElement) {
+    // A textarea's text has no rects of its own: lay the same text out in a div beside it.
+    host = document.createElement("div");
+    const cs = getComputedStyle(el);
+    for (const k of ["font", "letterSpacing", "padding", "border", "textAlign", "direction", "lineHeight", "boxSizing", "width", "height"] as const) host.style[k] = cs[k];
+    Object.assign(host.style, { whiteSpace: "pre-wrap", overflowWrap: "break-word", overflow: "auto", position: "absolute" });
+    host.textContent = el.value;
+    el.parentElement!.append(host);
+    const a = host.getBoundingClientRect(), b = el.getBoundingClientRect();
+    dx = b.x - a.x;
+    dy = b.y - a.y;
+  }
+  const drawn: number[][] = [];
+  const walk = document.createTreeWalker(host, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode() as Text | null; n; n = walk.nextNode() as Text | null) {
+    for (const w of words) {
+      const i = n.data.indexOf(w);
+      if (i < 0) continue;
+      const r = document.createRange();
+      r.setStart(n, i);
+      r.setEnd(n, i + w.length);
+      const b = r.getBoundingClientRect();
+      drawn.push([b.x + dx, b.bottom + dy, b.width]);
+    }
+  }
+  if (host !== el) host.remove();
+  const underlines = [...document.querySelector("quill-root")!.shadowRoot!.querySelectorAll(".q-ul")]
+    .filter((u) => u.checkVisibility()).map((u) => { const b = u.getBoundingClientRect(); return [b.x, b.bottom, b.width]; });
+  return { drawn, underlines };
+});
+
+/** Furthest any underline is from its word, in pixels. */
+async function drift(page: Page): Promise<number> {
+  const { drawn, underlines } = await positions(page);
+  if (drawn.length !== 2 || underlines.length !== 2) return Infinity;
+  return Math.max(...drawn.flatMap((d, i) => d.map((v, j) => Math.abs(v - underlines[i]![j]!))));
+}
+
+for (const kind of ["textarea", "contenteditable"]) {
+  test.describe(kind, () => {
+    test.beforeEach(async ({ page }) => {
+      const field = kind === "textarea" ? `<textarea id="f"></textarea>` : `<div id="f" contenteditable></div>`;
+      await page.route(URL, (r) => r.fulfill({
+        contentType: "text/html",
+        body: `<!doctype html><title>t</title><style>.big { font-size: 22px } .big #f { font-size: inherit }
+          #wrap { height: 120px; overflow: auto; width: 420px; border: 1px solid } #f { width: 360px; height: 90px; font: 16px Arial; overflow: auto }</style>
+          <div style="height:60px"></div><div id="wrap"><div style="height:20px"></div>${field}<div style="height:200px"></div></div>`,
+      }));
+    });
+    const start = async (page: Page) => {
+      await page.goto(URL);
+      await page.click("#f");
+      await page.keyboard.insertText(TEXT);
+      await expect(page.locator(`${QUILL} .q-ul`)).toHaveCount(2);
+      await expect.poll(() => drift(page)).toBeLessThan(2);
+    };
+
+    test("underlines follow restyled text", async ({ page }) => {
+      test.setTimeout(90_000);
+      for (const [name, code] of Object.entries(RESTYLED)) {
+        await start(page);
+        await run(page, code);
+        await expect.poll(() => drift(page), { message: name, timeout: 4000 }).toBeLessThan(2);
+      }
+    });
+
+    test("underlines go when the field is hidden and return with it", async ({ page }) => {
+      await start(page);
+      for (const [hide, show] of [
+        [`wrap.style.visibility = "hidden"`, `wrap.style.visibility = ""`],
+        [`wrap.style.opacity = "0"`, `wrap.style.opacity = ""`],
+        [`wrap.style.display = "none"`, `wrap.style.display = ""`],
+      ]) {
+        await run(page, hide!);
+        await expect.poll(async () => (await positions(page)).underlines.length, { message: hide }).toBe(0);
+        await run(page, show!);
+        await expect.poll(() => drift(page), { message: show }).toBeLessThan(2);
+      }
+    });
+  });
+}

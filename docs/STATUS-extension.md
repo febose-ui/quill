@@ -58,6 +58,15 @@ measured. No screen reader was used.
   next check, then the offline card shows; it recovered by itself within 13
   seconds of the restart. Nothing needed changing.
 
+### Underlines and restyled text
+
+Underlines stayed where they were when a page changed a field's font, size,
+letter spacing, alignment, direction, zoom or scale, and stayed visible over a
+field hidden by `visibility` or `opacity`. A sample of up to 20 underlines per
+field is now compared with the text once a second, 50 ms after a click, and when
+a transition or animation ends (`geometry.spec.ts`). Typing in 2,000 words still
+causes no long tasks.
+
 ## 2026-11-20 — bug hunt: synonyms flake root-caused; suites green
 
 Baseline gate on a clean tree (main `cf3f802`): `pnpm check` **77 files /

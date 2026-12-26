@@ -39,6 +39,13 @@ export type Geo = {
 
 let counter = 0;
 
+/** Most suggestions re-measured per field in one check for text that moved without notice. */
+const VERIFY_SAMPLE = 20;
+
+/** Hidden by `visibility` or `opacity`, on the field or anything around it. */
+const isInvisible = (el: Element): boolean =>
+  el.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true }) === false;
+
 export class Session implements FieldSessionHandle {
   readonly id: string;
   readonly el: HTMLElement;
@@ -378,6 +385,8 @@ export class Session implements FieldSessionHandle {
     const sx = ow ? fr.width / ow : 1;
     const sy = oh ? fr.height / oh : 1;
     const cw = el.clientWidth, ch = el.clientHeight;
+    // Boxes are kept in viewport pixels, so a new zoom or scale makes them all wrong.
+    if (this.geo && (Math.abs(this.geo.sx - sx) > 0.001 || Math.abs(this.geo.sy - sy) > 0.001)) this.rects.clear();
     const pad: Box = { x: fr.left + el.clientLeft * sx, y: fr.top + el.clientTop * sy, w: cw * sx, h: ch * sy + 2 };
     let outer: Box | null = null;
     for (const a of this.clipAncestors) {
@@ -389,12 +398,32 @@ export class Session implements FieldSessionHandle {
     const clip = this.fieldClips ? (outer ? intersect(outer, pad) : pad) : outer;
     this.geo = {
       fr, sx, sy, sl: el.scrollLeft, st: el.scrollTop, cw, ch, clip, outer,
-      visible: (fr.width > 0 || fr.height > 0) && (!clip || (clip.w > 0 && clip.h > 0)),
+      visible: (fr.width > 0 || fr.height > 0) && (!clip || (clip.w > 0 && clip.h > 0)) && !isInvisible(el),
     };
   }
 
-  /** Measure suggestions that have no cached boxes. Returns true if anything was measured. */
-  measure(): boolean {
+  /**
+   * Nothing announces a change of font, spacing, alignment or a style inside an
+   * editor, so compare a sample of cached boxes with where the text is now.
+   */
+  private moved(ox: number, oy: number): boolean {
+    const step = Math.max(1, Math.ceil(this.suggestions.length / VERIFY_SAMPLE));
+    for (let i = 0; i < this.suggestions.length; i += step) {
+      const s = this.suggestions[i]!;
+      const cached = this.rects.get(rectKey(s));
+      if (!cached) continue;
+      const now = this.adapter.rangeRects(s.start, s.end);
+      if (now.length !== cached.length) return true;
+      if (now.some((r, j) => {
+        const b = cached[j]!;
+        return Math.abs(r.left - ox - b.x) > 0.75 || Math.abs(r.top - oy - b.y) > 0.75 || Math.abs(r.width - b.w) > 0.75 || Math.abs(r.height - b.h) > 0.75;
+      })) return true;
+    }
+    return false;
+  }
+
+  /** Measure suggestions that have no cached boxes; `verify` also re-checks a sample of the cached ones. */
+  measure(verify = false): boolean {
     const g = this.geo;
     if (!g || !g.visible || this.destroyed) return false;
     if (this.adapter.text !== this.text) { this.host.changed(this); return false; } // re-read mid-edit: sync in the next frame
@@ -405,6 +434,7 @@ export class Session implements FieldSessionHandle {
     let changed = false;
     const ox = g.fr.left - g.sl * g.sx;
     const oy = g.fr.top - g.st * g.sy;
+    if (verify && this.moved(ox, oy)) this.rects.clear();
     for (const s of this.suggestions) {
       const k = rectKey(s);
       if (this.rects.has(k)) continue;

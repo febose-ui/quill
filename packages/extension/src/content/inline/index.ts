@@ -119,6 +119,14 @@ export function startInline(ctx: ContentContext): InlineController {
     },
   };
 
+  /** Something may have restyled or revealed a field: check positions in the next frame. */
+  let verifyPending = false;
+  const verify = () => {
+    if (!sessions.size) return;
+    geoPending = verifyPending = true;
+    schedule();
+  };
+
   const needsGeometry = (s: Session) => s.suggestions.length > 0 || s === badgeOwner || s === focused;
 
   function frame() {
@@ -144,7 +152,8 @@ export function startInline(ctx: ContentContext): InlineController {
         for (const s of sessions.values()) if (needsGeometry(s)) s.readGeometry();
       }
       // 3. Measure what is new (mirror writes are confined to Quill's shadow root).
-      for (const s of sessions.values()) if (s.suggestions.length) s.measure();
+      for (const s of sessions.values()) if (s.suggestions.length) s.measure(verifyPending);
+      verifyPending = false;
 
       // 4. Selection tracking for side-panel insert/getSelection.
       if (selPending) {
@@ -529,10 +538,13 @@ export function startInline(ctx: ContentContext): InlineController {
       if (s.adapter.kind !== "contenteditable" && (s.el as HTMLTextAreaElement).value !== s.text) dirty.add(s);
       if (ticks % 3 === 0 && needsGeometry(s)) s.refreshStructure();
     }
-    geoPending = true;
-    schedule();
+    verify();
   }, 1000);
   offs.push(() => clearInterval(timer));
+  // Sooner than the next tick where there is a hint: a toolbar click, the end of a transition.
+  on(document, "click", () => setTimeout(verify, 50), { capture: true, passive: true });
+  on(document, "transitionend", verify, { capture: true, passive: true });
+  on(document, "animationend", verify, { capture: true, passive: true });
 
   // The content script may load after the user already focused a field.
   const initial = editableRoot(deepActiveElement());
