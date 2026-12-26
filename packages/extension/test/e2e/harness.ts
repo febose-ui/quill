@@ -4,7 +4,7 @@
 //
 //   import { test, expect } from "./harness";
 //   test("x", async ({ page, fixture, ext }) => { await page.goto(fixture("basic.html")); ... });
-import { test as base, expect, chromium, type BrowserContext, type Page, type Worker } from "@playwright/test";
+import { test as base, expect, chromium, type BrowserContext, type Page, type ConsoleMessage, type Worker } from "@playwright/test";
 import http from "node:http";
 import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -84,8 +84,20 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
       viewport: { width: 1280, height: 860 },
       args: [`--disable-extensions-except=${EXT_DIR}`, `--load-extension=${EXT_DIR}`, "--no-first-run", "--no-default-browser-check"],
     });
+    // Every spec also proves that pages, content scripts and the worker stay
+    // free of errors. Failed requests are left out: some specs provoke them.
+    const errors: string[] = [];
+    const record = (m: ConsoleMessage) => {
+      if (m.type() === "error" && !m.text().startsWith("Failed to load resource")) errors.push(m.text());
+    };
+    context.on("weberror", (e) => errors.push(String(e.error())));
+    context.on("console", record);
     let [sw] = context.serviceWorkers();
     if (!sw) sw = await context.waitForEvent("serviceworker");
+    await sw.evaluate(() => {
+      self.addEventListener("unhandledrejection", (e) => console.error("Unhandled rejection in the worker:", String(e.reason)));
+      self.addEventListener("error", (e) => console.error("Uncaught error in the worker:", e.message));
+    });
     await sw.evaluate(async (url) => {
       // autoCorrect is off for e2e: the specs deliberately type misspellings
       // and expect them to stay (test/e2e/autocorrect.spec.ts opts back in).
@@ -99,8 +111,10 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
       engine.mock.state.failNext = null;
     }
     await use(context);
+    const seen = [...errors];
     await context.close();
     await rm(userData, { recursive: true, force: true }).catch(() => {});
+    expect(seen, "console and uncaught errors").toEqual([]);
   },
 
   page: async ({ context }, use) => {

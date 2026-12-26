@@ -19,6 +19,9 @@ Branch `quill/8h-loop-20261225`, base `9db631c`.
   sentences and one Portuguese one went from 39 flags to none. "Teh" now offers "The" first; it was never offered.
 - **Mac shell:** the global shortcut now reaches the window. Not run on a Mac;
   see `docs/VERIFY-BUGFIXES.md`.
+- Every browser spec now fails on a console error or uncaught error in a page,
+  content script or the service worker. The full mock suite passes with it on:
+  264 passed, 11 skipped.
 - `pnpm audit` and `npm audit` report 0 advisories.
 
 `pnpm check` 78 files / 919 tests pass; both headless smokes pass. Playwright on
