@@ -18,7 +18,7 @@
 - Changed, offline checker: accented syllables, US/UK variant spelling first,
   all-caps note quiet in all-caps sentences/labels, and common words the
   bundled en-GB dictionary lacks ("adapter", "dev", "repo", "config",
-  "textarea", "iframe", "npm") are no longer flagged.
+  "textarea", "iframe", "npm", "dialogs") are no longer flagged.
 - Changed, main extension: settings saves from two pages coordinate through
   Web Locks; Slate autocorrect and snippets work in a fast burst; hover card
   shows its position ("2 of 5"); count badges reach 4.5:1 contrast; the popup
@@ -29,11 +29,13 @@
 - Verified: root `pnpm check` 1,608 tests; `pnpm format:check`, `pnpm audit`
   (0 advisories); engine 901 tests, frozen v2 rules 100.0/51.3/67.8 and
   rules-lt 91.7/84.6/88.0 with clean false flags 0.0%/2.4% and 0 errors; both
-  headless smokes; extension typecheck/build, unit 355; mock Playwright 355
-  passed, 11 skipped; real-engine Playwright 255 passed, 101 skipped, 10
-  failed (same rewrite/reply tests that need a model as on the baseline);
-  offline 29 passed; site axe 0 violations on all four pages at 1280 and
-  360 px. No model proxy, so full-pipeline numbers remain unmeasured.
+  headless smokes; extension typecheck/build, unit 356, npm audit 0; mock
+  Playwright 355 passed, 11 skipped; real-engine Playwright 255 passed, 101
+  skipped, 10 failed (same rewrite/reply tests that need a model as on the
+  baseline); offline 29 passed; site axe 0 violations on all four pages at
+  1280 and 360 px; offline axe 0 violations on panel, popup and options at
+  320 and 420 px, light and dark. No model proxy, so full-pipeline numbers
+  remain unmeasured.
 - Open: as the previous handoff — AI quality with a real model, live Google
   Docs, the Mac shell, and screen-reader testing. The claim stays held while
   the loop continues.
