@@ -178,6 +178,12 @@ Offline style rules no longer flag ordinary uses such as "what kind of dog",
   still one edit and one undo, and a rewrite that adds or removes lines still
   replaces the whole selection. Tested with the mock engine, not a real model.
 
+- Offline checker: 14 more basic grammar rules ("If I would have known", "This
+  books are", "Never I have seen", "He payed the bill"). They flag nothing in 1.1
+  million words of README text. Of two lists of learner mistakes, 25 of 114 and
+  22 of 105 went unflagged before these rules; the rules were chosen from those
+  lists, so the drop says nothing about other text.
+
 ## 2026-11-20 — bug hunt: synonyms flake root-caused; suites green
 
 Baseline gate on a clean tree (main `cf3f802`): `pnpm check` **77 files /

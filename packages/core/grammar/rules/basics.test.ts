@@ -59,6 +59,22 @@ const MISTAKES: Array<[text: string, corrected: string]> = [
   ['He is best player in the team.', 'He is the best player in the team.'],
   ['She teached me.', 'She taught me.'],
   ['Two womans came.', 'Two women came.'],
+  ['I will can help you.', 'I will be able to help you.'],
+  ['I am knowing him well.', 'I know him well.'],
+  ["I'm knowing the answer.", 'I know the answer.'],
+  ['This books are mine.', 'These books are mine.'],
+  ['If I would have known, I would have come.', 'If I had known, I would have come.'],
+  ['I wish I would have more time.', 'I wish I had more time.'],
+  ['He entered into the room.', 'He entered the room.'],
+  ['The film was very excited.', 'The film was very exciting.'],
+  ['The list of items are long.', 'The list of items is long.'],
+  ['She works here for five years now.', 'She has worked here for five years now.'],
+  ['I live in Spain since then.', 'I have lived in Spain since then.'],
+  ['Although he is rich but he is sad.', 'Although he is rich he is sad.'],
+  ['Never I have seen this.', 'Never have I seen this.'],
+  ['There is a lots of traffic.', 'There is a lot of traffic.'],
+  ['He payed the bill.', 'He paid the bill.'],
+  ['She gave it to he.', 'She gave it to him.'],
 ];
 
 it.each(MISTAKES)('corrects %s', (text, corrected) => {
@@ -106,6 +122,17 @@ it.each([
   'They have come home and have run far.',
   'The two old men sat.',
   'Red the colour was.',
+  'That people are unhappy is clear.',
+  'If you would have a seat, I will call him.',
+  'She will can the peaches tomorrow.',
+  'They entered into an agreement.',
+  'The class was very excited.',
+  'She works here for the summer.',
+  'I live here for now.',
+  'Although she was tired, she stayed, but he left.',
+  'The list of names is long, and the boxes are full.',
+  'He explained it to me. We left.',
+  'Draw lots of cards.',
 ])('leaves correct English alone: %s', (text) => {
   expect(corrections(text)).toEqual([]);
 });
