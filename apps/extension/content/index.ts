@@ -54,6 +54,8 @@ let started = false;
 let activeField: HTMLElement | null = null;
 let requestCounter = 0;
 let inputTimer: ReturnType<typeof setTimeout> | null = null;
+/** The active field's text when it was last sent to be checked. */
+let sentText: string | null = null;
 
 const pendingByRequest = new Map<string, HTMLElement>();
 const textByRequest = new Map<string, string>();
@@ -90,6 +92,7 @@ export function requestCheck(field: HTMLElement): void {
   if (!runtime) return;
 
   const text = readFieldText(field);
+  if (field === activeField) sentText = text;
   const requestId = nextRequestId();
   pendingByRequest.set(requestId, field);
   textByRequest.set(requestId, text);
@@ -143,6 +146,16 @@ function scheduleCheck(field: HTMLElement): void {
     requestCheck(field);
     broadcastEditorText(field);
   }, 120);
+}
+
+/**
+ * Check the active field again if its text changed without an `input` event:
+ * rich editors handle Enter, undo and paste themselves, and pages clear a box
+ * once its message is sent.
+ */
+function noticeSilentEdit(): void {
+  if (!activeField || inputTimer !== null) return;
+  if (readFieldText(activeField) !== sentText) scheduleCheck(activeField);
 }
 
 function setActiveField(field: HTMLElement): void {
@@ -399,6 +412,7 @@ function onMutation(records: MutationRecord[]): void {
   // A removal anywhere in the observed subtree can detach a compose editor.
   // Re-check connectivity of everything we track after each mutation batch.
   unregisterDetachedFields();
+  if (records.some((record) => activeField?.contains(record.target))) noticeSilentEdit();
 }
 
 function onViewportChange(): void {
@@ -446,6 +460,7 @@ export function start(): void {
   }
 
   layoutTimer = setInterval(() => {
+    noticeSilentEdit();
     refreshMoved();
     repositionSuggestion();
   }, LAYOUT_CHECK_MS);
@@ -506,4 +521,5 @@ export function stop(): void {
   issuesByField.clear();
   knownFields.clear();
   activeField = null;
+  sentText = null;
 }

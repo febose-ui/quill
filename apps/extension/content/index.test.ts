@@ -843,6 +843,44 @@ describe('content controller', () => {
     stop();
   });
 
+  it('checks again when a page clears or fills the box itself', () => {
+    vi.useFakeTimers();
+    try {
+      const field = makeTextarea('teh message');
+      start();
+      field.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      vi.advanceTimersByTime(2000);
+      expect(messagesOfType('CHECK_REQUEST')).toHaveLength(1);
+
+      field.value = '';
+      vi.advanceTimersByTime(700);
+      expect(messagesOfType('CHECK_REQUEST')).toHaveLength(2);
+      expect(messagesOfType('CHECK_REQUEST')[1]).toMatchObject({ text: '' });
+      expect(messagesOfType('EDITOR_TEXT').at(-1)).toMatchObject({ text: '' });
+
+      vi.advanceTimersByTime(5000);
+      expect(messagesOfType('CHECK_REQUEST')).toHaveLength(2);
+    } finally {
+      stop();
+      vi.useRealTimers();
+    }
+  });
+
+  it('checks again soon after a rich editor adds a line without an input event', async () => {
+    const editor = document.createElement('div');
+    editor.setAttribute('contenteditable', 'true');
+    editor.innerHTML = '<p>teh plan</p>';
+    document.body.appendChild(editor);
+    start();
+    editor.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    editor.prepend(document.createElement('p'), document.createElement('br'));
+
+    await vi.waitFor(() => expect(messagesOfType('CHECK_REQUEST')).toHaveLength(2), {
+      timeout: 400,
+    });
+    expect(messagesOfType('CHECK_REQUEST')[1]).toMatchObject({ text: '\nteh plan' });
+  });
+
   it('promotes a newly registered editor that already owns focus', () => {
     const first = makeTextarea('first');
     const second = makeTextarea('second');

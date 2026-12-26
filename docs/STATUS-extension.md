@@ -151,6 +151,15 @@ Offline style rules no longer flag ordinary uses such as "what kind of dog",
   also has none. `typing-smooth.spec.ts` now covers 10,000 words, and
   `geometry.spec.ts` checks the underlines at each scroll position.
 
+- Offline extension: edits that send no `input` event are noticed. ProseMirror,
+  Lexical, Slate and Draft.js handle Enter and undo themselves, which left every
+  underline on the wrong words, and Draft.js lost them all after a paste. A page
+  that empties its box after sending is also followed. Seen fixed in Chromium
+  with the real libraries.
+- `editor-underlines.spec.ts` runs the same edits (typing, new line, undo, redo,
+  cut and paste) with the main extension in six kinds of editor; it already
+  passed, and drawing never changed the editor's text.
+
 ## 2026-11-20 — bug hunt: synonyms flake root-caused; suites green
 
 Baseline gate on a clean tree (main `cf3f802`): `pnpm check` **77 files /
