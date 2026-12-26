@@ -68,6 +68,10 @@ Engine suite: 45 files / 480 tests pass.
 - Every offered fix was applied to about 180 faulty sentences and the results
   read. Nine more rules repair the ones that came out half-corrected ("The
   furniture are", "am living here for two years", "Him and I are friends").
+- A second set of 105 fresh learner mistakes (prepositions, homophones, word
+  order) led to 42 more rules; unflagged ones fell from 65 to 17. Clean probes:
+  1 optional style note in 481 words of edited prose, and the rules flag one
+  phrase in 1.1 million words of README text, a real mistake ("insist to do").
 
 ## 2026-11-20 — bug-hunt hardening (huge pastes, LT OOM, observability)
 

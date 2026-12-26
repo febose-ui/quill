@@ -314,6 +314,7 @@ it.each([
   ["OBJECTIVE_CASE", "She gave it ", "to he", ["to me", "to her", "to him"], "to him"],
   ["PRP_PAST_PART", "", "I done", ["I'm done", "I have done"], "I have done"],
   ["TWO_CONNECTED_MODAL_VERBS", "I ", "will can", ["will, can", "will", "can"], "will"],
+  ["THE_WHETHER", "", "The whether", ["Whether", "The weather"], "The weather"],
   ["THIS_NNS", "", "Those car", ["This car", "Those cars"], "That car"],
 ])("%s after %j offers for %j the form that keeps the meaning", (rule, before, original, candidates, expected) => {
   expect(rankCorrections(rule, before, original, candidates)[0]).toBe(expected);
@@ -329,6 +330,16 @@ it("does not add a second ending when Do is already being corrected", () => {
     });
   expect(verb("Do he like tea?")).toBe(true);
   expect(verb("She says he like tea.")).toBe(false);
+});
+
+it.each([
+  ["I no the answer.", "I no", "I_NO_GOOD", true],
+  ["I no good at this.", "I no", "I_NO_GOOD", false],
+  ["Most of people agree.", "Most of people", "MOST_SOME_OF_NNS", true],
+  ["Most of cars are old.", "Most of cars", "MOST_SOME_OF_NNS", false],
+])("in %j the usage rules own %j: %s %s", (text, original, id, expected) => {
+  const match = { offset: 0, length: original.length, message: "", rule: { id, issueType: "grammar" } };
+  expect(shouldIgnoreLanguageToolMatch(text, match)).toBe(expected);
 });
 
 it("leaves \"is depend on\" to the rule that offers \"depends\"", () => {

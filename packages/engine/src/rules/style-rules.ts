@@ -16,7 +16,8 @@ export type PatternRule = {
   category: Category;
   title: string;
   message: string | ((match: string) => string);
-  explanation: string;
+  /** More than the message says; left out when the message is the whole lesson. */
+  explanation?: string;
   replacements: (match: string, groups: string[]) => string[];
   when?: (ctx: RuleContext) => boolean;
 };

@@ -187,10 +187,12 @@ const INTENDED: Record<string, string> = {
   childrens: "children",
   collegue: "colleague",
   definatly: "definitely",
+  feeled: "felt",
   fourty: "forty",
   neice: "niece",
   particulary: "particularly",
   reconize: "recognize",
+  runned: "ran",
   sieze: "seize",
   studing: "studying",
   theif: "thief",
@@ -248,6 +250,8 @@ export function rankCorrections(
       return first((c) => !c.includes("'"));
     case "TWO_CONNECTED_MODAL_VERBS":
       return candidates.filter((c) => !c.includes(","));
+    case "THE_WHETHER":
+      return first((c) => c.toLowerCase().includes("weather"));
     case "THIS_NNS":
       return candidates.map((c) => (/^those\b/i.test(original) ? c.replace(/^This\b/, "That").replace(/^this\b/, "that") : c));
     default:
@@ -382,6 +386,9 @@ export function shouldIgnoreLanguageToolMatch(text: string, match: LtMatch): boo
   if (original === "rebrand" && match.rule?.id === "PREPOSITION_VERB") return true;
   // "Do he like": "Does" is the whole fix, and "Does he likes" would be wrong.
   if (match.rule?.id === "HE_VERB_AGR" && /(?:^|[.!?]\s+)Do(?:n['’]t)? (?:he|she|it) $/.test(text.slice(0, start))) return true;
+  // "I no the answer" means "I know"; "most of people" means "most people". Usage rules say so.
+  if (match.rule?.id === "I_NO_GOOD" && /^ (?:the|that|him|her|them|how|what|why|where)\b/.test(text.slice(end))) return true;
+  if (match.rule?.id === "MOST_SOME_OF_NNS" && /\bmost of people$/.test(original)) return true;
   // "It is depend on" means "it depends on" (IS_DEPEND_ON), not "is depended".
   if (match.rule?.id === "BEEN_PART_AGREEMENT" && original === "depend") return true;
   // Both the musical noun and conversational idiom are valid without a hyphen.
