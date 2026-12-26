@@ -258,6 +258,10 @@ Offline style rules no longer flag ordinary uses such as "what kind of dog",
   in capitals (legal notices, ALL-CAPS headings) and after labels such as
   "NOTE:".
 
+- Offline extension: the popup's padding no longer pushes it past the window
+  edge; it opens at 300 px and fits 300, 320 and 340 px without scrolling
+  sideways (`offline-panel.spec.ts`).
+
 ## 2026-11-20 — bug hunt: synonyms flake root-caused; suites green
 
 Baseline gate on a clean tree (main `cf3f802`): `pnpm check` **77 files /

@@ -77,3 +77,23 @@ test('follows the tab you switch to and what is typed there', async () => {
   await page.keyboard.type(' So teh cat.');
   await expect(own()).toHaveValue('I like teh plan. So teh cat.');
 });
+
+test('the offline popup fits a 300 px window without scrolling sideways', async () => {
+  const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
+  const popup = await context.newPage();
+  await popup.goto(`chrome-extension://${new URL(worker.url()).host}/popup/popup.html`);
+  for (const width of [300, 320, 340]) {
+    await popup.setViewportSize({ width, height: 640 });
+    const over = await popup.evaluate(() => {
+      const wide = [...document.querySelectorAll<HTMLElement>('*')]
+        .filter((e) => e.getBoundingClientRect().right > innerWidth + 0.5)
+        .map((e) => e.tagName + '.' + e.className);
+      return {
+        scroll: document.documentElement.scrollWidth,
+        width: innerWidth,
+        wide: wide.slice(0, 5),
+      };
+    });
+    expect(over, `at ${width}px`).toEqual({ scroll: width, width, wide: [] });
+  }
+});
