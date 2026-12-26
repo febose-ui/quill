@@ -79,7 +79,12 @@ Engine suite: 45 files / 480 tests pass.
   growth" still is.
 - "Inconsistent capitalisation" flagged any word used both as a title and as an
   ordinary word ("The Board met ... every board member"). It now needs a form
-  with a capital inside the word, such as "GitHub". Engine tests 745.
+  with a capital inside the word, such as "GitHub".
+- "Repeated across paragraphs" needs three paragraphs using the word within 200
+  characters, and never a name; a letter about a contract may say "contract".
+  "Tense shift" needs a present verb that continues a run of past actions.
+  Frozen v2: rules 100.0/49.6/66.3, rules-lt 91.7/84.6/88.0, clean false flags
+  0.0% and 2.4%, 0 errors.
 
 ## 2026-11-20 — bug-hunt hardening (huge pastes, LT OOM, observability)
 

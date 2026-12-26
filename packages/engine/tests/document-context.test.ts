@@ -52,6 +52,25 @@ describe("whole-document consistency", () => {
     expect(sugs.some((s) => s.original === "closes")).toBe(true);
   });
 
+  it.each([
+    "We started the garden in 2015 and opened it a year later. My father built the shed and made the benches. The garden is now home to forty kinds of rose.",
+    "We found the cause on Monday. The cache was full. We changed the limit and deployed the fix. The new limit is 4 GB.",
+    "She went home and found the box. He took it to a man who mends clocks and makes keys. It was old, and it had a dent.",
+  ])("allows a fact that is still true in a past-tense paragraph: %s", (text) => {
+    expect(findTenseShifts(text, none)).toEqual([]);
+  });
+
+  it("flags a present-tense verb that continues past actions", () => {
+    const text = "She went into the shop and took a basket. She found the milk, then goes to the till. The man was asleep.";
+    expect(findTenseShifts(text, none).map((s) => s.original)).toEqual(["goes"]);
+  });
+
+  it("does not ask a text to avoid its own subject or a name", () => {
+    const filler = "We read it carefully last night, and it looks good to all of us, though two small points still need an answer before we can go ahead and sign.";
+    expect(findCrossParagraphRepetition(["The contract came.", "Either side can end the contract.", "I will sign the contract."].join(` ${filler}\n\n`), none)).toEqual([]);
+    expect(findCrossParagraphRepetition("I met Jackson.\n\nThen Jackson left.\n\nWe miss Jackson.", none)).toEqual([]);
+  });
+
   it("does not touch single clean paragraphs or the 44 clean controls", () => {
     expect(runDocumentContextRules({ text: "A short and perfectly fine sentence." })).toEqual([]);
     for (const item of CLEAN_NEGATIVE_CONTROLS) {

@@ -187,7 +187,14 @@ const REPETITION_STOP = new Set([
   "system", "systems", "design", "writing", "users", "product", "experience",
 ]);
 
-/** Flag a content word repeated across three or more separate paragraphs. */
+/** Three paragraphs using a word within this many characters read as an echo. */
+const ECHO_SPAN = 200;
+
+/**
+ * Flag a content word that three or more paragraphs use close together. A
+ * longer text naturally repeats its own subject ("contract", "library"), and a
+ * name has no synonym, so neither is flagged.
+ */
 export function findCrossParagraphRepetition(text: string, dict: Set<string>): Suggestion[] {
   const paras = text.split(/\n\s*\n/).filter((p) => p.trim().length > 0);
   if (paras.length < 3) return [];
@@ -195,22 +202,25 @@ export function findCrossParagraphRepetition(text: string, dict: Set<string>): S
   let at = 0;
   for (const p of paras) { const i = text.indexOf(p, at); cursor.push(i); at = i + p.length; }
 
-  const byWord = new Map<string, Set<number>>();
-  const first = new Map<string, Occurrence>();
+  const byWord = new Map<string, Array<Occurrence & { para: number }>>();
   paras.forEach((para, pi) => {
     for (const o of wordMatches(para)) {
       const w = o.word.toLowerCase();
       if (w.length < 7 || REPETITION_STOP.has(w) || dict.has(w)) continue;
-      let set = byWord.get(w);
-      if (!set) { set = new Set(); byWord.set(w, set); }
-      set.add(pi);
-      if (!first.has(w)) first.set(w, { ...o, start: o.start + cursor[pi], end: o.end + cursor[pi] });
+      const uses = byWord.get(w) ?? [];
+      uses.push({ ...o, start: o.start + cursor[pi], end: o.end + cursor[pi], para: pi });
+      byWord.set(w, uses);
     }
   });
   const out: Suggestion[] = [];
-  for (const [word, parasSet] of byWord) {
+  for (const [word, uses] of byWord) {
+    const parasSet = new Set(uses.map((use) => use.para));
     if (parasSet.size < 3) continue;
-    const o = first.get(word)!;
+    if (uses.some((use) => /^\p{Lu}/u.test(use.word) && !isSentenceInitial(text, use.start))) continue;
+    const firsts = [...parasSet].map((para) => uses.find((use) => use.para === para)!);
+    const echo = firsts.some((use, i) => i + 2 < firsts.length && firsts[i + 2].start - use.start <= ECHO_SPAN);
+    if (!echo) continue;
+    const o = uses[0];
     out.push(
       warning(
         o.start,
@@ -225,12 +235,13 @@ export function findCrossParagraphRepetition(text: string, dict: Set<string>): S
 }
 
 const PAST = new Set(["was", "were", "had", "did", "went", "said", "took", "made", "built", "wrote", "ran", "shipped", "launched", "reviewed", "signed", "deployed", "opened", "closed", "checked", "started", "finished", "created", "used", "added", "changed", "found"]);
-const PRESENT = new Set(["is", "are", "has", "does", "goes", "says", "takes", "makes", "builds", "writes", "runs", "ships", "launches", "reviews", "signs", "deploys", "opens", "closes", "checks", "starts", "finishes", "creates", "uses", "adds", "changes", "finds"]);
+const PRESENT = new Set(["does", "goes", "says", "takes", "makes", "builds", "writes", "runs", "ships", "launches", "reviews", "signs", "deploys", "opens", "closes", "checks", "starts", "finishes", "creates", "uses", "adds", "changes", "finds"]);
 
 /**
  * Conservative tense check: only fires inside one paragraph that is strongly
- * past-tense (4+ past verbs) and then switches to a single present-tense
- * narrative verb. Deliberately narrow to avoid false alarms on clean prose.
+ * past-tense (4+ past verbs) when one present-tense verb continues a run of
+ * past actions ("found the milk, then goes"). A present verb elsewhere usually
+ * states something still true ("The new limit is 4 GB").
  */
 export function findTenseShifts(text: string, dict: Set<string>): Suggestion[] {
   const out: Suggestion[] = [];
@@ -249,6 +260,10 @@ export function findTenseShifts(text: string, dict: Set<string>): Suggestion[] {
     }
     if (past < 4 || presents.length !== 1) continue;
     const o = presents[0];
+    const lead = para.slice(0, o.start).split(/[.!?;:]\s/).pop() ?? "";
+    if (!/(?:\band|\bthen|,)\s+$/i.test(lead)) continue;
+    const lastPast = wordMatches(lead).filter((w) => PAST.has(w.word.toLowerCase())).pop();
+    if (!lastPast || /\b(?:that|which|who|where|because|what|how)\b/i.test(lead.slice(lastPast.end))) continue;
     const start = pStart + o.start;
     out.push(
       warning(
