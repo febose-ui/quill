@@ -77,6 +77,7 @@ it.each([
   'Each repo has a codebase and a monorepo toolchain.',
   'The textarea sits in an iframe with debounce and whitespace handling.',
   'Run npm and pnpm after the typecheck.',
+  'The app has two dialogs.',
 ])('knows everyday modern words: %s', (text) => {
   for (const locale of ['en-GB', 'en-US'] as const) {
     const found = runEngineCheck({ text, locale, personalDictionary });

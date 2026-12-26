@@ -93,7 +93,7 @@ const MODERN_WORDS = new Set(
     'codebase codebases monorepo monorepos subagent subagents apis cli sdk json yaml ' +
     'textarea textareas iframe iframes debounce debounced debouncing whitespace allowlist ' +
     'allowlists viewport viewports renderer renderers lockfile lockfiles npm pnpm eval evals ' +
-    'humanize typecheck'
+    'humanize typecheck dialogs'
   ).split(' '),
 );
 const NAME_PARTICLE = /^(?:da|das|de|del|della|den|der|di|do|dos|du|el|la|le|van|von)$/;

@@ -270,7 +270,7 @@ Offline style rules no longer flag ordinary uses such as "what kind of dog",
   longer flagged — "adapter" (it used to offer "adapted") and everyday tech
   words such as "dev", "repo", "config", "webview", "worktree", "codebase",
   "monorepo", "localhost" and "async", nor web-development terms such as
-  "textarea", "iframe", "debounce", "whitespace", "npm" and "pnpm".
+  "textarea", "iframe", "debounce", "whitespace", "npm", "pnpm" and "dialogs".
   `packages/core/spell/precision.test.ts` covers them.
 
 ## 2026-11-20 — bug hunt: synonyms flake root-caused; suites green
