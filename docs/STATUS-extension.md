@@ -262,6 +262,10 @@ Offline style rules no longer flag ordinary uses such as "what kind of dog",
   edge; it opens at 300 px and fits 300, 320 and 340 px without scrolling
   sideways (`offline-panel.spec.ts`).
 
+- Site: command blocks on the install page can be scrolled with the keyboard
+  (`tabindex="0"`); axe on all four pages at 1280 and 360 px finds no
+  violations, and the static accessibility test now includes `docs.html`.
+
 ## 2026-11-20 — bug hunt: synonyms flake root-caused; suites green
 
 Baseline gate on a clean tree (main `cf3f802`): `pnpm check` **77 files /

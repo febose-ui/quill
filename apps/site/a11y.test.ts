@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 const siteDir = dirname(fileURLToPath(import.meta.url));
 
-const pages = ['index.html', 'install.html', 'privacy.html'] as const;
+const pages = ['index.html', 'install.html', 'privacy.html', 'docs.html'] as const;
 
 function readPage(page: string): string {
   return readFileSync(join(siteDir, page), 'utf8');
@@ -41,6 +41,14 @@ describe('static site accessibility and offline assets', () => {
 
       it('has at least one heading', () => {
         expect(/<h[1-6]\b[^>]*>/i.test(html), `${page} has no <h1>-<h6> heading`).toBe(true);
+      });
+
+      it('lets a keyboard user scroll every command block', () => {
+        for (const tag of html.match(/<pre\b[^>]*>/gi) ?? []) {
+          expect(tag, `${page} has a <pre> without tabindex="0"`).toMatch(
+            /\btabindex\s*=\s*["']?0["']?/i,
+          );
+        }
       });
 
       it('has no remote src/href assets', () => {

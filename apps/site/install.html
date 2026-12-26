@@ -30,7 +30,7 @@
 
         <h2>Offline extension (Chrome / Brave)</h2>
         <p>No engine, no proxy, nothing to configure.</p>
-        <pre><code>git clone https://github.com/febose-ui/quill.git ~/quill
+        <pre tabindex="0"><code>git clone https://github.com/febose-ui/quill.git ~/quill
 cd ~/quill
 pnpm install
 pnpm check
@@ -55,7 +55,7 @@ pnpm --filter @quill/extension build</code></pre>
           Needs Node.js 22 or newer and Java 17 or newer. The grammar checker is downloaded once,
           during setup.
         </p>
-        <pre><code>cd ~/quill
+        <pre tabindex="0"><code>cd ~/quill
 pnpm --filter engine run setup
 pnpm --filter engine build
 pnpm --filter engine start
@@ -80,7 +80,7 @@ npm run build</code></pre>
           The desktop app is a Tauri shell with a Swift accessibility helper. It uses the offline
           core. Press <code>Cmd+Shift+.</code> to check the current selection.
         </p>
-        <pre><code>node apps/mac/webview/build.mjs
+        <pre tabindex="0"><code>node apps/mac/webview/build.mjs
 cd apps/mac/shell/src-tauri
 cargo build --release</code></pre>
         <p>
