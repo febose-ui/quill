@@ -46,6 +46,8 @@ export const TUNING_USAGE: V2Item[] = [
   bad("33", "My aunt says she has curly [[hairs|hair]].", "word_choice"),
   bad("34", "Could you [[borrow|lend]] me a pencil?", "word_choice"),
   bad("35", "A man asked us where [[was the museum|the museum was]].", "grammar_agreement"),
+  bad("36", "We were hungry after the walk[[,|;]] we ordered two pizzas.", "runon_fragment"),
+  bad("37", "They worked through the night[[,|;]] they finished at dawn.", "runon_fragment"),
 ];
 
 export const TUNING_USAGE_CLEAN: V2Item[] = [
@@ -90,4 +92,11 @@ export const TUNING_USAGE_CLEAN: V2Item[] = [
   clean("39", "May I borrow your pencil?"),
   clean("40", "He asked me where the station was."),
   clean("41", "She asked him what was wrong."),
+  clean("42", "He finished the race in record time, he said."),
+  clean("43", "It was the best film of the year, I have to say."),
+  clean("44", "I came, I saw, I conquered."),
+  clean("45", "It is cold outside, is it not?"),
+  clean("46", "She was the one who called, I was told by her sister."),
+  clean("47", "When she called him, he was asleep in his chair."),
+  clean("48", "I walked home, tired but happy."),
 ];

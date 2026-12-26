@@ -34,6 +34,9 @@ const DISABLED_RULES = [
   "TRADEMARK",
   "UNLIKELY_OPENING_PUNCTUATION",
   "OXFORD_SPELLING_Z_NOT_S",
+  // "Apples, pears and grapes" is correct; the serial comma is house style.
+  "SERIAL_COMMA_ON",
+  "SERIAL_COMMA_OFF",
 ].join(",");
 
 const DISABLED_CATEGORIES = "REPETITIONS_STYLE";

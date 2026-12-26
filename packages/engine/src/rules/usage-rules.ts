@@ -30,6 +30,10 @@ const PARTICIPLE: Record<string, string> = {
   seen: "saw", met: "met", bought: "bought", visited: "visited", finished: "finished", gone: "went", eaten: "ate",
   written: "wrote", received: "received", watched: "watched", lost: "lost", started: "started", moved: "moved",
 };
+const REPORTING =
+  "said|added|replied|asked|recalled|explained|admitted|claimed|believed|insisted|noted|remarked|whispered|shouted|supposed|guessed|suggested|argued|promised|warned|reported|announced|agreed|confessed|answered|repeated|continued|remembered|realised|realized|noticed|decided|hoped|wondered|imagined|assumed|feared";
+/** A finite verb of a plain statement; "have to say" and "was told" are asides. */
+const STATEMENT_VERB = String.raw`(?!(?:${REPORTING})\b|(?:have|had|has) to\b|(?:was|were|am|is|are) (?:told|sure|afraid|sorry|certain|informed)\b)(?:am|is|are|was|were|has|have|had|could|could not|couldn't|did not|didn't|went|got|left|came|made|took|bought|saw|ran|ate|won|lost|sat|slept|spent|gave|found|met|[a-z]{3,}ed)`;
 const SUBJECT: Record<string, string> = { me: "I", him: "he", her: "she", us: "we", them: "they" };
 
 const cap = (word: string) => word[0].toUpperCase() + word.slice(1);
@@ -370,5 +374,21 @@ export const USAGE_RULES: PatternRule[] = [
     message: "Put the subject before the verb in an indirect question.",
     explanation: 'Direct: "Where is the station?" Indirect: "He asked me where the station was."',
     replacements: (_match, [verb, subject]) => [`${subject} ${verb}`],
+  },
+  {
+    // "I was tired, I went to bed early." Two short statements, each with its
+    // own pronoun and verb, and nothing else separated by commas. Reporting
+    // clauses ("..., he said") and asides ("..., I admit") are not splices.
+    id: "PRONOUN_COMMA_SPLICE",
+    pattern: new RegExp(
+      String.raw`(?<=${START}(?:I|He|She|We|They|It) ${STATEMENT_VERB} [^.!?,;:\n"“]{3,80}),(?= (?:I|he|she|we|they|it) (?:(?:also|then|just|never|always) )?${STATEMENT_VERB} [^.!?,;:\n]{2,80}\.(?:\s|$))`,
+      "g",
+    ),
+    category: "correctness",
+    title: "Comma splice",
+    message: "Join these two sentences with a semicolon, or use a full stop.",
+    explanation: "Each half is a complete sentence, and a comma alone cannot join them.",
+    replacements: () => [";", ", and", ", so"],
+    when: ({ goals }) => goals?.domain !== "casual" && goals?.formality !== "informal",
   },
 ];

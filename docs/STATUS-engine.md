@@ -20,7 +20,7 @@ Branch `quill/8h-loop-20261225`, base `9db631c`.
 The full pipeline was **not measured**: this machine has no model proxy. For the
 same reason the hard-negative run failed on all 44 items and says nothing.
 
-- `src/rules/usage-rules.ts`: 32 closed-list rules for agreement, tense, word
+- `src/rules/usage-rules.ts`: 33 closed-list rules for agreement, tense, word
   choice and verb patterns, tuned on `evals/tuning/usage.ts`.
 - Accented, hyphenated and mixed-case names, particles inside names ("Estádio da
   Luz") and camelCase identifiers are no longer spell-checked.
@@ -43,13 +43,16 @@ same reason the hard-negative run failed on all 44 items and says nothing.
 - **AI replies cut off by the token limit**, or with one malformed entry, keep
   the suggestions that arrived whole. The entire reply used to be discarded.
   Tested with made-up replies only, not with a model.
+- Two short statements joined by a comma ("I was tired, I went to bed early.")
+  are flagged, except in casual writing. LanguageTool's serial-comma suggestion
+  is off: "apples, pears and grapes" is correct.
 - Stress probe: 20 cold 1,000-word checks p50 54 ms, p95 91 ms; 60 parallel
   checks all succeed, slowest 566 ms; 1,500 documents took memory from 117 MB to
   168 MB.
 - LanguageTool runs with `TCP_NODELAY`. Kept-alive requests on Linux waited about
   40 ms without it; the median fell from about 48 ms to 15–19 ms.
 
-Engine suite: 44 files / 469 tests pass.
+Engine suite: 44 files / 478 tests pass.
 
 ## 2026-11-20 — bug-hunt hardening (huge pastes, LT OOM, observability)
 
