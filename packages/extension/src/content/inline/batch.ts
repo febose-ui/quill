@@ -1,5 +1,8 @@
 // "Fix all" as one undoable batch: the edits it made, and the edits that take it back.
 
+/** How long "Undo all" is offered after a batch. */
+export const UNDO_ALL_MS = 20_000;
+
 /** One applied fix: [start,end) held `original` before the batch. */
 export type BatchEdit = { start: number; end: number; original: string; replacement: string };
 

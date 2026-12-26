@@ -10,7 +10,9 @@ measurements are retained as history.
 Branch `quill/8h-loop-20261225`, base `9db631c`.
 
 - **Undo all** after Fix all and Accept all, for 20 seconds, in one click. It
-  refuses when the text has changed since. Not wired into Google Docs mode.
+  refuses when the text has changed since. It also works in Google Docs mode, by
+  finding and replacing each fix again; checked against simulated Docs pages
+  (three ways of reading the document), not a real document.
 - **Offline extension:** the spelling, grammar, style and underline switches now
   take effect and re-check the active field. Ignores, pending checks and word
   counts are kept per tab.

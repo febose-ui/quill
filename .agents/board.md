@@ -18,7 +18,8 @@ was rebuilt from its descriptions. **Expect conflicts when merging with them.**
   11 skipped; both headless smokes. Real-engine Playwright: 184 passed, 81
   skipped, 10 failed for want of a model.
 - Open: the Mac shortcut and Swift helper need a Mac; the full AI pipeline needs
-  the model proxy; Undo all and autocorrect do not work in Google Docs mode;
+  the model proxy; Undo all in Google Docs mode needs a check in a real document;
+  autocorrect does not work in Google Docs mode;
   syllable counts for accented words are approximate.
 
 

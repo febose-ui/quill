@@ -93,6 +93,41 @@ test.describe("Google Docs sidebar mode", () => {
     expect(st.suggestions.map((s: Sug) => s.original)).toEqual([]);
   });
 
+  for (const mode of ["annotated", "legacy", "canvas"]) {
+    test(`Undo all puts the document back after Fix all (${mode})`, async ({ page, context, ext, fakeSite, engine }) => {
+      test.skip(engine.real, "exact text depends on the mock");
+      const text = "First line has teh typo.\nSecond line says recieve and teh again.\nThird line is wierd, the end.";
+      await openDoc(page, context, fakeSite, `${mode === "canvas" ? "" : `mode=${mode}&`}text=${encodeURIComponent(text)}`);
+      const p = await panelPort(page, ext, context);
+      await expect.poll(async () => (await p.lastState())?.suggestions?.length ?? 0, { timeout: 8000 }).toBe(4);
+      const before = await docText(page);
+      expect(await p.command({ kind: "fixAll", category: "correctness" })).toMatchObject({ ok: true, data: { applied: 4 } });
+      expect(await docText(page)).toBe("First line has the typo.\nSecond line says receive and the again.\nThird line is weird, the end.");
+      await expect.poll(async () => (await p.lastState()).undoBatch?.count).toBe(4);
+      const { id } = (await p.lastState()).undoBatch;
+      expect(await p.command({ kind: "undoFixAll", batchId: id })).toMatchObject({ ok: true, data: { undone: 4 } });
+      expect(await docText(page)).toBe(before);
+      await expect.poll(async () => (await p.lastState()).undoBatch).toBeFalsy();
+      await expect.poll(async () => (await p.lastState()).suggestions.length, { timeout: 8000 }).toBe(4);
+    });
+  }
+
+  test("Undo all refuses when the document changed since Fix all", async ({ page, context, ext, fakeSite, engine }) => {
+    test.skip(engine.real, "exact text depends on the mock");
+    await openDoc(page, context, fakeSite, `mode=annotated&text=${encodeURIComponent("This is teh first line.")}`);
+    const p = await panelPort(page, ext, context);
+    await expect.poll(async () => (await p.lastState())?.suggestions?.length ?? 0, { timeout: 8000 }).toBe(1);
+    await p.command({ kind: "fixAll", category: "correctness" });
+    await expect.poll(async () => (await p.lastState()).undoBatch?.count).toBe(1);
+    const { id } = (await p.lastState()).undoBatch;
+    const edited = "This is the first line. And one more.";
+    await page.evaluate((t) => (window as unknown as { __fakeDocs: FakeDocs }).__fakeDocs.setText(t), edited);
+    const reply = await p.command({ kind: "undoFixAll", batchId: id });
+    expect(reply).toMatchObject({ ok: false });
+    expect(reply).toHaveProperty("error", expect.stringContaining("changed since Fix all"));
+    expect(await docText(page)).toBe(edited);
+  });
+
   test("reads the legacy HTML renderer", async ({ page, context, ext, fakeSite, engine }) => {
     await openDoc(page, context, fakeSite, "mode=legacy");
     const p = await panelPort(page, ext, context);

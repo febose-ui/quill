@@ -13,6 +13,7 @@ import { emptyCounts, type DocState, type DocStatus, type PanelCommand } from ".
 import { addToDictionary, inDictionary, type Settings } from "../../shared/settings";
 import { diffText, shiftSuggestions, validSuggestions } from "../adapters/diff";
 import type { ContentContext, ContentController } from "../context";
+import { UNDO_ALL_MS, type BatchEdit } from "../inline/batch";
 import { copyText, DocsUiError, insertIntoDocs, selectInDocs } from "./apply";
 import { readDomText, readExport, readSelectionText, SOURCE_LABEL, textEventTarget, type SourceKind } from "./readers";
 import { MAX_CHECK_CHARS, TIMING } from "./selectors";
@@ -21,6 +22,12 @@ import { contextKey, docTitle, relocate, truncateForCheck, verifyReplacement } f
 type Acquired =
   | { kind: SourceKind; text: string; note?: string }
   | { kind: null; message: string };
+
+/**
+ * The last "Fix all". Each edit's offsets are in the text as it stood when that
+ * edit was made, so undoing them last to first needs no arithmetic.
+ */
+type Batch = { id: string; before: string; after: string; edits: BatchEdit[] };
 
 const ENGINE_RETRY_MS = 10000;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -58,6 +65,11 @@ export function startGoogleDocs(ctx: ContentContext): ContentController {
   let seq = 0;
   const dismissed = new Set<string>();
 
+  // ---- undoing a batch
+  let lastBatch: Batch | null = null;
+  let batchTimer: ReturnType<typeof setTimeout> | null = null;
+  let batchCounter = 0;
+
   // ---- scheduling
   let busy = false;
   let reading: Promise<void> | null = null;
@@ -92,6 +104,7 @@ export function startGoogleDocs(ctx: ContentContext): ContentController {
       status,
       error: opError ?? engineError ?? readNote,
       source: label + extra,
+      undoBatch: lastBatch && fullText !== lastBatch.before ? { id: lastBatch.id, count: lastBatch.edits.length } : null,
       updatedAt: Date.now(),
     };
   }
@@ -321,7 +334,14 @@ export function startGoogleDocs(ctx: ContentContext): ContentController {
     return s;
   }
 
-  async function applyOne(s: Suggestion, replacementIndex: number, copyOnFail: boolean) {
+  function setBatch(b: Batch | null) {
+    lastBatch = b;
+    if (batchTimer) clearTimeout(batchTimer);
+    batchTimer = b ? setTimeout(() => { setBatch(null); publish(); }, UNDO_ALL_MS) : null;
+  }
+
+  /** `log` collects the edit when Docs' text confirmed it. */
+  async function applyOne(s: Suggestion, replacementIndex: number, copyOnFail: boolean, log?: { edits: BatchEdit[]; before?: string; after?: string }) {
     const replacement = s.replacements[replacementIndex];
     if (replacement === undefined) throw new Error("This suggestion has no replacement to apply.");
     const fresh = await freshText();
@@ -367,6 +387,11 @@ export function startGoogleDocs(ctx: ContentContext): ContentController {
     void engine({ kind: "statsEvent", body: { type: "accepted", category: s.category } });
     // Show the edit right away; the check that follows brings fresh suggestions.
     const newText = after ?? base.slice(0, picked.qs) + insertion + base.slice(picked.qe);
+    if (log && after !== null) {
+      log.before ??= base;
+      log.after = after;
+      log.edits.push({ start: loc.start, end: loc.end, original: base.slice(loc.start, loc.end), replacement });
+    }
     suggestions = suggestions.filter((x) => x.id !== s.id);
     onText(fresh.kind ?? source ?? "selection", newText, readNote);
     return { applied: true, verified: after !== null, method };
@@ -389,11 +414,20 @@ export function startGoogleDocs(ctx: ContentContext): ContentController {
     const list = suggestions.filter((s) => s.category === category && s.replacements.length > 0);
     let applied = 0;
     const errors: string[] = [];
+    const log: { edits: BatchEdit[]; before?: string; after?: string } = { edits: [] };
     for (const s0 of list) {
       // Suggestions shift as fixes land; find the same one again by id or by text.
       const s = suggestions.find((x) => x.id === s0.id) ?? suggestions.find((x) => x.original === s0.original && x.category === category);
       if (!s) continue;
-      try { await applyOne(s, 0, false); applied++; } catch (e) { errors.push(errMsg(e)); }
+      try { await applyOne(s, 0, false, log); applied++; } catch (e) { errors.push(errMsg(e)); }
+    }
+    if (applied) {
+      // Docs' Find has to locate each fix again, so none of them can be empty.
+      const undoable = log.edits.length === applied && log.edits.every((e) => e.replacement.trim());
+      setBatch(undoable && log.before !== undefined && log.after !== undefined
+        ? { id: `d${++batchCounter}`, before: log.before, after: log.after, edits: log.edits }
+        : null);
+      publish();
     }
     if (errors.length) {
       opError = `Fixed ${applied} of ${list.length}. ${errors[0]}`;
@@ -401,6 +435,36 @@ export function startGoogleDocs(ctx: ContentContext): ContentController {
       if (!applied) throw new Error(opError);
     }
     return { applied, failed: errors.length };
+  }
+
+  async function undoFixAll(batchId: string) {
+    const b = lastBatch;
+    if (!b || b.id !== batchId) throw new Error("That can no longer be undone here. Press Ctrl/Cmd+Z in the document instead.");
+    const fresh = await freshText();
+    if (fresh.text !== b.after) {
+      throw new Error("The document changed since Fix all, so nothing was undone. Press Ctrl/Cmd+Z in the document instead.");
+    }
+    setBatch(null);
+    let current = b.after;
+    let undone = 0;
+    try {
+      for (const e of [...b.edits].reverse()) {
+        const end = e.start + e.replacement.length;
+        const { qs, qe } = await selectInDocs(current, e.start, end);
+        const insertion = current.slice(qs, e.start) + e.original + current.slice(end, qe);
+        await insertIntoDocs(insertion);
+        const after = await verify(fresh.kind, current, qs, qe, insertion);
+        if (!after) throw new Error("the document text didn't change");
+        current = after;
+        undone++;
+      }
+    } catch (e) {
+      opError = `Quill undid ${undone} of ${b.edits.length} fixes. Press Ctrl/Cmd+Z in the document for the rest. (${errMsg(e)})`;
+      throw new Error(opError);
+    } finally {
+      onText(fresh.kind ?? source ?? "selection", current, readNote);
+    }
+    return { undone };
   }
 
   function handleCommand(cmd: PanelCommand): Promise<unknown> | undefined {
@@ -411,6 +475,8 @@ export function startGoogleDocs(ctx: ContentContext): ContentController {
         return exclusive(() => focusOne(findSuggestion(cmd.suggestionId)));
       case "fixAll":
         return exclusive(() => fixAll(cmd.category));
+      case "undoFixAll":
+        return exclusive(() => undoFixAll(cmd.batchId));
       case "dismiss":
         return exclusive(async () => {
           const s = findSuggestion(cmd.suggestionId);
@@ -497,6 +563,7 @@ export function startGoogleDocs(ctx: ContentContext): ContentController {
       destroyed = true;
       clearInterval(interval);
       if (checkTimer) clearTimeout(checkTimer);
+      if (batchTimer) clearTimeout(batchTimer);
       if (activityTimer) clearTimeout(activityTimer);
       for (const ev of ACTIVITY_EVENTS) document.removeEventListener(ev, markActivity, true);
       if (watchedDoc) for (const ev of ACTIVITY_EVENTS) watchedDoc.removeEventListener(ev, markActivity, true);

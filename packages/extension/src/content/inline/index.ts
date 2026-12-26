@@ -7,7 +7,7 @@
 import type { Category, Suggestion } from "../../shared/contract";
 import type { DocState, PanelCommand, UndoBatch } from "../../shared/messages";
 import { emptyCounts } from "../../shared/messages";
-import { invertEdits, type BatchEdit } from "./batch";
+import { UNDO_ALL_MS, invertEdits, type BatchEdit } from "./batch";
 import { addToDictionary, hostOf, type Settings } from "../../shared/settings";
 import { engine } from "../../shared/client";
 import type { ContentContext, ContentController, FieldSessionHandle } from "../context";
@@ -27,7 +27,6 @@ export type InlineController = ContentController & {
 };
 
 /** How long the side panel offers "Undo all" after a batch. */
-export const UNDO_ALL_MS = 20_000;
 
 type Batch = { id: string; s: Session; before: string; after: string; edits: BatchEdit[]; expired: boolean };
 
