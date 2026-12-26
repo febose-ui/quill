@@ -187,6 +187,12 @@ function slipFixes(word: string, speller: Speller): string[] {
 function isNotAMistake(text: string, start: number, word: string, speller: Speller): boolean {
   if (LATIN_ABBREVIATIONS.has(word) || MODERN_WORDS.has(word.toLowerCase())) return true;
   if (/^[a-z]+[A-Z]/.test(word)) return true;
+  // "SSO" among ordinary words is an acronym; inside a line of capitals it may be a typo.
+  if (/^[A-Z]{2,5}$/.test(word)) {
+    const before = /([A-Za-z]+)[^A-Za-z]*$/.exec(text.slice(Math.max(0, start - 40), start))?.[1];
+    const after = /^[^A-Za-z]*([A-Za-z]+)/.exec(text.slice(start + word.length).slice(0, 40))?.[1];
+    if (![before, after].some((near) => near && /^[A-Z]{2,}$/.test(near))) return true;
+  }
   if (NAME_PARTICLE.test(word)) {
     const before = /\p{Lu}[\p{L}'’-]*\s+(?:\p{Ll}{2,3}\s+)?$/u.test(
       text.slice(0, start).slice(-60),

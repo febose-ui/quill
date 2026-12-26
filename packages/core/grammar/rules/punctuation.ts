@@ -28,7 +28,8 @@ export const spaceBeforePunctuationRule: Rule = defineRule(
   (context) =>
     fixWords(context, 'space-before-punctuation', CATEGORY, 'warning', 'Space before punctuation', [
       {
-        pattern: /\s+([,.;!?])/g,
+        // \"p = .24\" is a decimal, not a stray full stop.
+        pattern: /\s+(?!\.\d)([,.;!?])/g,
         fix: (match) => match[1] ?? '',
         note: 'Remove the space before this mark.',
       },
