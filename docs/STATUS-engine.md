@@ -65,6 +65,9 @@ Engine suite: 45 files / 480 tests pass.
   mistakes, unflagged ones fell from 37 to 15; that list chose the rules, so it
   is not an accuracy measure. The rules flag nothing in 1.1 million words of
   README text, and the frozen v2 numbers are unchanged.
+- Every offered fix was applied to about 180 faulty sentences and the results
+  read. Nine more rules repair the ones that came out half-corrected ("The
+  furniture are", "am living here for two years", "Him and I are friends").
 
 ## 2026-11-20 — bug-hunt hardening (huge pastes, LT OOM, observability)
 

@@ -6,6 +6,16 @@
 
 ## Handoff log
 
+### 2026-12-26 04:52 UTC — Capy cloud loop, pass 2 continued (same branch, still running)
+
+- Changed, both extensions: read-only and disabled fields are left alone.
+- Changed, engine: modern words accepted; 33 more usage rules; better first
+  choice for LanguageTool's grammar fixes.
+- Verified: root `pnpm check` 996 tests; engine 650; mock Playwright 303 passed,
+  11 skipped, 0 failed; both headless smokes. Frozen v2 unchanged (rules+LT
+  P 90.8 R 84.6 F1 87.6, clean false flags 2.4%).
+- Open: as below.
+
 ### 2026-12-26 04:32 UTC — Capy cloud loop, pass 2 continued (same branch, still running)
 
 - Changed, Mac window: Apply on typed text stays in Quill's box; failed writes are
