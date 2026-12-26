@@ -8,7 +8,7 @@ import type { FieldSessionHandle } from "../context";
 import { engine } from "../../shared/client";
 import { diffText, shiftSuggestions } from "../adapters/diff";
 import {
-  CATEGORY_ORDER, FAST_DELAY, FULL_DELAY, RETRY_BASE, filterSuggestions, intersect, mergeFast, mergeFull,
+  CATEGORY_ORDER, FAST_DELAY, FULL_DELAY, RETRY_BASE, filterSuggestions, firstBelow, intersect, mergeFast, mergeFull,
   hitTest, nextRetry, rebase, rectKey, sameSuggestions, visibleTextRange, type Box, type Hit, type HitItem,
 } from "./logic";
 import { composedParent, h, px, setStyle } from "./dom";
@@ -41,6 +41,8 @@ let counter = 0;
 
 /** Most suggestions re-measured per field in one check for text that moved without notice. */
 const VERIFY_SAMPLE = 20;
+/** Up to this many underlines are all kept in the page; past it only those near the view, or typing stutters. */
+const DRAW_ALL = 400;
 
 /** Hidden by `visibility` or `opacity`, on the field or anything around it. */
 const isInvisible = (el: Element): boolean =>
@@ -82,6 +84,10 @@ export class Session implements FieldSessionHandle {
   geo: Geo | null = null;
   fixed = false;
   private fieldClips = true;
+/** Later text is never drawn higher up: true of a horizontal textarea, not of columns or tables. */
+  private linesInOrder = false;
+  /** Which part of the content has its underlines in the page. */
+  private drawn = { top: 0, bottom: 0 };
   private alignStable = true;
   private clipAncestors: Element[] = [];
   /** Underline boxes per suggestion in field-content coordinates (independent of scroll). */
@@ -354,6 +360,7 @@ export class Session implements FieldSessionHandle {
     const cs = getComputedStyle(this.el);
     let fixed = cs.position === "fixed";
     this.fieldClips = this.adapter.kind !== "contenteditable" || cs.overflowX !== "visible" || cs.overflowY !== "visible";
+    this.linesInOrder = this.adapter.kind === "textarea" && cs.writingMode === "horizontal-tb";
     this.alignStable = cs.direction !== "rtl" && /^(start|left|-webkit-auto|-webkit-left)$/.test(cs.textAlign);
     const clips: Element[] = [];
     if (!fixed) {
@@ -422,6 +429,16 @@ export class Session implements FieldSessionHandle {
     return false;
   }
 
+  /** The part of the field on screen, in content coordinates, with `screens` of margin above and below. Everything, in a short text. */
+  private nearView(g: Geo, screens = 1): { top: number; bottom: number } {
+    if (this.suggestions.length <= DRAW_ALL) return { top: -Infinity, bottom: Infinity };
+    const oy = g.fr.top - g.st * g.sy;
+    const top = Math.max(g.clip?.y ?? 0, 0);
+    const bottom = Math.min(g.clip ? g.clip.y + g.clip.h : innerHeight, innerHeight);
+    const margin = Math.max(bottom - top, 200) * screens;
+    return { top: top - oy - margin, bottom: bottom - oy + margin };
+  }
+
   /** Measure suggestions that have no cached boxes; `verify` also re-checks a sample of the cached ones. */
   measure(verify = false): boolean {
     const g = this.geo;
@@ -435,14 +452,26 @@ export class Session implements FieldSessionHandle {
     const ox = g.fr.left - g.sl * g.sx;
     const oy = g.fr.top - g.st * g.sy;
     if (verify && this.moved(ox, oy)) this.rects.clear();
-    for (const s of this.suggestions) {
+    const boxesOf = (s: Suggestion): Box[] => {
       const k = rectKey(s);
-      if (this.rects.has(k)) continue;
-      const boxes: Box[] = [];
-      for (const r of this.adapter.rangeRects(s.start, s.end)) boxes.push({ x: r.left - ox, y: r.top - oy, w: r.width, h: r.height });
-      this.rects.set(k, boxes);
-      changed = true;
-    }
+      let boxes = this.rects.get(k);
+      if (!boxes) {
+        boxes = this.adapter.rangeRects(s.start, s.end).map((r) => ({ x: r.left - ox, y: r.top - oy, w: r.width, h: r.height }));
+        this.rects.set(k, boxes);
+        changed = true;
+      }
+      return boxes;
+    };
+    if (this.linesInOrder && g.clip) {
+      // Every edit moves all the text after it, so a long text would re-measure hundreds of
+      // underlines per keystroke. Measure those within a screen of view; scrolling measures the rest.
+      const near = this.nearView(g);
+      const from = firstBelow(this.suggestions, (s) => boxesOf(s).at(-1), near.top);
+      for (let i = from; i < this.suggestions.length; i++) {
+        const y = boxesOf(this.suggestions[i]!)[0]?.y;
+        if (y !== undefined && y > near.bottom) break;
+      }
+    } else for (const s of this.suggestions) boxesOf(s);
     if (this.rects.size > this.suggestions.length) {
       const keep = new Set(this.suggestions.map(rectKey));
       for (const k of this.rects.keys()) if (!keep.has(k)) this.rects.delete(k);
@@ -508,13 +537,17 @@ export class Session implements FieldSessionHandle {
     const ty = g.fr.top - g.st * g.sy - box.y;
     setStyle(this.inner, this.iStyle, "transform", `translate(${px(tx)}, ${px(ty)})`);
 
+    const seen = this.nearView(g, 0);
+    if (seen.top < this.drawn.top || seen.bottom > this.drawn.bottom) this.domDirty = true;
+
     if (this.domDirty) {
       this.domDirty = false;
+      this.drawn = this.nearView(g);
       this.hlKey = "";
       const want = new Set<string>();
       for (const s of this.suggestions) {
         const boxes = this.rects.get(rectKey(s));
-        if (!boxes) continue;
+        if (!boxes?.some((b) => b.y + b.h >= this.drawn.top && b.y <= this.drawn.bottom)) continue;
         // Nodes are keyed by id, which survives shifts: typing earlier in a long
         // text only moves the underlines after the caret instead of rebuilding them.
         const k = this.elKey(s, want);

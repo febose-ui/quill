@@ -1,10 +1,18 @@
 # Agent board
 
-| Agent | Claimed at | Files |
-|---|---|---|
+| Agent                                                              | Claimed at           | Files                                                              |
+| ------------------------------------------------------------------ | -------------------- | ------------------------------------------------------------------ |
 | Capy cloud loop (Claude Opus 5.6, branch `quill/8h-loop-20261225`) | 2026-12-25 23:40 UTC | whole repository, on that branch only (owner's 25 Dec 8-hour loop) |
 
 ## Handoff log
+
+### 2026-12-26 05:31 UTC — Capy cloud loop, pass 2 continued (same branch, still running)
+
+- Changed: both extensions stay smooth while typing in 10,000-word documents.
+  Files: `apps/extension/content/overlay.ts`, `packages/extension/src/content/inline/{session,logic}.ts`.
+- Verified: root `pnpm check` 1,222 tests; extension unit 346; mock Playwright
+  307 passed, 11 skipped; real-engine typing specs 4 passed at 2,000 and 10,000 words.
+- Open: as below. The full real-engine suite was not re-run for this change.
 
 ### 2026-12-26 05:10 UTC — Capy cloud loop, pass 2 continued (same branch, still running)
 
@@ -84,7 +92,6 @@ was rebuilt from its descriptions. **Expect conflicts when merging with them.**
   the model proxy; Undo all in Google Docs mode needs a check in a real document;
   autocorrect does not work in Google Docs mode;
   syllable counts for accented words are approximate.
-
 
 ### 2026-12-14 08:10 — GitHub/dev-box portability: private repo live, clean clone verified (claims released)
 

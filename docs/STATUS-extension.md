@@ -144,6 +144,13 @@ Offline style rules no longer flag ordinary uses such as "what kind of dog",
   In Chromium it now has no long tasks while typing, and first underlines went
   from 1.2 s to 0.4 s (textarea 2.0 s to 0.3 s).
 
+- Main extension in long documents: past 400 suggestions in a field, only the
+  underlines within a screen of view are kept in the page, and a text box only
+  measures those. Typing 200 characters in a 10,000-word text box against the
+  real engine went from 80 long tasks (longest 677 ms) to none; the rich editor
+  also has none. `typing-smooth.spec.ts` now covers 10,000 words, and
+  `geometry.spec.ts` checks the underlines at each scroll position.
+
 ## 2026-11-20 — bug hunt: synonyms flake root-caused; suites green
 
 Baseline gate on a clean tree (main `cf3f802`): `pnpm check` **77 files /

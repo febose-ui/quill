@@ -16,3 +16,8 @@
   }
   window.__perfParagraphs = paras;
 })();
+// ?words=10000 repeats the 2,000 words to make a longer document.
+{
+  const times = Math.max(1, Math.round(Number(new URLSearchParams(location.search).get("words") ?? 2000) / 2000));
+  window.__perfParagraphs = Array.from({ length: times }, () => window.__perfParagraphs).flat();
+}

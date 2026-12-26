@@ -1,5 +1,5 @@
 // Typing performance with the extension active against the mock engine, in a
-// 2,000-word <textarea> and a 2,000-word contenteditable. Measured in the page:
+// <textarea> and a contenteditable of 2,000 and 10,000 words. Measured in the page:
 //  - long tasks (PerformanceObserver "longtask"): the content script runs on the
 //    page's main thread, so its long tasks show up here too;
 //  - requestAnimationFrame gaps while typing (dropped frames);
@@ -7,8 +7,6 @@
 //    shadow root, first `.q-ul` style change after each keydown) and painted (next frame).
 // Each run logs one line `QUILL_PERF {...}` for docs/extension/PERF.md.
 import { test, expect, QUILL } from "./harness";
-
-test.describe.configure({ mode: "serial" });
 
 const TYPED = "and we will ship it soon ".repeat(8).slice(0, 200);
 
@@ -24,13 +22,13 @@ const pct = (xs: number[], p: number) => {
   return Math.round(s[Math.min(s.length - 1, Math.ceil((p / 100) * s.length) - 1)] * 10) / 10;
 };
 
-for (const kind of ["textarea", "contenteditable"] as const) {
-  test(`typing 200 chars mid-document in a 2,000-word ${kind} stays smooth`, async ({ page, fixture, engine }) => {
+for (const [kind, size] of [["textarea", 2000], ["contenteditable", 2000], ["textarea", 10_000], ["contenteditable", 10_000]] as const) {
+  test(`typing 200 chars mid-document in a ${size.toLocaleString("en-US")}-word ${kind} stays smooth`, async ({ page, fixture, engine }) => {
     test.setTimeout(90_000);
-    await page.goto(fixture(kind === "textarea" ? "editors/perf-textarea.html" : "editors/perf-ce.html"));
+    await page.goto(`${fixture(kind === "textarea" ? "editors/perf-textarea.html" : "editors/perf-ce.html")}?words=${size}`);
     await page.waitForFunction(() => (window as any).__fixture?.ready === true);
     const words = await page.evaluate(() => (window as any).__perfParagraphs.join(" ").split(/\s+/).length);
-    expect(words).toBe(2000);
+    expect(words).toBe(size);
 
     // Caret just before the space that precedes a misspelling in the middle of the
     // document: every typed character then shifts that word's underline.

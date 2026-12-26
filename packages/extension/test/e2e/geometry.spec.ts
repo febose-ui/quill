@@ -35,6 +35,7 @@ const positions = (page: Page) => page.evaluate(() => {
     Object.assign(host.style, { whiteSpace: "pre-wrap", overflowWrap: "break-word", overflow: "auto", position: "absolute" });
     host.textContent = el.value;
     el.parentElement!.append(host);
+    host.scrollTop = el.scrollTop;
     const a = host.getBoundingClientRect(), b = el.getBoundingClientRect();
     dx = b.x - a.x;
     dy = b.y - a.y;
@@ -43,13 +44,13 @@ const positions = (page: Page) => page.evaluate(() => {
   const walk = document.createTreeWalker(host, NodeFilter.SHOW_TEXT);
   for (let n = walk.nextNode() as Text | null; n; n = walk.nextNode() as Text | null) {
     for (const w of words) {
-      const i = n.data.indexOf(w);
-      if (i < 0) continue;
-      const r = document.createRange();
-      r.setStart(n, i);
-      r.setEnd(n, i + w.length);
-      const b = r.getBoundingClientRect();
-      drawn.push([b.x + dx, b.bottom + dy, b.width]);
+      for (let i = n.data.indexOf(w); i >= 0; i = n.data.indexOf(w, i + 1)) {
+        const r = document.createRange();
+        r.setStart(n, i);
+        r.setEnd(n, i + w.length);
+        const b = r.getBoundingClientRect();
+        drawn.push([b.x + dx, b.bottom + dy, b.width]);
+      }
     }
   }
   if (host !== el) host.remove();
@@ -63,6 +64,18 @@ async function drift(page: Page): Promise<number> {
   const { drawn, underlines } = await positions(page);
   if (drawn.length !== 2 || underlines.length !== 2) return Infinity;
   return Math.max(...drawn.flatMap((d, i) => d.map((v, j) => Math.abs(v - underlines[i]![j]!))));
+}
+
+/** Words inside the box and the page that have no underline on them, and how many underlines the page holds. */
+async function scrolledView(page: Page) {
+  const { drawn, underlines } = await positions(page);
+  const view = await page.evaluate(() => {
+    const a = document.getElementById("f")!.getBoundingClientRect(), b = document.getElementById("wrap")!.getBoundingClientRect();
+    return { top: Math.max(a.top, b.top), bottom: Math.min(a.bottom, b.bottom) };
+  });
+  const inView = drawn.filter(([, bottom]) => bottom! > view.top + 4 && bottom! < view.bottom - 4);
+  const bare = inView.filter((d) => !underlines.some((u) => d.every((v, j) => Math.abs(v - u[j]!) < 2)));
+  return { words: inView.length, bare: bare.length, held: underlines.length };
 }
 
 const REBUILT: Record<string, string> = {
@@ -102,6 +115,31 @@ for (const kind of ["textarea", "contenteditable"] as const) {
         await start(page);
         await run(page, code);
         await expect.poll(() => drift(page), { message: name, timeout: 4000 }).toBeLessThan(2);
+      }
+    });
+
+    test("a long text is underlined wherever it is scrolled to, and only near there", async ({ page }) => {
+      test.setTimeout(60_000);
+      const boxes = {
+        "scrolling inside the box": ["", "el"],
+        "scrolling around a tall box": [`el.style.height = "9000px"`, "wrap"],
+      };
+      for (const [name, [setup, scroller]] of Object.entries(boxes)) {
+        await page.goto(URL);
+        await run(page, `${setup};
+          const lines = Array.from({ length: 300 }, (_, i) => "Line " + i + " says I recieve " + "many ".repeat(i % 7) + "letters and teh postman is tired.");
+          if ("value" in el) el.value = lines.join("\\n"); else el.innerHTML = lines.map((l) => "<p>" + l + "</p>").join("")`);
+        await page.click("#f");
+        for (const to of [0, 3000, 8000, 1500, 0]) {
+          await run(page, `${scroller}.scrollTop = ${to}`);
+          await expect.poll(async () => (await scrolledView(page)).bare, { message: `${name}, at ${to}`, timeout: 8000 }).toBe(0);
+          const { words, held } = await scrolledView(page);
+          expect(words, `${name}, at ${to}`).toBeGreaterThan(0);
+          expect(held, `${name}, at ${to}`).toBeLessThan(200);
+        }
+        await page.keyboard.press("Control+Home");
+        await page.keyboard.type("Well, ");
+        await expect.poll(async () => (await scrolledView(page)).bare, { message: `${name}, typed`, timeout: 8000 }).toBe(0);
       }
     });
 

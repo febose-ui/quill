@@ -107,6 +107,20 @@ export function sameSuggestions(a: Suggestion[], b: Suggestion[]): boolean {
 export type HitItem<T> = { item: T; rects: Box[]; span: number };
 export type Hit<T> = { item: T; rect: Box };
 
+/** Index of the first item that ends at or below `y`, for items drawn from top to bottom. Items without a box are looked past. */
+export function firstBelow<T>(items: readonly T[], boxOf: (item: T) => Box | undefined, y: number): number {
+  let lo = 0, hi = items.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    let i = mid;
+    let box = boxOf(items[i]!);
+    while (!box && ++i < hi) box = boxOf(items[i]!);
+    if (!box || box.y + box.h >= y) hi = mid;
+    else lo = i + 1;
+  }
+  return lo;
+}
+
 /**
  * Suggestion under the point. Rects are text boxes; the hit area extends a few px
  * below them to cover the underline. When several overlap (a sentence-level

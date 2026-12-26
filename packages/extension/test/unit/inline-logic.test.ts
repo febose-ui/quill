@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Suggestion } from "../../src/shared/contract";
 import {
-  badgeView, countByCategory, dismissKey, ellipsize, FAST_DELAY, feedbackFingerprint, filterSuggestions, hitTest, intersect, isSingleWord,
+  badgeView, countByCategory, dismissKey, ellipsize, FAST_DELAY, feedbackFingerprint, filterSuggestions, firstBelow, hitTest, intersect, isSingleWord,
   mergeFast, mergeFull, nextRetry, OFFLINE_TIP, placeCard, rebase, rectKey, sameSuggestions, visibleTextRange,
 } from "../../src/content/inline/logic";
 
@@ -213,6 +213,18 @@ describe("small helpers", () => {
     // 70ms debounce + a warm /check/fast (~40-60ms) + one paint (17ms).
     expect(FAST_DELAY).toBeLessThanOrEqual(80);
     expect(FAST_DELAY + 60 + 17).toBeLessThan(150);
+  });
+  it("firstBelow finds the first item in view and looks past items without a box", () => {
+    const at = (y: number) => ({ x: 0, y, w: 10, h: 10 });
+    const items = [at(0), undefined, at(20), at(40), undefined, undefined, at(60)];
+    const find = (y: number) => items[firstBelow(items, (b) => b, y)];
+    expect(find(-50)).toEqual(at(0));
+    expect(firstBelow(items, (b) => b, 25)).toBeLessThanOrEqual(2);
+    expect(firstBelow(items, (b) => b, 25)).toBeGreaterThan(0);
+    expect(firstBelow(items, (b) => b, 55)).toBeGreaterThan(3);
+    expect(firstBelow(items, (b) => b, 65)).toBeLessThanOrEqual(6);
+    expect(firstBelow(items, (b) => b, 500)).toBe(items.length);
+    expect(firstBelow([], () => undefined, 5)).toBe(0);
   });
   it("visibleTextRange narrows the hint to the scrolled viewport", () => {
     const atTop = visibleTextRange({ textLength: 10000, scrollTop: 0, clientHeight: 400, lineHeight: 20, charsPerLine: 80 });
