@@ -10,12 +10,12 @@ numbers. Older measurements are retained as history.
 
 Branch `quill/8h-loop-20261225`, base `9db631c`.
 
-| Frozen v2 | P | R | F1 | Clean false flags | Upstream errors |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Rules, before | 98.2% | 47.9% | 64.4% | 0.0% | 0 |
-| Rules, after | 98.3% | 48.7% | 65.1% | 0.0% | 0 |
-| Rules + LT, before | 90.7% | 83.8% | 87.1% | 2.4% | 0 |
-| Rules + LT, after | 90.8% | 84.6% | 87.6% | 2.4% | 0 |
+| Frozen v2          |     P |     R |    F1 | Clean false flags | Upstream errors |
+| ------------------ | ----: | ----: | ----: | ----------------: | --------------: |
+| Rules, before      | 98.2% | 47.9% | 64.4% |              0.0% |               0 |
+| Rules, after       | 98.3% | 48.7% | 65.1% |              0.0% |               0 |
+| Rules + LT, before | 90.7% | 83.8% | 87.1% |              2.4% |               0 |
+| Rules + LT, after  | 90.8% | 84.6% | 87.6% |              2.4% |               0 |
 
 The full pipeline was **not measured**: this machine has no model proxy. For the
 same reason the hard-negative run failed on all 44 items and says nothing.
@@ -72,6 +72,9 @@ Engine suite: 45 files / 480 tests pass.
   order) led to 42 more rules; unflagged ones fell from 65 to 17. Clean probes:
   1 optional style note in 481 words of edited prose, and the rules flag one
   phrase in 1.1 million words of README text, a real mistake ("insist to do").
+- Everyday sentences: "ten pounds is too much", "2 tbsp", "1 tsp" and "25-30
+  minutes" are no longer flagged. Engine tests 740; frozen v2 unchanged (rules
+  98.3/49.6/65.9, rules-lt 90.8/84.6/87.6, 0 errors).
 
 ## 2026-11-20 — bug-hunt hardening (huge pastes, LT OOM, observability)
 

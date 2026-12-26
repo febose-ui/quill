@@ -206,6 +206,11 @@ Offline style rules no longer flag ordinary uses such as "what kind of dog",
 - Offline panel: the issue list comes right after the text, ahead of scores and
   goals; the panel is a `main` landmark; the popup says "AI not connected" once.
 
+- Offline checker, false flags found with everyday sentences: acronyms (ASAP,
+  UNICEF), "thank you very much", "how are things", "maybe later" and passives
+  that describe a state or a plain fact ("was cancelled") are left alone. The
+  sentences are now a test (`packages/core/engine/everyday.test.ts`).
+
 ## 2026-11-20 — bug hunt: synonyms flake root-caused; suites green
 
 Baseline gate on a clean tree (main `cf3f802`): `pnpm check` **77 files /

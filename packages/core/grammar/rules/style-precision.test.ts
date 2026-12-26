@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { checkText } from '@quill/core/engine';
 
-const STYLE = new Set(['weak-intensifier', 'filler-words', 'vague-words', 'hedging']);
+const STYLE = new Set([
+  'weak-intensifier',
+  'filler-words',
+  'vague-words',
+  'hedging',
+  'passive-voice',
+  'all-caps-word',
+]);
 const dictionary = { has: () => false, add: () => {}, remove: () => {}, words: () => [] };
 const flagged = (text: string): string[] =>
   checkText(text, 'en-GB', dictionary)
@@ -25,6 +32,13 @@ describe('style words used in their ordinary sense', () => {
     'We stayed for quite a while.',
     'That is not quite right.',
     'Choose whatever you like.',
+    'Thank you very much for your help.',
+    'How are things?',
+    'Maybe later.',
+    'I am tired and she was so excited.',
+    'It is indeed on the left.',
+    'Sorry, the train was cancelled.',
+    'Send it ASAP to UNICEF and the WHO.',
   ])('leaves "%s" alone', (text) => {
     expect(flagged(text)).toEqual([]);
   });
@@ -40,6 +54,8 @@ describe('style words used in their ordinary sense', () => {
     ['The soup was very hot.', 'very'],
     ['The film was quite long.', 'quite'],
     ['We could go home or whatever.', 'whatever'],
+    ['The report was carefully written by the board.', 'was carefully written'],
+    ['This is IMPORTANT.', 'IMPORTANT'],
   ])('still flags "%s"', (text, original) => {
     expect(flagged(text)).toEqual([original]);
   });

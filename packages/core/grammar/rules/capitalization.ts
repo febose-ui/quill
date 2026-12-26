@@ -72,6 +72,7 @@ export const iPronounRule: Rule = defineRule(
 
 const ALLOWED_ACRONYMS = new Set([
   'API',
+  'ASAP',
   'ASCII',
   'CEO',
   'CPU',
@@ -83,10 +84,12 @@ const ALLOWED_ACRONYMS = new Set([
   'HTTP',
   'HTTPS',
   'JSON',
+  'MIDI',
   'NATO',
   'NASA',
   'PDF',
   'RAM',
+  'RSVP',
   'SDK',
   'UK',
   'UNESCO',

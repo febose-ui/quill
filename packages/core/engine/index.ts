@@ -97,12 +97,17 @@ export function runEngineCheck(context: CheckContext, options: EngineOptions = {
   // `flush` is synchronous and always computes from a fresh facade cache, so
   // there is no debounce delay and no cross-call staleness.
   const { issues } = facade.flush(context.text);
+  const isWord = (text: string) =>
+    speller.check({ text, locale: context.locale, personalDictionary: context.personalDictionary })
+      .length === 0;
   // "Fastly" is one mistake, not a spelling error and a grammar error.
   const grammar = issues.filter((issue) => issue.category === 'grammar');
   return issues.filter(
     (issue) =>
-      issue.category !== 'spelling' ||
-      !grammar.some(({ start, end }) => start <= issue.start && end >= issue.end),
+      // "ASAP" is an acronym; "IMPORTANT" is a word being shouted.
+      (issue.ruleId !== 'all-caps-word' || isWord(issue.original.toLowerCase())) &&
+      (issue.category !== 'spelling' ||
+        !grammar.some(({ start, end }) => start <= issue.start && end >= issue.end)),
   );
 }
 

@@ -15,8 +15,14 @@ import {
 
 const CATEGORY = 'style' as const;
 
-const PASSIVE_PATTERN =
-  /\b(?:am|is|are|was|were|be|been|being)\s+(?:\w+ly\s+)?(?:[a-z]{3,}ed|written|built|made|done|seen|known|taken|given|found|held|kept|left|lost|sent|shown|thought|brought|bought|caught|taught|felt|meant|read|set|put|cut|hurt|worn|torn|broken|spoken|chosen|forgotten)\b/gi;
+/** Words that describe a state ("I am tired"), and plain facts nobody would put another way ("it was cancelled"). */
+const STATE =
+  'indeed|tired|married|engaged|divorced|retired|interested|excited|bored|worried|scared|surprised|pleased|delighted|satisfied|disappointed|confused|concerned|embarrassed|annoyed|relaxed|stressed|shocked|exhausted|located|based|related|limited|involved|prepared|qualified|experienced|supposed|used|allowed|needed|required|closed|finished|cancelled|canceled|delayed|crowded|complicated|detailed|advanced|gifted|talented|dressed|called|named|hundred|left|lost|done|set|gone|cut|hurt|worn|broken';
+
+const PASSIVE_PATTERN = new RegExp(
+  String.raw`\b(?:am|is|are|was|were|be|been|being)\s+(?:\w+ly\s+)?(?!(?:${STATE})\b)(?:[a-z]{3,}ed|written|built|made|done|seen|known|taken|given|found|held|kept|left|lost|sent|shown|thought|brought|bought|caught|taught|felt|meant|read|set|put|cut|hurt|worn|torn|broken|spoken|chosen|forgotten)\b`,
+  'gi',
+);
 
 export const passiveVoiceRule: Rule = defineRule(
   'passive-voice',
@@ -88,7 +94,7 @@ export const weakIntensifierRule: Rule = defineRule(
       'Consider removing this intensifier or choosing a stronger word.',
       [
         /\b(?:really|extremely|incredibly|absolutely)\b/gi,
-        /(?<!\b(?:the|this|that|my|your|his|her|its|our|their) )\bvery\b/gi, // "the very first"
+        /(?<!\b(?:the|this|that|my|your|his|her|its|our|their|you|thanks) )\bvery\b/gi, // "the very first", "thank you very much"
         /(?<!\bnot )\bquite\b(?! (?:a|an|the)\b)/gi, // "quite a while"
       ],
     ),
@@ -132,7 +138,7 @@ export const vagueWordsRule: Rule = defineRule(
       'suggestion',
       'Vague wording',
       'Consider replacing this vague word with something specific.',
-      [/\b(?:stuff|things|nothing much)\b/gi, /\bwhatever(?=[.,;!?]|$)/gi],
+      [/(?<!\bhow (?:are|were) )\b(?:stuff|things|nothing much)\b/gi, /\bwhatever(?=[.,;!?]|$)/gi],
     ),
 );
 
@@ -168,9 +174,9 @@ export const hedgingRule: Rule = defineRule(
       'Hedging',
       'Consider stating this more directly.',
       [
-        /\b(?:I guess|I suppose|maybe|perhaps|possibly)\b/gi,
+        /\b(?:I guess|I suppose|maybe(?! (?:later|next time|not|so|tomorrow)\b)|perhaps|possibly)\b/gi,
         // "I believe you" and "I think of her" are not hedges.
-        /\bI (?:think|believe)\b(?! (?:in|of|about|so)\b| (?:you|him|her|them|me|us|it)(?:[.,;!?]|$))/gi,
+        /(?<!\bwho )\bI (?:think|believe)\b(?! (?:in|of|about|so)\b| (?:you|him|her|them|me|us|it)(?:[.,;!?]|$))/gi,
       ],
     ),
 );
