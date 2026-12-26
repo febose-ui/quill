@@ -160,6 +160,14 @@ Offline style rules no longer flag ordinary uses such as "what kind of dog",
   cut and paste) with the main extension in six kinds of editor; it already
   passed, and drawing never changed the editor's text.
 
+- Offline extension, fixes in rich editors (`content/richEdit.ts`): Accept now
+  waits for the editor to see the selection and offers it the correction, as the
+  main extension does. Before, a fix in Draft.js could overwrite another line,
+  and a fix in Slate showed on screen but never reached the editor's own text.
+  `offline-editors.spec.ts` checks fixes, Undo, a new line and native undo in the
+  real libraries; it needs the offline build and is skipped without it.
+- Single-line `<input>` boxes are still not checked by the offline extension.
+
 ## 2026-11-20 — bug hunt: synonyms flake root-caused; suites green
 
 Baseline gate on a clean tree (main `cf3f802`): `pnpm check` **77 files /

@@ -18,6 +18,7 @@ import {
 } from '@quill/extension/cards';
 
 import { isLocked } from './fields';
+import { replaceInEditor } from './richEdit';
 import { isShown, keepOver, mountOver } from './placement';
 import { readDomText, textOffsetOf, textPointAt, type TextPoint } from './fieldText';
 
@@ -228,43 +229,31 @@ function replaceTextNodesInPlace(
   nodes[last]!.data = nodes[last]!.data.slice(end.offset);
 }
 
-/** Non-breaking spaces and line breaks vary with how the browser writes the edit. */
-const comparable = (text: string): string =>
-  text
-    .replace(/\u00a0/g, ' ')
-    .replace(/\n+/g, '\n')
-    .trim();
-
-/** Returns whether the edit was made, or null when the browser changed nothing. */
-function tryNativeInsertInDom(
-  field: HTMLElement,
-  domRange: Range,
-  value: string,
-  expected: string,
-): boolean | null {
-  const doc = field.ownerDocument;
-  const execCommand = doc.execCommand;
-  if (typeof execCommand !== 'function') return null;
-  const before = field.innerHTML;
-  try {
-    const selection = currentSelection(doc);
-    if (selection) {
-      selection.removeAllRanges();
-      selection.addRange(domRange);
-    }
-    execCommand.call(doc, 'insertText', false, value);
-  } catch {
-    /* the comparison below decides */
-  }
-  if (field.innerHTML === before) return null;
-  return comparable(readDomText(field).text) === comparable(expected);
-}
+/** Edits to rich editors take a few frames; they run one after another. */
+let editing: Promise<unknown> = Promise.resolve();
 
 function applyToContentEditable(
   field: HTMLElement,
   value: string,
   issue: ReplacementIssue,
-): boolean {
+): boolean | Promise<boolean> {
+  const { text } = readDomText(field);
+  const range = resolveRange(text, issue);
+  if (!range) return false;
+  if (typeof field.ownerDocument.execCommand !== 'function') {
+    return editPageText(field, value, issue);
+  }
+  const edit = editing.then(async () => {
+    if (isLocked(field) || !field.isConnected) return false;
+    const done = await replaceInEditor(field, text, range.start, range.end, value);
+    return done ?? editPageText(field, value, issue);
+  });
+  editing = edit.catch(() => undefined);
+  return edit.catch(() => false);
+}
+
+/** Change the page's text directly, for boxes that no editor or browser command will edit. */
+function editPageText(field: HTMLElement, value: string, issue: ReplacementIssue): boolean {
   const content = readDomText(field);
   const { text } = content;
   const range = resolveRange(text, issue);
@@ -284,12 +273,7 @@ function applyToContentEditable(
   const joined = (part: string): string => part.replaceAll('\n', '');
   if (joined(domRange.toString()) !== joined(issue.original)) return false;
 
-  const expected = text.slice(0, range.start) + value + text.slice(range.end);
   const captured = captureDomSelection(field);
-  // Never edit twice: after a partial native edit the offsets point at other words.
-  const native = tryNativeInsertInDom(field, domRange, value, expected);
-  if (native !== null) return native;
-
   replaceTextNodesInPlace(field, start, end, value);
   // A break between two blocks survives this edit, so measure what really changed.
   const inserted = readDomText(field).text.length - text.length + (range.end - range.start);
@@ -304,13 +288,14 @@ function applyToContentEditable(
  * This is the single safe editor-edit implementation, shared by suggestion-card
  * Accept actions and by APPLY_REPLACEMENT messages from the side panel. It
  * refuses to touch text that has drifted from the checked issue, keeps the
- * caret/selection, and returns true only when the edit was made.
+ * caret/selection, and gives true only when the edit was made: at once, or for a
+ * rich editor in a browser once the editor has taken it.
  */
 export function applyReplacement(
   field: HTMLElement,
   value: string,
   issue: ReplacementIssue,
-): boolean {
+): boolean | Promise<boolean> {
   if (isLocked(field)) return false;
   if (field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement) {
     return applyToTextControl(field, value, issue);
@@ -336,9 +321,25 @@ function shiftFixes(fixes: AcceptedFix[], from: number, delta: number): void {
   for (const fix of fixes) if (fix.at > from) fix.at += delta;
 }
 
+/** Run `then` once an edit is made, whether that is now or a few frames from now. */
+function whenMade(made: boolean | Promise<boolean>, then: () => void): boolean | Promise<boolean> {
+  const finish = (ok: boolean): boolean => {
+    if (ok) then();
+    return ok;
+  };
+  return typeof made === 'boolean' ? finish(made) : made.then(finish);
+}
+
 /** Apply a fix and remember it, so that Undo still works after the text is checked again. */
-export function acceptReplacement(field: HTMLElement, value: string, issue: Issue): boolean {
-  if (!applyReplacement(field, value, issue)) return false;
+export function acceptReplacement(
+  field: HTMLElement,
+  value: string,
+  issue: Issue,
+): boolean | Promise<boolean> {
+  return whenMade(applyReplacement(field, value, issue), () => remember(field, value, issue));
+}
+
+function remember(field: HTMLElement, value: string, issue: Issue): void {
   const fixes = acceptedFixes.get(field) ?? [];
   shiftFixes(fixes, issue.start, value.length - issue.original.length);
   fixes.unshift({
@@ -349,19 +350,22 @@ export function acceptReplacement(field: HTMLElement, value: string, issue: Issu
     original: issue.original,
   });
   acceptedFixes.set(field, fixes.slice(0, MAX_REMEMBERED_FIXES));
-  return true;
 }
 
 /** Put the original text back, unless the fixed words were changed since. */
-export function undoReplacement(field: HTMLElement, ruleId: string, start: number): boolean {
+export function undoReplacement(
+  field: HTMLElement,
+  ruleId: string,
+  start: number,
+): boolean | Promise<boolean> {
   const fixes = acceptedFixes.get(field) ?? [];
   const fix = fixes.find((item) => item.ruleId === ruleId && item.start === start);
   if (!fix) return false;
   const target = { start: fix.at, end: fix.at + fix.value.length, original: fix.value };
-  if (!applyReplacement(field, fix.original, target)) return false;
-  fixes.splice(fixes.indexOf(fix), 1);
-  shiftFixes(fixes, fix.at, fix.original.length - fix.value.length);
-  return true;
+  return whenMade(applyReplacement(field, fix.original, target), () => {
+    fixes.splice(fixes.indexOf(fix), 1);
+    shiftFixes(fixes, fix.at, fix.original.length - fix.value.length);
+  });
 }
 
 /**
