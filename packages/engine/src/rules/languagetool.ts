@@ -357,6 +357,8 @@ export class RulesChecker {
     keepAliveTimeout: 20_000,
     keepAliveMaxTimeout: 60_000,
     pipelining: 1,
+    // A stuck LanguageTool must fail the check, not hold it for five minutes.
+    headersTimeout: 60_000,
   });
 
   // Paragraph cache: `${lang}:${sha256(paragraphText)}` -> RelativeSuggestion[]
@@ -639,10 +641,18 @@ export class RulesChecker {
           // the memoised start() collapses concurrent restarters — and
           // retry once; for a transient keep-alive socket close the retry
           // also helps.
-          const healthy = await this.isHealthy();
-          if (!healthy) {
-            await this.start();
-            this.healthGate.markHealthy();
+          //
+          // Give the slot back meanwhile: starting up runs warm-up checks that
+          // need one, and a crash fails every slot holder at once.
+          this.releaseLtSlot();
+          try {
+            const healthy = await this.isHealthy();
+            if (!healthy) {
+              await this.start();
+              this.healthGate.markHealthy();
+            }
+          } finally {
+            await this.acquireLtSlot();
           }
           continue;
         }

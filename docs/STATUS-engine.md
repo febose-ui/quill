@@ -35,10 +35,18 @@ same reason the hard-negative run failed on all 44 items and says nothing.
 - Protected spans are computed once per paragraph instead of once per match. The
   contract test with a paragraph over LanguageTool's limit fell from 18.8 s to
   5.2 s.
+- **Restart deadlock fixed.** When LanguageTool died with all 8 request slots
+  busy, the restart's warm-up checks waited for a slot that never came free, and
+  every check hung for 5 minutes. Slots are now released first, and a stuck
+  request fails after 60 s. Killing the JVM under 10 parallel checks: all 10
+  succeed in about 6.5 s.
+- Stress probe: 20 cold 1,000-word checks p50 54 ms, p95 91 ms; 60 parallel
+  checks all succeed, slowest 566 ms; 1,500 documents took memory from 117 MB to
+  168 MB.
 - LanguageTool runs with `TCP_NODELAY`. Kept-alive requests on Linux waited about
   40 ms without it; the median fell from about 48 ms to 15–19 ms.
 
-Engine suite: 42 files / 427 tests pass.
+Engine suite: 43 files / 432 tests pass.
 
 ## 2026-11-20 — bug-hunt hardening (huge pastes, LT OOM, observability)
 
