@@ -266,3 +266,19 @@ it("the shape guard is for misspellings only and leaves multi-word spans alone",
     }),
   ).toBe(false);
 });
+
+for (const [text, token] of [
+  ["He sent da report on Friday.", "da"],
+  ["THe results came in late.", "THe"],
+  ["A resumé of the desicion follows.", "desicion"],
+])
+  it(`still reports ${token} in ${text}`, () => {
+    expect(
+      shouldIgnoreLanguageToolMatch(text, {
+        offset: text.indexOf(token),
+        length: token.length,
+        message: "Possible spelling mistake found.",
+        rule: { issueType: "misspelling", category: { id: "TYPOS" } },
+      }),
+    ).toBe(false);
+  });

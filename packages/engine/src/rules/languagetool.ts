@@ -138,7 +138,25 @@ type RelativeSuggestion = Omit<Suggestion, "id">;
  * thier, its-context, their-going-to...), wherever they sit in a sentence.
  */
 export function isProperNounShape(token: string): boolean {
-  return /^[A-Z](?:[A-Z'’]+|[a-z'’]+)$/.test(token);
+  // "THe" is a held shift key, not a name.
+  if (/^\p{Lu}{2}\p{Ll}+$/u.test(token)) return false;
+  return /^\p{Lu}[\p{L}\p{M}'’]+(?:-[\p{L}\p{M}'’]+)*$/u.test(token);
+}
+
+/** A code identifier such as "userId" or "getItemById". */
+const isCamelCase = (token: string) => /^[a-z]{2,}(?:[A-Z][a-z0-9]+)+$/.test(token);
+
+const NAME_PARTICLES = "da|das|de|del|della|den|der|di|do|dos|du|el|la|le|van|von";
+const BEFORE_PARTICLE = new RegExp(`\\p{Lu}[\\p{L}\\p{M}'’-]*\\s+(?:(?:${NAME_PARTICLES})\\s+)?$`, "u");
+const AFTER_PARTICLE = new RegExp(`^\\s+(?:(?:${NAME_PARTICLES})\\s+)?\\p{Lu}`, "u");
+
+/** The "da" in "Estádio da Luz": a particle with a name on both sides. */
+function isNameParticle(text: string, start: number, end: number): boolean {
+  return (
+    new RegExp(`^(?:${NAME_PARTICLES})$`).test(text.slice(start, end)) &&
+    BEFORE_PARTICLE.test(text.slice(Math.max(0, start - 60), start)) &&
+    AFTER_PARTICLE.test(text.slice(end, end + 20))
+  );
 }
 
 /** Strip diacritics: "café" -> "cafe". */
@@ -246,7 +264,13 @@ export function shouldIgnoreLanguageToolMatch(text: string, match: LtMatch): boo
   // name-guessing, and keep their flags. The deterministic rules own the
   // known-typo recall case-insensitively (teh, recieve, dont...).
   const catId = (match.rule?.category?.id ?? "").toUpperCase();
-  if (issueType === "misspelling" && catId.includes("TYPO") && isProperNounShape(token)) return true;
+  if (
+    issueType === "misspelling" &&
+    catId.includes("TYPO") &&
+    (isProperNounShape(token) || isCamelCase(token) || isNameParticle(text, start, end))
+  ) {
+    return true;
+  }
   // Accent-only suggestions (cafe -> café) are never errors in English.
   if ((issueType === "misspelling" || issueType === "typographical") && isAccentOnly(token, replacements)) return true;
   // Suggestions that only append a parenthetical ("5 pounds" -> "5 pounds

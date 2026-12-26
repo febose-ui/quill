@@ -3,13 +3,14 @@ import { suggestionId } from "../utils/hash.js";
 import { isInDictionary } from "../utils/text.js";
 import { findProtectedSpans } from "../utils/protected-spans.js";
 import { runDocumentContextRules } from "./document-context.js";
+import { USAGE_RULES } from "./usage-rules.js";
 
 type RuleContext = {
   text: string;
   goals?: Goals;
 };
 
-type PatternRule = {
+export type PatternRule = {
   id: string;
   pattern: RegExp;
   category: Category;
@@ -1586,7 +1587,7 @@ export function runStyleRules(params: {
   const suggestions: Suggestion[] = [];
   const seenSpans = new Set<string>();
 
-  for (const rule of STYLE_RULES) {
+  for (const rule of [...STYLE_RULES, ...USAGE_RULES]) {
     if (rule.when && !rule.when({ text, goals })) continue;
     rule.pattern.lastIndex = 0;
 
