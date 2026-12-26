@@ -485,3 +485,10 @@ available, so the effect on real accuracy is not measured.
 intended word first. The list was used to choose them, so it is not a measure of
 accuracy. Frozen v2 is unchanged: rules 98.3/48.7/65.1 with no clean false
 flags, rules+LT 90.8/84.6/87.6 with 2.4%.
+
+**Weekly word count no longer inflated (2026-12-26).** Every pause while typing
+counted the paragraph again, so "I went", "I went to", ... added up. Only the
+latest version of a paragraph now counts. The engine remembers the last 300 in
+memory, so a paragraph edited after a restart counts twice that day. Totals
+already saved are not corrected. A database error while saving stats is logged
+and no longer fails the check.

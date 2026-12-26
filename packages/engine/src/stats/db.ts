@@ -25,9 +25,28 @@ function daysAgo(n: number, now = new Date()): string {
   return formatLocalDay(d);
 }
 
+const RECENT_PARAGRAPHS = 300;
+
+/** True when one edit turns `before` into `after` and most of the shorter text survives it. */
+function isNextVersion(before: string, after: string): boolean {
+  const shorter = Math.min(before.length, after.length);
+  let start = 0;
+  while (start < shorter && before[start] === after[start]) start++;
+  let end = 0;
+  while (
+    end < shorter - start &&
+    before[before.length - 1 - end] === after[after.length - 1 - end]
+  ) {
+    end++;
+  }
+  return start + end >= shorter * 0.6;
+}
+
 export class StatsStore {
   private db: DatabaseSync;
   private mutedCache = new Set<string>();
+  /** Paragraphs counted lately, newest last, to recognise the next version of one. */
+  private recent: Array<{ hash: string; day: string; text: string }> = [];
   /** Number of dismissals before a pattern is muted automatically. */
   static readonly MUTE_AFTER = 3;
 
@@ -182,13 +201,32 @@ export class StatsStore {
       "INSERT OR IGNORE INTO checked_paragraphs (hash, day, words) VALUES (?, ?, ?)",
     );
 
+    const dropPara = this.db.prepare(
+      "DELETE FROM checked_paragraphs WHERE hash = ? AND day = ?",
+    );
+
     let recordedAnyWords = false;
-    for (const p of paragraphs) {
+    const hashes = paragraphs.map((p) => sha256(p.text));
+    const current = new Set(hashes);
+    paragraphs.forEach((p, i) => {
       const words = countWords(p.text);
-      if (words <= 0) continue;
+      if (words <= 0) return;
       recordedAnyWords = true;
-      insertPara.run(sha256(p.text), day, words);
-    }
+      const hash = hashes[i];
+      if (this.recent.some((r) => r.hash === hash && r.day === day)) return;
+      // A paragraph is checked many times while it is typed: only its latest
+      // version counts, or one sentence would add its words over and over.
+      const earlier = this.recent.findIndex(
+        (r) => r.day === day && !current.has(r.hash) && isNextVersion(r.text, p.text),
+      );
+      if (earlier !== -1) {
+        dropPara.run(this.recent[earlier].hash, day);
+        this.recent.splice(earlier, 1);
+      }
+      insertPara.run(hash, day, words);
+      this.recent.push({ hash, day, text: p.text });
+      if (this.recent.length > RECENT_PARAGRAPHS) this.recent.shift();
+    });
 
     if (recordedAnyWords) {
       this.db

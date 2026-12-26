@@ -431,7 +431,12 @@ export class QuillEngineServer {
           const stats = computeStats(text);
           const paragraphs = splitParagraphs(text);
           if (paragraphs.length > 0) {
-            this.deps.stats.recordCheckedParagraphs(paragraphs);
+            try {
+              this.deps.stats.recordCheckedParagraphs(paragraphs);
+            } catch (err) {
+              // A full disk or locked database must not cost the user the check.
+              console.error("[quill-engine] Could not save writing stats:", err);
+            }
           }
 
           const [rulesSuggestions, aiResult] = await Promise.all([

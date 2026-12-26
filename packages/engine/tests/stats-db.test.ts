@@ -79,3 +79,27 @@ describe("StatsStore SQLite persistence", () => {
     }
   });
 });
+
+describe("words checked while typing", () => {
+  const count = (...checks: string[]) => {
+    const store = new StatsStore(":memory:");
+    for (const text of checks) store.recordCheckedParagraphs(splitParagraphs(text));
+    const { words } = store.getWeeklyStats();
+    store.close();
+    return words;
+  };
+
+  it("counts a paragraph once, at its latest length", () => {
+    expect(count("I went", "I went to the", "I went to the shop today.", "I went to the new shop today.")).toBe(7);
+  });
+
+  it("counts different paragraphs separately, and an old one again only once", () => {
+    const first = "The weather was lovely all week.";
+    const second = "Nobody expected the train to be early.";
+    expect(count(first, `${first}\n\n${second}`, second, first)).toBe(13);
+  });
+
+  it("keeps two similar paragraphs that are in the text together", () => {
+    expect(count("Dear Ana, thank you.\n\nDear Bea, thank you.")).toBe(8);
+  });
+});
