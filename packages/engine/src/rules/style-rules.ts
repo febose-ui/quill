@@ -107,6 +107,16 @@ function isProtected(
   return false;
 }
 
+/**
+ * "However" often interrupts one clause ("One should, however, know why") or
+ * follows an opening phrase ("At night, however, the streets are quiet"). It
+ * only joins two sentences when a subject and verb come before it and a new
+ * subject comes after.
+ */
+const CLAUSE_SUBJECT =
+  "(?:I|he|she|it|we|you|they|there|the|this|that|these|those|my|his|her|its|our|their|your|an?|no|some|many|most|all|each|every|both)";
+const CLAUSE_BEFORE = String.raw`(?<=(?:^|[.!?;:]\s+|\n\s*)(?:(?:I|he|she|it|we|you|they|there|(?:the|this|that|these|those|my|his|her|its|our|their|your|an?|some|many|most|all|each|every)(?: [a-z'-]+){1,4}|[A-Z][a-z]+) )(?:am|is|are|was|were|has|have|had|do|does|did|can|could|will|would|should|may|might|must|[a-z]+(?:ed|s)|went|came|took|made|got|gave|said|saw|knew|thought|felt|found|left|ran|began|wrote|lost|won|fell|rose|grew|kept|held|told|brought|met|paid|cost|want|like|need|agree)\b[^.!?;:,\n]{0,120})`;
+
 const STYLE_RULES: PatternRule[] = [
   // ---- CORRECTNESS ----
   {
@@ -224,7 +234,11 @@ const STYLE_RULES: PatternRule[] = [
   },
   {
     id: "CONTRACTION_MISSING",
-    pattern: new RegExp(`\\b(${Object.keys(CONTRACTION_FIXES).join("|")})\\b`, "gi"),
+    // "As is his wont" and "was wont to" are the old word meaning "habit".
+    pattern: new RegExp(
+      `(?<!\\b(?:my|your|his|her|its|our|their) (?=wont))\\b(${Object.keys(CONTRACTION_FIXES).join("|")})\\b(?<!wont(?= to\\b))`,
+      "gi",
+    ),
     category: "correctness",
     title: "Missing apostrophe",
     message: (m) => `Write "${CONTRACTION_FIXES[m.toLowerCase()]}" — the apostrophe is missing.`,
@@ -618,7 +632,10 @@ const STYLE_RULES: PatternRule[] = [
   },
   {
     id: "COMMA_SPLICE_HOWEVER",
-    pattern: /\b([a-z]{4,}),\s+(however|therefore|moreover|furthermore|nevertheless|consequently),/gi,
+    pattern: new RegExp(
+      String.raw`\b([a-z]{4,})${CLAUSE_BEFORE},\s+(however|therefore|moreover|furthermore|nevertheless|consequently),(?=\s+${CLAUSE_SUBJECT}\b)`,
+      "gi",
+    ),
     category: "correctness",
     title: "Comma splice",
     message: 'Use a semicolon before this connective when joining two complete clauses.',
@@ -632,7 +649,10 @@ const STYLE_RULES: PatternRule[] = [
   //     adverbs), so a valid "however + adjective" construction cannot match.
   {
     id: "COMMA_SPLICE_THEREFORE_MOREOVER",
-    pattern: /\b([a-z]{3,}),\s+(therefore|moreover)\s+([a-z]{2,})\b/gi,
+    pattern: new RegExp(
+      String.raw`\b([a-z]{3,}),\s+(therefore|moreover)\s+(${CLAUSE_SUBJECT})\b`,
+      "gi",
+    ),
     category: "correctness",
     title: "Comma splice",
     message: "Use a semicolon before this connective and a comma after it.",
@@ -1477,6 +1497,10 @@ const BOUNDARY_ABBREVIATIONS = new Set([
   "nov", "dec",
 ]);
 
+const ROMAN_NUMERAL = /^(?:i{2,3}|iv|vi{0,3}|ix|xi{0,3})$/;
+/** "a. Definitions", "ii) Scope", "render()", "someValue", "file.name", "x = 1". */
+const LIST_MARKER_OR_CODE = /^(?:(?:[a-z]|[ivx]{1,4})[.)]\s|[a-z]+(?:[A-Z0-9_(<[]|[.:/][a-z:/]| = )|(?:const|var|let|import|static) [a-zA-Z_{]+ ?[=:,}])/;
+
 function findSentenceBoundaryErrors(
   text: string,
   protectedRanges: Array<[number, number]>,
@@ -1495,16 +1519,29 @@ function findSentenceBoundaryErrors(
     let w = m.index;
     while (w >= 0 && /[a-z]/i.test(text[w]!)) w--;
     const token = text.slice(w + 1, m.index + 1).toLowerCase();
-    if (token.length <= 1 || BOUNDARY_ABBREVIATIONS.has(token)) continue;
+    if (token.length <= 1 || BOUNDARY_ABBREVIATIONS.has(token) || ROMAN_NUMERAL.test(token)) continue;
+    const nextStart = m.index + m[0].length - 1;
+    if (LIST_MARKER_OR_CODE.test(text.slice(nextStart, nextStart + 60))) continue;
+    // A question cannot become a comma; capitalise what follows.
+    const isQuestion = boundaryChar === "?";
+    const end = !isQuestion ? boundaryEnd : nextStart + (/^[a-z]+/.exec(text.slice(nextStart))?.[0].length ?? 1);
+    const original = text.slice(boundaryStart, end);
+    const replacement =
+      isQuestion
+        ? original.replace(/[a-z]/, (letter) => letter.toUpperCase())
+        : ",";
     out.push({
-      id: suggestionId(boundaryStart, boundaryEnd, boundaryChar, ","),
+      id: suggestionId(boundaryStart, end, original, replacement),
       start: boundaryStart,
-      end: boundaryEnd,
-      original: boundaryChar,
-      replacements: [","],
+      end,
+      original,
+      replacements: [replacement],
       category: "correctness",
       title: "Sentence boundary",
-      message: "A sentence cannot start with a lowercase word — use a comma here, or capitalize the next word.",
+      message:
+        isQuestion
+          ? "A sentence cannot start with a lowercase word — capitalize the next word."
+          : "A sentence cannot start with a lowercase word — use a comma here, or capitalize the next word.",
       explanation:
         'A period, "!" or "?" followed by a lowercase word is never right: either the clauses belong together with a comma, or the new sentence needs a capital letter.',
       source: "rules",
