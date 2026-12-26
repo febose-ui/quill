@@ -6,6 +6,38 @@
 
 ## Handoff log
 
+### 2026-12-26 10:19 UTC — Capy cloud loop, 26 Dec continuation (same branch, claim held)
+
+- Changed, engine: citations show edition ordinals ("2" → "2nd ed."), APA
+  full dates "(2024, March 5)" and year-only in-text dates, the APA 21-author
+  ellipsis, Chicago no-author years, hyphenated initials and author-less APA
+  editions; the unknown-style error lists Harvard; `/explain` rejects a
+  malformed suggestion with 400. Rule fixes: a main clause means no fragment,
+  two-name greeting comma, "There's five people" → "There are", missing
+  articles for professions and people.
+- Changed, offline checker: accented syllables, US/UK variant spelling first,
+  all-caps note quiet in all-caps sentences/labels, and common words the
+  bundled en-GB dictionary lacks ("adapter", "dev", "repo", "config",
+  "textarea", "iframe", "npm") are no longer flagged.
+- Changed, main extension: settings saves from two pages coordinate through
+  Web Locks; Slate autocorrect and snippets work in a fast burst; hover card
+  shows its position ("2 of 5"); count badges reach 4.5:1 contrast; the popup
+  fits a 300 px window.
+- Changed, offline extension: side panel follows tab switches both ways; the
+  popup no longer overflows at 320 px. Site: both lanes documented; install
+  command blocks accept keyboard focus.
+- Verified: root `pnpm check` 1,608 tests; `pnpm format:check`, `pnpm audit`
+  (0 advisories); engine 901 tests, frozen v2 rules 100.0/51.3/67.8 and
+  rules-lt 91.7/84.6/88.0 with clean false flags 0.0%/2.4% and 0 errors; both
+  headless smokes; extension typecheck/build, unit 355; mock Playwright 355
+  passed, 11 skipped; real-engine Playwright 255 passed, 101 skipped, 10
+  failed (same rewrite/reply tests that need a model as on the baseline);
+  offline 29 passed; site axe 0 violations on all four pages at 1280 and
+  360 px. No model proxy, so full-pipeline numbers remain unmeasured.
+- Open: as the previous handoff — AI quality with a real model, live Google
+  Docs, the Mac shell, and screen-reader testing. The claim stays held while
+  the loop continues.
+
 ### 2026-12-26 07:19 UTC — Capy cloud loop, end of the 8-hour session (claim released)
 
 - Changed, engine and offline checker: 39 more usage and punctuation rules,
