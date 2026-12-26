@@ -15,7 +15,7 @@ interface TauriSection {
 }
 
 interface TauriConfig {
-  build?: { distDir?: string };
+  build?: { distDir?: string; withGlobalTauri?: boolean };
   tauri?: TauriSection;
 }
 
@@ -43,6 +43,12 @@ describe('src-tauri/tauri.conf.json (the config used by the build)', () => {
     expect(CHECK_SELECTION_SHORTCUT).toBe('Cmd+Shift+.');
   });
 
+  it('injects the Tauri API the webview listens and invokes through', () => {
+    // Without this Tauri v1 leaves `window.__TAURI__.event` undefined, and the
+    // shortcut event reaches nobody.
+    expect(config.build?.withGlobalTauri).toBe(true);
+  });
+
   it('contains no network URLs or runtime network APIs', () => {
     expect(raw).not.toMatch(/https?:\/\//);
     expect(raw).not.toMatch(/\bfetch\b|XMLHttpRequest|WebSocket|\baxios\b/);
@@ -62,6 +68,7 @@ describe('src-tauri/tauri.conf.json (the config used by the build)', () => {
     expect(path.resolve(path.dirname(configPath), config.build?.distDir ?? '')).toBe(
       path.resolve(path.dirname(outerConfigPath), outer.build?.distDir ?? ''),
     );
+    expect(outer.build?.withGlobalTauri).toBe(config.build?.withGlobalTauri);
     expect(outerRaw).not.toMatch(/https?:\/\//);
   });
 });

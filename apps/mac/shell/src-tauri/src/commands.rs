@@ -25,6 +25,10 @@ pub struct Selection {
 /// canonical output path: `apps/mac/selection/quill-selection` (see `build.sh`).
 const HELPER_RELATIVE_PATH: &str = "../../selection/quill-selection";
 
+/// How long macOS gets to bring the previous app forward after Quill hides.
+#[cfg(target_os = "macos")]
+const FOCUS_RETURN_DELAY: std::time::Duration = std::time::Duration::from_millis(150);
+
 /// The newline-delimited request understood by the helper for reading.
 const GET_SELECTION_REQUEST: &str = "{\"cmd\":\"get_selection\"}";
 
@@ -114,9 +118,13 @@ fn friendly_error(code: &str) -> String {
 /// friendly message if Accessibility permission has not been granted. The
 /// selected text is handed back to the webview, which performs every check in
 /// TypeScript — Rust never receives text for analysis.
-#[tauri::command]
-pub fn check_selection() -> Result<Selection, String> {
-    let line = run_helper(GET_SELECTION_REQUEST)?;
+#[tauri::command(async)]
+pub fn check_selection(window: tauri::Window) -> Result<Selection, String> {
+    let reply = run_helper(GET_SELECTION_REQUEST);
+    // The window starts hidden. Show it only once the selection has been read,
+    // and for failures too, so the permission message can be seen.
+    let _ = window.show();
+    let line = reply?;
     match parse_reply(&line)? {
         HelperReply::Selection(selection) => Ok(selection),
         HelperReply::Error { error } => Err(friendly_error(&error)),
@@ -128,15 +136,29 @@ pub fn check_selection() -> Result<Selection, String> {
 ///
 /// The webview supplies the fully corrected text (it owns all checking logic);
 /// Rust only forwards the write to the accessibility helper.
-#[tauri::command]
-pub fn replace_selection(text: String) -> Result<bool, String> {
+///
+/// The helper writes to the frontmost app, and clicking Apply makes that Quill.
+/// Hiding Quill hands focus back to the app the selection came from.
+#[tauri::command(async)]
+pub fn replace_selection(app: tauri::AppHandle, text: String) -> Result<bool, String> {
     let request = serde_json::to_string(&ReplaceSelectionRequest {
         cmd: "replace_selection",
         text: &text,
     })
     .map_err(|err| format!("failed to encode selection helper request: {err}"))?;
 
-    let line = run_helper(&request)?;
+    #[cfg(target_os = "macos")]
+    {
+        let _ = app.hide();
+        std::thread::sleep(FOCUS_RETURN_DELAY);
+    }
+    let reply = run_helper(&request);
+    #[cfg(target_os = "macos")]
+    let _ = app.show();
+    #[cfg(not(target_os = "macos"))]
+    let _ = app;
+
+    let line = reply?;
     match parse_reply(&line)? {
         HelperReply::Ok { ok } => Ok(ok),
         HelperReply::Error { error } => Err(friendly_error(&error)),

@@ -123,12 +123,24 @@ func replaceSelection(with text: String) -> Bool {
   guard let element = focusedElement() else {
     return false
   }
+  let range = selectedRange(from: element)
   let status = AXUIElementSetAttributeValue(
     element,
     kAXSelectedTextAttribute as CFString,
-    text as CFTypeRef,
+    text as CFTypeRef
   )
-  return status == .success
+  guard status == .success else {
+    return false
+  }
+  // Writing collapses the selection. Select the new text again so that the next
+  // fix replaces it instead of inserting a second copy.
+  if let range = range {
+    var written = CFRange(location: range.location, length: text.utf16.count)
+    if let value = AXValueCreate(.cfRange, &written) {
+      AXUIElementSetAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, value)
+    }
+  }
+  return true
 }
 
 // MARK: - Main loop

@@ -5,6 +5,7 @@ mod commands;
 use commands::{check_selection, replace_selection};
 use tauri::{
     CustomMenuItem, GlobalShortcutManager, Manager, SystemTray, SystemTrayEvent, SystemTrayMenu,
+    WindowEvent,
 };
 
 /// Accelerator registered globally; must match `tauri.conf.json` and the TS bridge.
@@ -25,6 +26,13 @@ fn main() {
                 if id == "quit" {
                     app.exit(0);
                 }
+            }
+        })
+        .on_window_event(|event| {
+            // Destroying the window would also end the shortcut listener inside it.
+            if let WindowEvent::CloseRequested { api, .. } = event.event() {
+                api.prevent_close();
+                let _ = event.window().hide();
             }
         })
         .invoke_handler(tauri::generate_handler![check_selection, replace_selection])

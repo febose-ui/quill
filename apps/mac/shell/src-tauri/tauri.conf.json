@@ -4,7 +4,8 @@
     "version": "0.1.0"
   },
   "build": {
-    "distDir": "../../webview/dist"
+    "distDir": "../../webview/dist",
+    "withGlobalTauri": true
   },
   "tauri": {
     "bundle": {
