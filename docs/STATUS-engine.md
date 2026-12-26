@@ -475,3 +475,6 @@ available, so the effect on real accuracy is not measured.
   kept, but not cached.
 - In texts over 14,000 characters the model sees whole sentences only. Text after
   that point is still checked by the rules alone.
+- The first-word limits configured for "best" (12 s) and "think" (20 s) were
+  never applied, so a stalled model could hold a rewrite for minutes. They now
+  are, and the fallback model gets 20 s before the request ends in an error.

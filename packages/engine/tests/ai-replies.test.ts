@@ -130,3 +130,16 @@ it("does not show an explanation that was cut off", async () => {
   const suggestion = { id: "a", start: 0, end: 3, original: "Teh", replacements: ["The"], category: "correctness" as const, title: "Spelling", message: "Typo.", explanation: "A slip.", source: "rules" as const };
   expect(await generateExplanation({ text: "Teh cat.", suggestion })).toBe("A slip.");
 });
+
+it.each(["best", "think"] as const)("moves a stalled %s rewrite to its fallback model", async (quality) => {
+  const spec = MODELS_CONFIG[quality] as { primary: string; ttftTimeoutMs: number };
+  const configured = spec.ttftTimeoutMs;
+  spec.ttftTimeoutMs = 200;
+  answer = (res, body) => (body.model === spec.primary ? res.flushHeaders() : say("Fallback.")(res));
+  try {
+    const run = streamRewrite({ text: "Draft.", mode: "improve", quality, onDelta: () => {} });
+    await expect(Promise.race([run, sleep(2000)])).resolves.toMatchObject({ fellBack: true });
+  } finally {
+    spec.ttftTimeoutMs = configured;
+  }
+});

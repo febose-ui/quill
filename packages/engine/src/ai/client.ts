@@ -35,6 +35,8 @@ export type CompleteOptions = Omit<StreamOptions, "onDelta"> & {
   keepPartial?: boolean;
 };
 
+const FALLBACK_TTFT_MS = 20_000;
+
 const proxyAgent = new Agent({
   keepAliveTimeout: 60_000,
   keepAliveMaxTimeout: 300_000,
@@ -291,9 +293,7 @@ export async function streamChatCompletion(
       maxTokens,
       ttftTimeoutMs:
         options.ttftTimeoutMs ??
-        (quality === "fast" && !options.modelOverride
-          ? spec.ttftTimeoutMs
-          : undefined),
+        (options.modelOverride ? undefined : spec.ttftTimeoutMs),
       firstTokenRequiresContent: options.firstTokenRequiresContent,
       signal: options.signal,
       onDelta: wrappedOnDelta,
@@ -312,6 +312,8 @@ export async function streamChatCompletion(
       messages: options.messages,
       temperature,
       maxTokens,
+      // The last resort: patient, but a dead upstream must still end in an error.
+      ttftTimeoutMs: FALLBACK_TTFT_MS,
       signal: options.signal,
       onDelta: options.onDelta,
     });
