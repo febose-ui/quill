@@ -201,6 +201,12 @@ export const TUNING_USAGE: V2Item[] = [
   bad('332', 'Thank you for your [[support|support.]] I hope to see you soon.', 'punctuation'),
   bad('333', 'The road was closed[[ so, |, so ]]we took the train.', 'punctuation'),
   bad('334', "My [[sisters|sister's]] phone is broken.", 'punctuation'),
+  bad('335', 'My father is [[engineer|an engineer]].', 'articles'),
+  bad('336', 'He wants to be [[teacher|a teacher]].', 'articles'),
+  bad('337', 'She is [[good student|a good student]].', 'articles'),
+  bad('338', 'He is [[honest man|an honest man]].', 'articles'),
+  bad('339', 'She is good [[in|at]] English.', 'word_choice'),
+  bad('340', 'He [[suggested me to |suggested that I ]]stay.', 'grammar_agreement'),
 ];
 
 export const TUNING_USAGE_CLEAN: V2Item[] = [
@@ -423,4 +429,18 @@ export const TUNING_USAGE_CLEAN: V2Item[] = [
   clean('357', 'While we waited they left.'),
   clean('358', 'Although it was late we kept talking.'),
   clean('359', 'Hi Anna and Tom, I hope you are well.'),
+  clean('360', 'He is student body president.'),
+  clean('361', 'She joined the student union.'),
+  clean('362', 'He is teacher of the year.'),
+  clean('363', 'He works in English law.'),
+  clean('364', 'He is a good doctor.'),
+  clean('365', 'She is my kind friend.'),
+  clean('366', 'He is good company.'),
+  clean('367', 'They are students at the college.'),
+  clean('368', 'That is teacher training.'),
+  clean('369', 'She is a man of her word.'),
+  clean('370', 'He is a person of few words.'),
+  clean('371', 'My father is an engineer.'),
+  clean('372', 'It is a good idea to ask.'),
+  clean('373', 'He is a doctor at the hospital.'),
 ];

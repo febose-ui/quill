@@ -107,6 +107,10 @@ Engine suite: 45 files / 480 tests pass.
 - "While we waited they left." is no longer called a sentence fragment (it has a
   main clause), and "Hi Anna and Tom," no longer gets a comma after the first
   name. Three clean controls added; engine tests 869.
+- Missing-article rules for professions and people ("My father is engineer",
+  "He is honest man"), a wider "good in <subject>" and "suggested me to stay";
+  clean controls include "teacher of the year" and "student body". Engine tests 889. Offline checker: US/UK variant spelling goes first ("math" → "maths",
+  "organize" → "organise", "jewellery" → "jewelry").
 
 ## 2026-11-20 — bug-hunt hardening (huge pastes, LT OOM, observability)
 

@@ -50,6 +50,9 @@ const COUNTRY = "France|Spain|Italy|Germany|Portugal|England|Brazil|China|India|
 const TIME_UNIT = "minute|hour|day|week|month|year";
 
 const cap = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
+/** "an" before a vowel sound: "an honest man", "an engineer", but "a university". */
+const articleFor = (phrase: string) =>
+  /^(?:[aeio]|u(?!ni|se|r)|honest|honou?r|hour|heir)/i.test(phrase) ? "an" : "a";
 const one = (table: Record<string, string>) => (match: string) => [table[match.toLowerCase()]!];
 const alternatives = (table: Record<string, string>) => Object.keys(table).join("|");
 
@@ -206,7 +209,7 @@ export const USAGE_RULES: PatternRule[] = [
   },
   {
     id: "SUGGEST_ME_TO",
-    pattern: /\b(suggest(?:s|ed)?) (me|him|her|us|them|you) to (?=(?:go|try|read|take|see|visit|use|buy|apply|study|talk|speak|wait|change|start|stop|do|get|look|make)\b)/gi,
+    pattern: /\b(suggest(?:s|ed)?) (me|him|her|us|them|you) to (?=(?:go|come|leave|stay|try|read|take|see|visit|use|buy|apply|study|talk|speak|wait|change|start|stop|do|get|look|make|eat|drink|walk|drive|work|meet|call|tell|say|wear|clean|help|play|learn|write|send|bring|pay|join|sit|stand|sleep|rest|finish|open|close)\b)/gi,
     category: "correctness",
     title: "Verb pattern",
     message: '"Suggest" is followed by "that" and a subject.',
@@ -245,7 +248,7 @@ export const USAGE_RULES: PatternRule[] = [
   },
   {
     id: "GOOD_IN_SKILL",
-    pattern: /(?<=\b(?:I am|I'm|(?:he|she) is|(?:he|she)'s|(?:we|they|you) are|(?:I|he|she) was) (?:very |really |so |not )?(?:good|bad) )in(?= (?:maths|mathematics|chess|sports|football|tennis|singing|dancing|drawing|swimming|cooking)\b)/gi,
+    pattern: /(?<=\b(?:I am|I'm|(?:he|she) is|(?:he|she)'s|(?:we|they|you) are|(?:I|he|she) was) (?:very |really |so |not )?(?:good|bad) )in(?= (?:maths?|mathematics|arithmetic|science|history|physics|chemistry|biology|geography|English|French|Spanish|German|Portuguese|computing|programming|spelling|reading|writing|chess|sports|football|tennis|singing|dancing|drawing|swimming|cooking)\b)/gi,
     category: "correctness",
     title: "Preposition",
     message: 'Use "at" with a skill.',
@@ -753,6 +756,33 @@ export const USAGE_RULES: PatternRule[] = [
     message: 'A job takes "a" or "an."',
     explanation: '"She is a teacher," but "they are teachers."',
     replacements: (match) => [`${/^[aeiou]/.test(match) ? "an" : "a"} ${match}`],
+  },
+  {
+    id: "PROFESSION_MISSING_ARTICLE",
+    // "My father is engineer", "He wants to be a teacher", "She is very good student".
+    // Needs the end of the clause after the noun, so "student body" and "student union" stay clean.
+    pattern: new RegExp(
+      String.raw`(?<=\b(?:is|am|are|was|were|be) )((?:(?:very|really|so|quite|good|great|excellent|hardworking|hard-working|kind|experienced|qualified|famous|successful|young|new|honest|clever|now|still) ){0,2})((?:engineer|teacher|doctor|nurse|lawyer|student|dentist|architect|pilot|chef|waiter|waitress|farmer|writer|actor|actress|artist|singer|driver|mechanic|electrician|plumber|firefighter|professor|scientist|programmer|developer|designer|manager|secretary|receptionist|librarian|pharmacist|accountant|soldier|banker|economist|journalist|photographer|musician|vet|policeman|officer))(?! of the year\b)(?=[.,!?;:](?:\s|$)|$| (?:at|in|from|for|of|to|with|who|whose|which|that|and|but|or|so|because|if|when|while|as|now|here|there)\b)`,
+      "g",
+    ),
+    category: "correctness",
+    title: "Missing article",
+    message: 'A job or role takes "a" or "an."',
+    explanation: '"She is a teacher," but "they are teachers."',
+    replacements: (match) => [`${articleFor(match)} ${match}`],
+  },
+  {
+    id: "PERSON_MISSING_ARTICLE",
+    // "He is honest man", "She is very kind woman".
+    pattern: new RegExp(
+      String.raw`(?<=\b(?:is|am|are|was|were|be) )((?:(?:very|really|so|quite|truly|honest|good|kind|nice|clever|brave|funny|smart|young|old|tall|short|friendly|hardworking|polite|lucky|great) ){1,3})(man|woman|boy|girl|person)(?! of the year\b)(?=[.,!?;:](?:\s|$)|$| (?:at|in|from|for|of|to|with|who|whose|which|that|and|but|or|so|because|if|when|while|as|now|here|there)\b)`,
+      "g",
+    ),
+    category: "correctness",
+    title: "Missing article",
+    message: 'A person described this way takes "a" or "an."',
+    explanation: '"He is an honest man," "She is a kind person."',
+    replacements: (match) => [`${articleFor(match)} ${match}`],
   },
   {
     id: "WHY_YOU_ARE",
