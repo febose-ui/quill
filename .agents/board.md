@@ -6,6 +6,20 @@
 
 ## Handoff log
 
+### 2026-12-26 06:35 UTC — Capy cloud loop, pass 2 continued (same branch, still running)
+
+- Changed, engine: whole-document rules (capitalisation, repetition, tense) no
+  longer fire on correct longer texts; fewer false flags on everyday writing.
+- Changed, offline checker: acronyms, decimals, states and occasional passives
+  left alone; one-line boxes checked, private-looking boxes skipped.
+- Changed, offline extension: card opens on click, side panel follows the page
+  and its own text, issues listed first.
+- Verified: root `pnpm check` 1,513 tests; engine 759; both headless smokes; 27
+  offline browser specs; axe 0 violations on panel, popup and options. Frozen v2
+  rules 100.0/49.6/66.3, rules-lt 91.7/84.6/88.0, clean false flags 0.0%/2.4%.
+- Open: as below. No real model or logged-in site was used. The real-engine
+  Playwright suite was not re-run after the engine rule changes.
+
 ### 2026-12-26 06:04 UTC — Capy cloud loop, pass 2 continued (same branch, still running)
 
 - Changed, offline extension: underlines follow Enter, undo and paste in
