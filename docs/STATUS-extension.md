@@ -115,6 +115,13 @@ Offline style rules no longer flag ordinary uses such as "what kind of dog",
   the selection changed. The Swift side is **not compiled here** (needs Xcode).
 - Offline checker accepts about 70 modern words ("ok", "wifi", "onboarding").
 
+### Locked fields (pass 2)
+
+- Both extensions leave a read-only or disabled field alone: no underlines, and
+  Accept can no longer change its text. Underlines return when it is unlocked.
+- `geometry.spec.ts` also covers fields a page moves, copies, re-inserts or
+  refills. Mock Playwright: 303 passed, 11 skipped, 0 failed.
+
 ## 2026-11-20 — bug hunt: synonyms flake root-caused; suites green
 
 Baseline gate on a clean tree (main `cf3f802`): `pnpm check` **77 files /

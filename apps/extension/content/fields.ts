@@ -20,25 +20,28 @@ export function isGmailEditor(el: Element): boolean {
   return el.matches(GMAIL_EDITOR_SELECTOR);
 }
 
+/** True while the page lets nobody edit the field: read-only, or disabled as it sends. */
+export function isLocked(field: Element): boolean {
+  if (field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement) {
+    return field.readOnly || field.matches(':disabled');
+  }
+  return field.getAttribute('contenteditable')?.trim().toLowerCase() === 'false';
+}
+
 /**
  * True when the element itself is an editable field (not its ancestors).
  * `contenteditable="false"` and `contenteditable="inherit"` do not qualify.
  */
 export function isEditableField(el: Element | null | undefined): boolean {
   if (!el) return false;
+  if (isLocked(el)) return false;
   if (isGmailEditor(el)) return true;
 
   if (el.matches('textarea')) return true;
 
   if (el.matches(CONTENTEDITABLE_SELECTOR)) {
     const value = el.getAttribute('contenteditable');
-    if (
-      value !== null &&
-      value.trim().toLowerCase() !== 'false' &&
-      value.toLowerCase() !== 'inherit'
-    ) {
-      return true;
-    }
+    if (value !== null && value.toLowerCase() !== 'inherit') return true;
   }
   return false;
 }

@@ -17,6 +17,7 @@ import {
   type SendMessage,
 } from '@quill/extension/cards';
 
+import { isLocked } from './fields';
 import { isShown, keepOver, mountOver } from './placement';
 import { readDomText, textOffsetOf, textPointAt, type TextPoint } from './fieldText';
 
@@ -310,6 +311,7 @@ export function applyReplacement(
   value: string,
   issue: ReplacementIssue,
 ): boolean {
+  if (isLocked(field)) return false;
   if (field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement) {
     return applyToTextControl(field, value, issue);
   }

@@ -257,6 +257,17 @@ try {
     'no underlines over a hidden field',
   );
   await evalJs(
+    "document.getElementById('t').style.visibility=''; document.getElementById('t').focus()",
+  );
+  await waitFor(`${drift} < 2`, 'underlines on a field shown again');
+  await evalJs("document.getElementById('t').readOnly=true");
+  await waitFor(
+    "![...document.querySelectorAll('[data-quill-underline]')].some((u) => u.checkVisibility())",
+    'no underlines over a read-only field',
+  );
+  await evalJs("document.getElementById('t').readOnly=false");
+  await waitFor(`${drift} < 2`, 'underlines on an unlocked field');
+  await evalJs(
     "document.getElementById('t').removeAttribute('style'); document.body.removeAttribute('style')",
   );
   log('underlines follow a restyled page');

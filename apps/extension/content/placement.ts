@@ -6,6 +6,7 @@
  * full-screen element they have to live in that element: the browser draws it
  * above every z-index and blocks clicks on anything outside it.
  */
+import { isLocked } from './fields';
 
 const matches = (el: Element, selector: string): boolean => {
   try {
@@ -58,8 +59,9 @@ export function mountOver(el: HTMLElement, field: HTMLElement): void {
   }
 }
 
-/** False when the field, or anything around it, hides it. */
+/** False when the page hides the field or lets nobody edit it. */
 export function isShown(field: HTMLElement): boolean {
+  if (isLocked(field)) return false;
   if (typeof field.checkVisibility !== 'function') return true;
   return field.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
 }

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
 import type { Issue } from '@quill/core';
 import type { Message } from '@quill/extension/shared/messages';
+import { isEditableField, readFieldText } from './fields';
 import { acceptReplacement, showSuggestionFor, undoReplacement } from './suggestions';
 
 let sendMessage: Mock<(message: Message) => void>;
@@ -364,5 +365,20 @@ describe('undoing an accepted fix', () => {
     expect(field.value).toBe('the recieve teh');
     document.querySelector<HTMLButtonElement>('.quill-undo-button')!.click();
     expect(field.value).toBe('teh recieve teh');
+  });
+});
+
+describe('a field the page has locked', () => {
+  it.each([
+    ['read-only', '<textarea readonly>I saw teh cat</textarea>'],
+    ['disabled', '<textarea disabled>I saw teh cat</textarea>'],
+    ['not editable', '<div contenteditable="false">I saw teh cat</div>'],
+  ])('is never changed when it is %s', (_name, html) => {
+    document.body.innerHTML = html;
+    const field = document.querySelector<HTMLElement>('textarea, div')!;
+    const issue = spellingIssue({ start: 6, end: 9 });
+    expect(isEditableField(field)).toBe(false);
+    expect(acceptReplacement(field, 'the', issue)).toBe(false);
+    expect(readFieldText(field)).toBe('I saw teh cat');
   });
 });
