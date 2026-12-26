@@ -77,7 +77,7 @@ const LATIN_ABBREVIATIONS = new Set(['et', 'al', 'ibid', 'viz']);
 /** Everyday words that the bundled dictionaries are too old to know. */
 const MODERN_WORDS = new Set(
   (
-    'ok wifi lol omg btw fyi signup signups livestream livestreams livestreamed livestreaming ' +
+    'ok wifi sms lol omg btw fyi signup signups livestream livestreams livestreamed livestreaming ' +
     'vlog vlogs vlogger vloggers unfollow unfollowed dropdown dropdowns onboarding kombucha ' +
     'sudoku ebook ebooks dataset datasets backend frontend todo todos ensuite staycation ' +
     'staycations covid coronavirus lockdown lockdowns skillset skillsets walkthrough ' +
@@ -103,6 +103,57 @@ export function skippedSpans(text: string): Span[] {
   return spans;
 }
 
+/** Regular endings put on irregular words: the nearest dictionary word is never the one meant. */
+const IRREGULAR: Record<string, string> = {
+  teached: 'taught',
+  catched: 'caught',
+  thinked: 'thought',
+  goed: 'went',
+  runned: 'ran',
+  writed: 'wrote',
+  falled: 'fell',
+  maked: 'made',
+  feeled: 'felt',
+  bringed: 'brought',
+  buyed: 'bought',
+  eated: 'ate',
+  drinked: 'drank',
+  speaked: 'spoke',
+  sleeped: 'slept',
+  gived: 'gave',
+  taked: 'took',
+  comed: 'came',
+  knowed: 'knew',
+  getted: 'got',
+  sended: 'sent',
+  spended: 'spent',
+  losed: 'lost',
+  meeted: 'met',
+  keeped: 'kept',
+  telled: 'told',
+  selled: 'sold',
+  finded: 'found',
+  breaked: 'broke',
+  choosed: 'chose',
+  drived: 'drove',
+  growed: 'grew',
+  hurted: 'hurt',
+  rided: 'rode',
+  sitted: 'sat',
+  standed: 'stood',
+  stealed: 'stole',
+  swimmed: 'swam',
+  throwed: 'threw',
+  weared: 'wore',
+  winned: 'won',
+  layed: 'laid',
+  womans: 'women',
+  childs: 'children',
+  childrens: 'children',
+  sheeps: 'sheep',
+  tooths: 'teeth',
+};
+
 /**
  * Real words one common slip away: a double letter missed or added ("realy"),
  * or two letters swapped ("teh"). The dictionary engine ranks by distance
@@ -111,7 +162,8 @@ export function skippedSpans(text: string): Span[] {
 function slipFixes(word: string, speller: Speller): string[] {
   if (word.length > MAX_SUGGEST_WORD_LENGTH) return [];
   const lower = word.toLowerCase();
-  const candidates = new Set<string>();
+  const irregular = Object.hasOwn(IRREGULAR, lower) ? IRREGULAR[lower] : undefined;
+  const candidates = new Set<string>(irregular ? [irregular] : []);
   for (let i = 0; i < lower.length; i++) {
     const [head, letter, next] = [lower.slice(0, i), lower.charAt(i), lower.charAt(i + 1)];
     candidates.add(head + letter + letter + lower.slice(i + 1));

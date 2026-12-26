@@ -56,6 +56,12 @@ export const couldHaveRule: Rule = defineRule(
     ]),
 );
 
+const POSITIVE: Record<string, string> = {
+  nobody: 'anybody',
+  nothing: 'anything',
+  never: 'ever',
+};
+
 export const doubleNegativeRule: Rule = defineRule(
   'double-negative',
   CATEGORY,
@@ -67,12 +73,16 @@ export const doubleNegativeRule: Rule = defineRule(
       {
         pattern:
           /\b(?:don't|doesn't|didn't|can't|couldn't|won't|wouldn't)\s+(?:have\s+)?(?:no|none|nobody|nothing|never)\b/gi,
-        fix: (match) => match[0].replace(/\b(no|none|nobody|nothing|never)\b/i, 'any'),
+        fix: (match) =>
+          match[0].replace(
+            /\b(?:none|nobody|nothing|never|no)$/i,
+            (word) => POSITIVE[word.toLowerCase()] ?? 'any',
+          ),
         note: 'Avoid using two negatives in the same clause.',
       },
       {
-        pattern: /\bnever\s+(?:ever|none|nobody|nothing)\b/gi,
-        fix: (match) => match[0].replace(/\b(?:ever|none|nobody|nothing)\b/i, 'anything'),
+        pattern: /\bnever\s+(?:none|nobody|nothing)\b/gi,
+        fix: (match) => match[0].replace(/\w+$/, (word) => POSITIVE[word.toLowerCase()] ?? 'any'),
         note: 'Avoid using two negatives in the same clause.',
       },
     ]),
@@ -317,7 +327,7 @@ export const thenThanRule: Rule = defineRule(
   (context) =>
     fixWords(context, 'then-than', CATEGORY, 'error', 'Then / than', [
       {
-        pattern: /\b(more|less|further|rather|other|better|worse)\s+then\b/gi,
+        pattern: /\b(more|less|further|rather|other|better|worse)\s+then(?=\s+\w)/gi,
         fix: (match) => `${match[1]} than`,
         note: 'Use "than" for comparisons.',
       },

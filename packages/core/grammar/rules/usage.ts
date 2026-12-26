@@ -3,10 +3,12 @@
  *
  * The patterns are the ones the desktop engine uses, so both checkers give the
  * same answer. They are plain data with no dependency on the engine itself.
+ * `basics.ts` adds what the engine finds by other means.
  */
 import type { Rule } from '@quill/core';
 import { USAGE_RULES } from '../../../engine/src/rules/usage-rules';
 import type { PatternRule } from '../../../engine/src/rules/pattern-rule';
+import { BASIC_RULES } from './basics';
 import { defineRule, makeIssue, replacement } from './util';
 
 function toRule({ id, pattern, title, message, replacements, when }: PatternRule): Rule {
@@ -32,4 +34,4 @@ function toRule({ id, pattern, title, message, replacements, when }: PatternRule
   });
 }
 
-export const usageRules: Rule[] = USAGE_RULES.map(toRule);
+export const usageRules: Rule[] = [...USAGE_RULES, ...BASIC_RULES].map(toRule);

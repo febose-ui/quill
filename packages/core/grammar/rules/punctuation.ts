@@ -83,7 +83,8 @@ export const spacedDashRule: Rule = defineRule(
   (context) =>
     fixWords(context, 'spaced-dash', CATEGORY, 'suggestion', 'Spaced hyphen used as a dash', [
       {
-        pattern: /\s+-\s+/g,
+        // Not the bullet of a list, nor a minus sign or a range between numbers.
+        pattern: /(?<=\S)(?<!\d)[^\S\n]+-[^\S\n]+(?=\S)|(?<=\d)[^\S\n]+-[^\S\n]+(?=[^\s\d])/g,
         fix: ' — ',
         note: 'Use an em dash (—) instead of a spaced hyphen.',
       },
