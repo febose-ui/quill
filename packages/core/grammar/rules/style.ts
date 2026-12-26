@@ -30,8 +30,8 @@ export const passiveVoiceRule: Rule = defineRule(
   'suggestion',
   'Passive voice',
   'Passive voice can make writing less direct; consider the active alternative.',
-  (context) =>
-    scanAsIssues(context.text, PASSIVE_PATTERN, (match, text) => {
+  (context) => {
+    const issues = scanAsIssues(context.text, PASSIVE_PATTERN, (match, text) => {
       const start = match.index ?? 0;
       return makeIssue(
         'passive-voice',
@@ -43,7 +43,10 @@ export const passiveVoiceRule: Rule = defineRule(
         start + match[0].length,
         text,
       );
-    }),
+    });
+    // A passive here and there is good English; only a text that leans on them is worth a note.
+    return issues.length * 3 > sentenceRanges(context.text).length ? issues : [];
+  },
 );
 
 const LONG_SENTENCE_WORDS = 30;

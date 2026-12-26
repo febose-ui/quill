@@ -60,3 +60,16 @@ describe('style words used in their ordinary sense', () => {
     expect(flagged(text)).toEqual([original]);
   });
 });
+
+it('notes passives only in a text that leans on them', () => {
+  const passives = (text: string) =>
+    checkText(text, 'en-GB', dictionary).filter(({ ruleId }) => ruleId === 'passive-voice').length;
+  expect(
+    passives(
+      'The harbour closed on Monday. The wall was damaged in the storm. Boats go north now. Buses run every hour.',
+    ),
+  ).toBe(0);
+  expect(
+    passives('The wall was damaged. The boats were moved. The roof was repaired. We waited.'),
+  ).toBe(3);
+});

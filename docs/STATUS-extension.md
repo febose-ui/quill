@@ -215,6 +215,9 @@ Offline style rules no longer flag ordinary uses such as "what kind of dog",
   short acronyms such as SSO and decimals such as "p = .24" are left alone. The
   sentences joined the everyday test.
 
+- Offline passive-voice notes appear only when more than one passive per three
+  sentences is found; an ordinary passive in a longer text is left alone.
+
 ## 2026-11-20 — bug hunt: synonyms flake root-caused; suites green
 
 Baseline gate on a clean tree (main `cf3f802`): `pnpm check` **77 files /

@@ -77,7 +77,7 @@ const LATIN_ABBREVIATIONS = new Set(['et', 'al', 'ibid', 'viz']);
 /** Everyday words that the bundled dictionaries are too old to know. */
 const MODERN_WORDS = new Set(
   (
-    'matcha burrata ramen gyoza airfryer athleisure situationship situationships doomscrolling ' +
+    'repot repots repotted repotting matcha burrata ramen gyoza airfryer athleisure situationship situationships doomscrolling ' +
     'agentic powerbank tbsp tsp ' +
     'ok wifi sms lol omg btw fyi signup signups livestream livestreams livestreamed livestreaming ' +
     'vlog vlogs vlogger vloggers unfollow unfollowed dropdown dropdowns onboarding kombucha ' +
