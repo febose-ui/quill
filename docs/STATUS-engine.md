@@ -118,7 +118,8 @@ Engine suite: 45 files / 480 tests pass.
   print as "(2024, March 5)" in APA while in-text citations carry only the
   year in every style; 21 or more APA authors list the first 19, an ellipsis
   and the last; Chicago in-text citations with no author include the year.
-  Engine tests 899; frozen v2 unchanged.
+  The error for an unknown citation style now lists Harvard too. Engine tests
+  899; frozen v2 unchanged.
 
 ## 2026-11-20 — bug-hunt hardening (huge pastes, LT OOM, observability)
 
