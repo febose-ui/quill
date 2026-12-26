@@ -1,10 +1,25 @@
 # Agent board
 
-| Agent                                                              | Claimed at           | Files                                                              |
-| ------------------------------------------------------------------ | -------------------- | ------------------------------------------------------------------ |
-| Capy cloud loop (Claude Opus 5.6, branch `quill/8h-loop-20261225`) | 2026-12-25 23:40 UTC | whole repository, on that branch only (owner's 25 Dec 8-hour loop) |
+| Agent | Claimed at | Files |
+| ----- | ---------- | ----- |
 
 ## Handoff log
+
+### 2026-12-26 07:19 UTC — Capy cloud loop, end of the 8-hour session (claim released)
+
+- Changed, engine and offline checker: 39 more usage and punctuation rules,
+  tightened with about 180 correct sentences written to fool them.
+- Changed, main extension: Fix all and Undo all keep the caret where the writer
+  was; a click on a card that is fading out counts.
+- Verified: engine 866 tests; root `pnpm check` 1,559; extension unit 351; mock
+  Playwright 351 passed, 11 skipped; real-engine Playwright 251 passed, 101
+  skipped, 10 failed (the rewrite and reply specs that need a model; run just
+  before the last four rule fixes); both headless smokes. Frozen v2 rules
+  100.0/51.3/67.8, rules-lt 91.7/84.6/88.0, clean false flags 0.0%/2.4%.
+- Open: AI quality with a real model; `apps/mac/selection/main.swift` compiled
+  and tried on a Mac; Fix all then Undo all in a real Google Doc; comma splices
+  between nouns and most fragments stay with the AI layer; Phases F to L of the
+  owner's prompt, whose text was cut off.
 
 ### 2026-12-26 06:35 UTC — Capy cloud loop, pass 2 continued (same branch, still running)
 
