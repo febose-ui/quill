@@ -6,6 +6,22 @@
 
 ## Handoff log
 
+### 2026-12-26 — Capy cloud loop, pass 1 (branch `quill/8h-loop-20261225`, still running)
+
+Based on `9db631c`; `main` and `engine` are untouched and no pull request is open.
+The owner's 15 local commits up to `17cc404` were never on GitHub, so that work
+was rebuilt from its descriptions. **Expect conflicts when merging with them.**
+
+- Changed: see the 2026-12-26 sections of `docs/STATUS-engine.md` and
+  `docs/STATUS-extension.md`, and `docs/VERIFY-BUGFIXES.md` for the 44 findings.
+- Verified: root `pnpm check` 919 tests; engine 444; mock Playwright 264 passed,
+  11 skipped; both headless smokes. Real-engine Playwright, run before the later
+  engine and offline-checker changes: 184 passed, 10 failed for want of a model.
+- Open: the Mac shortcut and Swift helper need a Mac; the full AI pipeline needs
+  the model proxy; Undo all and autocorrect do not work in Google Docs mode;
+  syllable counts for accented words are approximate.
+
+
 ### 2026-12-14 08:10 — GitHub/dev-box portability: private repo live, clean clone verified (claims released)
 
 - Goal: put Quill on GitHub so it can run on a dev box. Created private repo <https://github.com/febose-ui/quill>; pushed `main` at `1a3594d` and `engine` at `efbf142`.
