@@ -522,6 +522,29 @@ export class QuillEngineServer {
         if (typeof sug.original !== 'string') {
           throw new BadRequestError('suggestion.original must be a string');
         }
+        if (
+          !Array.isArray(sug.replacements) ||
+          !sug.replacements.every((r) => typeof r === 'string')
+        ) {
+          throw new BadRequestError('suggestion.replacements must be an array of strings');
+        }
+        if (typeof sug.message !== 'string') {
+          throw new BadRequestError('suggestion.message must be a string');
+        }
+        if (typeof sug.title !== 'string') {
+          throw new BadRequestError('suggestion.title must be a string');
+        }
+        if (sug.explanation !== undefined && typeof sug.explanation !== 'string') {
+          throw new BadRequestError('suggestion.explanation must be a string');
+        }
+        if (
+          !Number.isInteger(sug.start) ||
+          !Number.isInteger(sug.end) ||
+          sug.start < 0 ||
+          sug.end < sug.start
+        ) {
+          throw new BadRequestError('suggestion.start and suggestion.end must be valid offsets');
+        }
 
         const controller = new AbortController();
         res.on('close', () => {

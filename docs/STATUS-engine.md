@@ -122,6 +122,9 @@ Engine suite: 45 files / 480 tests pass.
   given names keep both initials ("Picard, J.-L."), an author-less APA book
   keeps its edition, and an untitled one no longer repeats "Untitled". Engine
   tests 901; frozen v2 unchanged.
+- `/explain` now rejects a malformed suggestion (missing message, title,
+  replacements, a non-string replacement, bad offsets) with 400 instead of a
+  500 from the explanation helpers. Engine tests 902.
 
 ## 2026-11-20 — bug-hunt hardening (huge pastes, LT OOM, observability)
 

@@ -785,6 +785,30 @@ describe('Full HTTP Contract Tests (real LanguageTool + deterministic fake proxy
     expect(explainBody.why).toBe('Possible typo.');
     expect(explainBody.example).toBe('Ths is broken. → This is broken.');
 
+    // Malformed suggestions are rejected with 400, not a 500 from the explain helpers.
+    for (const suggestion of [
+      { original: 'go' },
+      { original: 'go', replacements: 'go', message: 'x', title: 't', start: 0, end: 2 },
+      { original: 'go', replacements: [], message: 'x', title: 't', start: '0', end: 2 },
+      { original: 'go', replacements: [], message: 5, title: 't', start: 0, end: 2 },
+      {
+        original: 'go',
+        replacements: [],
+        message: 'x',
+        title: 't',
+        start: 0,
+        end: 2,
+        explanation: 5,
+      },
+    ]) {
+      const badExplain = await fetch(`${baseUrl}/explain`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: 'He go home.', suggestion }),
+      });
+      expect(badExplain.status).toBe(400);
+    }
+
     const evRes = await fetch(`${baseUrl}/stats/event`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
