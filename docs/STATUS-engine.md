@@ -104,6 +104,9 @@ Engine suite: 45 files / 480 tests pass.
   tests 862.
 - The same exercise on the 126 older rules (110 sentences) led to 4 fixes. Engine
   tests 866.
+- "While we waited they left." is no longer called a sentence fragment (it has a
+  main clause), and "Hi Anna and Tom," no longer gets a comma after the first
+  name. Three clean controls added; engine tests 869.
 
 ## 2026-11-20 — bug-hunt hardening (huge pastes, LT OOM, observability)
 
