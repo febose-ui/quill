@@ -90,6 +90,22 @@ or the side panel: the two sides disagreed about what the message carries, and
 the fix was forgotten at the next check. The page now remembers its fixes. The
 card also opens above the field when it would hang off the window.
 
+Found by using every card and panel button in a real browser:
+
+- "Ignore everywhere" on one misspelling switched off all spell checking, with
+  no way back. It now covers that word only, spell checking returns where this
+  had happened, and the settings page lists ignored suggestions with a "Show
+  again" button.
+- "Ignore" left the underline in place until the next edit.
+- Deleting or correcting a word counted the whole text again in "Words today".
+  Totals saved before this are not corrected.
+- Dictionary words saved with a capital letter could not be removed.
+- The score rings covered their own labels.
+
+Offline style rules no longer flag ordinary uses such as "what kind of dog",
+"speak clearly", "I believe you", "the very first" or "quite a while"
+(`packages/core/grammar/rules/style-precision.test.ts`).
+
 ## 2026-11-20 — bug hunt: synonyms flake root-caused; suites green
 
 Baseline gate on a clean tree (main `cf3f802`): `pnpm check` **77 files /

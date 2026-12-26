@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CheckContext, Issue, PersonalDictionary, WritingGoals } from '@quill/core';
 import { checkText } from '@quill/core/engine';
+import { hydrateWordLog } from '@quill/core/analytics';
 import { goalAdherence } from '@quill/core/goals';
 import { isFiniteInsights } from '@quill/extension/engine/insights';
 import { DEFAULT_GOALS, DEFAULT_SETTINGS, type Message } from '@quill/extension/shared/messages';
@@ -578,6 +579,21 @@ describe('rule-wide suppression and undo', () => {
     expect((await background.getSettings()).ignoredRules).toEqual(['repeated-word']);
   });
 
+  it('never switches off the whole spell checker for one word', async () => {
+    const background = createBackground({ storage: createMemoryStorage() });
+    await background.handle({ type: 'IGNORE_RULE', ruleId: 'spelling' });
+    await background.handle({ type: 'ADD_WORD', word: 'teh' });
+    const settings = await background.getSettings();
+    expect(settings.ignoredRules).toEqual([]);
+    expect(settings.personalDictionary).toEqual(['teh']);
+  });
+
+  it('brings spell checking back where an older version switched it off', () => {
+    expect(mergeSettings({ ignoredRules: ['spelling', 'repeated-word'] }).ignoredRules).toEqual([
+      'repeated-word',
+    ]);
+  });
+
   it('forwards UNDO_REPLACEMENT to the originating tab', async () => {
     const sendMessage = vi.fn(() => Promise.resolve());
     const background = createBackground({
@@ -594,6 +610,48 @@ describe('rule-wide suppression and undo', () => {
 
     await expect(background.handle(undo, { tab: { id: 7 } })).resolves.toBeUndefined();
     expect(sendMessage).toHaveBeenCalledWith(7, undo);
+  });
+});
+
+describe('ignoring one issue', () => {
+  it('tells the page, so it stops showing the issue', async () => {
+    const sendMessage = vi.fn(() => Promise.resolve());
+    const background = createBackground({
+      storage: createMemoryStorage(),
+      tabs: { query: () => Promise.resolve([{ id: 42 }]), sendMessage },
+    });
+    const ignore: Message = { type: 'IGNORE_ISSUE', ruleId: 'spelling', start: 0, end: 3 };
+    await background.handle(ignore, { tab: { id: 7 } });
+    expect(sendMessage).toHaveBeenCalledWith(7, ignore);
+  });
+});
+
+describe('words written today', () => {
+  const essay = Array.from({ length: 100 }, (_, i) => `word${i}`).join(' ');
+
+  it.each([
+    ['typing on', [essay, `${essay} and more`], 102],
+    ['deleting a word', [essay, essay.replace('word50 ', '')], 100],
+    ['correcting a word', [essay, essay.replace('word50', 'words')], 100],
+    ['clearing the field and starting over', ['one two three', '', 'four five'], 5],
+    ['going back and forth between two texts', [essay, 'a short note', essay, 'a short note'], 103],
+  ])('counts %s once', async (_name, texts, words) => {
+    vi.useFakeTimers();
+    hydrateWordLog([]);
+    const background = createBackground({
+      storage: createMemoryStorage(),
+      check: ({ text }) => ({ text, issues: [] }),
+      debounceMs: 0,
+    });
+    for (const [i, text] of texts.entries()) {
+      const check = background.handle({ type: 'CHECK_REQUEST', requestId: `r${i}`, text });
+      await vi.advanceTimersByTimeAsync(1);
+      await check;
+    }
+    const result = await background.handle({ type: 'GET_ANALYTICS' });
+    expect(result).toMatchObject({ type: 'ANALYTICS_RESULT' });
+    if (result?.type !== 'ANALYTICS_RESULT') return;
+    expect(result.analytics.weekly.reduce((sum, day) => sum + day.words, 0)).toBe(words);
   });
 });
 

@@ -195,15 +195,22 @@ body {
   gap: var(--quill-space-2);
 }
 .quill-dial {
+  --dial: var(--quill-accent);
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  aspect-ratio: 1;
   min-width: 0;
+}
+.quill-dial-ring {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  aspect-ratio: 1;
+  margin-bottom: var(--quill-space-1);
   border-radius: 50%;
-  border: 3px solid var(--quill-accent);
-  background: conic-gradient(var(--quill-accent) calc(var(--score, 0) * 1%), var(--quill-border) 0);
+  background:
+    radial-gradient(closest-side, var(--quill-surface) 82%, transparent 84%),
+    conic-gradient(var(--dial) calc(var(--score, 0) * 1%), var(--quill-border) 0);
 }
 .quill-dial-label {
   font-size: 10px;
@@ -493,16 +500,16 @@ body {
   min-height: 1.2em;
 }
 .quill-dial[data-band='excellent'] {
-  border-color: #12b76a;
+  --dial: #12b76a;
 }
 .quill-dial[data-band='good'] {
-  border-color: #2e90fa;
+  --dial: #2e90fa;
 }
 .quill-dial[data-band='fair'] {
-  border-color: #f79009;
+  --dial: #f79009;
 }
 .quill-dial[data-band='poor'] {
-  border-color: #f04438;
+  --dial: #f04438;
 }
 
 .quill-issue-severity {

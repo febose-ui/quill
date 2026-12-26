@@ -310,6 +310,10 @@ function handleMessage(raw: unknown): void {
     replaceDocumentFromMessage(message);
     return;
   }
+  if (message.type === 'IGNORE_ISSUE') {
+    if (activeField) requestCheck(activeField);
+    return;
+  }
   if (message.type !== 'CHECK_RESULT') return;
 
   const field = pendingByRequest.get(message.requestId);

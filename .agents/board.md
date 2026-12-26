@@ -6,6 +6,19 @@
 
 ## Handoff log
 
+### 2026-12-26 03:20 UTC — Capy cloud loop, pass 2 continued (same branch, still running)
+
+- Changed, main extension: side panel state, layout, keyboard focus; contrast and
+  screen-reader markup with a permanent axe scan; underlines on restyled text;
+  fields in dialogs, popovers and full screen.
+- Changed, offline extension: rich-editor text, underline positions, dialogs,
+  Undo, "Ignore everywhere", word counts, score rings, style-rule precision.
+- Changed, engine: reported questions, "we are five", "me and my friend goes".
+- Verified: root `pnpm check` 979 tests; engine 559; mock Playwright 299 passed,
+  11 skipped, 0 failed; both headless smokes. Frozen v2 unchanged. Full real-engine
+  Playwright: only the 10 tests that need a model still fail.
+- Open: as below. Word totals saved by earlier versions are not corrected.
+
 ### 2026-12-26 01:50 UTC — Capy cloud loop, pass 2 (same branch, still running)
 
 - Changed, engine: websites refused (403); hung connections, orphaned

@@ -129,7 +129,8 @@ body.quill-options {
   margin-top: var(--quill-space-2);
 }
 
-#quill-dict-list {
+#quill-dict-list,
+#quill-ignored-list {
   list-style: none;
   margin: 0 0 var(--quill-space-2);
   padding: 0;

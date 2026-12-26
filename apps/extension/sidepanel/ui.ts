@@ -346,7 +346,9 @@ export function renderSidepanel(
     band.className = 'quill-dial-band';
     band.id = `quill-score-${key}-label`;
     band.textContent = '—';
-    dial.append(element('span', 'quill-dial-label', key), value, band);
+    const ring = element('div', 'quill-dial-ring');
+    ring.append(value);
+    dial.append(ring, element('span', 'quill-dial-label', key), band);
     dials.append(dial);
   }
   scoreSection.append(dials);

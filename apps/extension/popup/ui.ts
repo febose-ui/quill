@@ -59,6 +59,12 @@ function checkboxRow(id: string, label: string): CheckboxRow {
   return { row, input };
 }
 
+/** "repeated-word" reads as "Repeated word". */
+function ruleName(ruleId: string): string {
+  const words = ruleId.replace(/[-_]+/g, ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 function heading(text: string): HTMLElement {
   const node = document.createElement('h2');
   node.textContent = text;
@@ -178,6 +184,16 @@ export function renderSettingsUI(
   dictActions.append(importButton, importFile, exportButton, dictStatus);
   root.append(dictList, dictControls, dictActions);
 
+  const ignoredSection = document.createElement('section');
+  ignoredSection.id = 'quill-ignored-rules';
+  const ignoredNote = document.createElement('p');
+  ignoredNote.className = 'quill-dict-status';
+  ignoredNote.textContent = 'You chose “Ignore everywhere” for these.';
+  const ignoredList = document.createElement('ul');
+  ignoredList.id = 'quill-ignored-list';
+  ignoredSection.append(heading('Ignored suggestions'), ignoredNote, ignoredList);
+  root.append(ignoredSection);
+
   const aiNote = document.createElement('p');
   aiNote.id = 'quill-ai-note';
   aiNote.className = 'quill-ai-note';
@@ -258,6 +274,28 @@ export function renderSettingsUI(
       });
       item.append(label, remove);
       dictList.append(item);
+    }
+
+    const ignored = settings.ignoredRules ?? [];
+    ignoredSection.hidden = ignored.length === 0;
+    ignoredList.replaceChildren();
+    for (const ruleId of ignored) {
+      const item = document.createElement('li');
+      item.className = 'quill-dict-item';
+      const label = document.createElement('span');
+      label.textContent = ruleName(ruleId);
+      const restore = document.createElement('button');
+      restore.type = 'button';
+      restore.className = 'quill-dict-remove';
+      restore.dataset.rule = ruleId;
+      restore.textContent = 'Show again';
+      restore.setAttribute('aria-label', `Show again: ${ruleName(ruleId)}`);
+      restore.addEventListener('click', () => {
+        const rules = store.getSettings().ignoredRules ?? [];
+        void store.update({ ignoredRules: rules.filter((rule) => rule !== ruleId) });
+      });
+      item.append(label, restore);
+      ignoredList.append(item);
     }
   }
 

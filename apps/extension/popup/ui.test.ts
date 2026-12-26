@@ -241,3 +241,28 @@ describe('personal dictionary import/export', () => {
     expect(must(root, '#quill-dict-status').textContent).toBe('Could not read that file.');
   });
 });
+
+describe('ignored suggestions', () => {
+  it('stay out of sight until there are some, and can be shown again', async () => {
+    expect(must<HTMLElement>(setup().root, '#quill-ignored-rules').hidden).toBe(true);
+
+    const { root, current } = setup({
+      ...DEFAULT_SETTINGS,
+      ignoredRules: ['repeated-word', 'passive-voice'],
+    });
+    expect(must<HTMLElement>(root, '#quill-ignored-rules').hidden).toBe(false);
+    expect(must(root, '#quill-ignored-list').textContent).toContain('Repeated word');
+
+    must<HTMLButtonElement>(root, '[data-rule="repeated-word"]').click();
+    await flush();
+    expect(current().ignoredRules).toEqual(['passive-voice']);
+    expect(root.querySelector('[data-rule="repeated-word"]')).toBeNull();
+  });
+});
+
+it('removes a dictionary word that was added with a capital letter', async () => {
+  const { root, current } = setup({ ...DEFAULT_SETTINGS, personalDictionary: ['Thier'] });
+  must<HTMLButtonElement>(root, '[data-word="Thier"]').click();
+  await flush();
+  expect(current().personalDictionary).toEqual([]);
+});

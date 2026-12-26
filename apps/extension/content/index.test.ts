@@ -503,6 +503,13 @@ describe('content controller', () => {
     expect(textarea.value).toBe('teh cat');
   });
 
+  it('checks the text again after an issue is ignored', () => {
+    focusAndCache(makeTextarea('teh cat'));
+    const before = messagesOfType('CHECK_REQUEST').length;
+    deliver({ type: 'IGNORE_ISSUE', ruleId: 'spelling', start: 0, end: 3 });
+    expect(messagesOfType('CHECK_REQUEST')).toHaveLength(before + 1);
+  });
+
   it('restores the original text for UNDO_REPLACEMENT when the replacement still matches', () => {
     const textarea = makeTextarea('teh cat');
     focusAndCache(textarea);

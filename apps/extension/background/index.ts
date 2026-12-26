@@ -18,7 +18,7 @@
  *   UNDO_REPLACEMENT -> forwarded to the sender's tab, or the active tab (no reply body)
  *   REPLACE_DOCUMENT -> forwarded to the sender's tab, or the active tab (no reply body)
  *   ADD_WORD         -> SETTINGS_RESULT (persisted to personalDictionary)
- *   IGNORE_ISSUE     -> no reply body   (ruleId + original text remembered in memory)
+ *   IGNORE_ISSUE     -> remembered in memory, then forwarded like the above so the page re-checks
  *   EDITOR_TEXT      -> no reply body   (mirrored to all local extension pages)
  *   GET_ANALYTICS    -> ANALYTICS_RESULT (persisted word log summary)
  *   AI_STATUS        -> { connected: false, label: 'AI not connected' }
@@ -180,9 +180,8 @@ interface TabScope {
   ignored: IgnoredIssue[];
   /** Issues from the tab's latest check, used to capture IGNORE_ISSUE's text. */
   lastCheckIssues: readonly Issue[];
-  /** Analytics dedupe: the tab's last counted text and its word count. */
-  lastRecordedText?: string;
-  lastRecordedWords: number;
+  /** Analytics dedupe: the latest version of each text counted, newest first. */
+  counted: { text: string; words: number }[];
   /**
    * Independent checks are keyed by requestId so a side-panel check can never
    * cancel the content script's check (and answer it with a spurious empty
@@ -190,6 +189,20 @@ interface TabScope {
    * number. Each request owns its own debounce timer and resolution.
    */
   pending: Map<string, PendingCheck>;
+}
+
+/** Texts per tab whose word counts are remembered, for pages with several fields. */
+const MAX_COUNTED_TEXTS = 10;
+
+/** True when at least half of the shorter text survives at the start and end of the other. */
+export function isSameDocument(a: string, b: string): boolean {
+  const shorter = Math.min(a.length, b.length);
+  if (shorter === 0) return false;
+  let start = 0;
+  while (start < shorter && a[start] === b[start]) start += 1;
+  let end = 0;
+  while (end < shorter - start && a[a.length - 1 - end] === b[b.length - 1 - end]) end += 1;
+  return (start + end) * 2 >= shorter;
 }
 
 /** Scope for senders without a tab before any editor has been seen. */
@@ -341,6 +354,13 @@ export function mergeGoals(raw: unknown, base: WritingGoals = { ...DEFAULT_GOALS
   };
 }
 
+/**
+ * Rules that cover a whole word list. "Ignore everywhere" on one of their issues
+ * means that word, which goes to the dictionary; switching the rule off would
+ * stop all spell checking. Older versions did, so it is also dropped when read.
+ */
+const WORD_RULES: ReadonlySet<string> = new Set(['spelling']);
+
 /** Merge persisted data over defaults, ignoring unknown or malformed keys. */
 export function mergeSettings(raw: unknown): Settings {
   if (!isRecord(raw)) return { ...DEFAULT_SETTINGS, personalDictionary: [] };
@@ -362,7 +382,9 @@ export function mergeSettings(raw: unknown): Settings {
       result.goals = mergeGoals(value);
     } else if (key === 'ignoredRules') {
       if (Array.isArray(value)) {
-        result.ignoredRules = value.filter((rule): rule is string => typeof rule === 'string');
+        result.ignoredRules = value.filter(
+          (rule): rule is string => typeof rule === 'string' && !WORD_RULES.has(rule),
+        );
       }
     } else if (typeof value === 'boolean') {
       switch (key) {
@@ -453,7 +475,7 @@ export function createBackground(options: BackgroundOptions): BackgroundControll
     const key = resolveTabKey(sender);
     let scope = scopes.get(key);
     if (!scope) {
-      scope = { ignored: [], lastCheckIssues: [], lastRecordedWords: 0, pending: new Map() };
+      scope = { ignored: [], lastCheckIssues: [], counted: [], pending: new Map() };
       scopes.set(key, scope);
     }
     return scope;
@@ -498,21 +520,22 @@ export function createBackground(options: BackgroundOptions): BackgroundControll
   /**
    * Count only newly typed words, de-duplicating CHECK/INSIGHTS calls for the
    * same text. Dedupe state stays in memory; the persisted word log keeps only
-   * the accumulated totals. Three cases:
-   *  - identical text             -> skip (one string is counted once)
-   *  - text grew from the previous -> record the positive delta
-   *  - replaced/shorter text       -> record the full count (new document)
+   * the accumulated totals. A text that is mostly the same as one counted before
+   * is a new version of it and adds only the words it gained; deleting or fixing
+   * words adds nothing. Anything else is a new document and counts in full.
    */
   async function recordFromText(text: string, tab: TabScope): Promise<void> {
     const value = typeof text === 'string' ? text : '';
-    if (value === tab.lastRecordedText) return;
+    if (!value.trim() || value === tab.counted[0]?.text) return;
 
     const words = textStats(value).words;
-    const grew = tab.lastRecordedText !== undefined && words > tab.lastRecordedWords;
-    const delta = grew ? words - tab.lastRecordedWords : words;
+    const earlier = tab.counted.find((version) => isSameDocument(version.text, value));
+    const delta = words - (earlier?.words ?? 0);
 
-    tab.lastRecordedText = value;
-    tab.lastRecordedWords = words;
+    tab.counted = [{ text: value, words }, ...tab.counted.filter((v) => v !== earlier)].slice(
+      0,
+      MAX_COUNTED_TEXTS,
+    );
     if (delta <= 0) return;
 
     try {
@@ -546,6 +569,10 @@ export function createBackground(options: BackgroundOptions): BackgroundControll
       return [];
     }
   }
+
+  /** An extension page opened in a tab cannot host the content script; use the editor it mirrors. */
+  const editorTabFor = (sender?: MessageSenderLike): number | undefined =>
+    sender?.url?.startsWith('chrome-extension://') ? lastEditorTabId : sender?.tab?.id;
 
   /**
    * Forward a message to a specific tab's content script over local chrome.tabs.
@@ -697,19 +724,14 @@ export function createBackground(options: BackgroundOptions): BackgroundControll
       case 'APPLY_REPLACEMENT':
       case 'UNDO_REPLACEMENT':
       case 'REPLACE_DOCUMENT':
-        // An extension page opened in a tab has its own sender.tab, which
-        // cannot host the content script. Use the mirrored editor's tab.
-        await forwardToActiveTab(
-          message,
-          sender?.url?.startsWith('chrome-extension://') ? lastEditorTabId : sender?.tab?.id,
-        );
+        await forwardToActiveTab(message, editorTabFor(sender));
         return undefined;
 
       case 'IGNORE_RULE': {
         // Rule-wide suppression is persisted with the other settings so it
         // survives a worker restart, unlike the offset-based in-memory ignores.
         const ruleId = typeof message.ruleId === 'string' ? message.ruleId.trim() : '';
-        if (ruleId) {
+        if (ruleId && !WORD_RULES.has(ruleId)) {
           const current = await getSettings();
           const suppressed = current.ignoredRules ?? [];
           if (!suppressed.includes(ruleId)) {
@@ -753,6 +775,8 @@ export function createBackground(options: BackgroundOptions): BackgroundControll
             : item.ruleId === entry.ruleId && item.start === entry.start && item.end === entry.end,
         );
         if (!duplicate) ignored.push(entry);
+        // The page still shows the issue until it checks the text again.
+        await forwardToActiveTab(message, editorTabFor(sender));
         return undefined;
       }
 

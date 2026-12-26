@@ -115,7 +115,8 @@ export function createSettingsStore(
 
   async function removeWord(word: string): Promise<Settings> {
     const normalized = normalizeWord(word);
-    const next = settings.personalDictionary.filter((entry) => entry !== normalized);
+    // Words added from a suggestion keep the capitals they were written with.
+    const next = settings.personalDictionary.filter((entry) => normalizeWord(entry) !== normalized);
     if (normalized === '' || next.length === settings.personalDictionary.length) {
       return getSettings();
     }
