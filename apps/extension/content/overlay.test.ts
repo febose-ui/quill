@@ -100,6 +100,78 @@ describe('underline overlay', () => {
     expect(document.body.contains(document.querySelector('[aria-hidden="true"]'))).toBe(false);
   });
 
+  it('measures a long textarea in one layout, however many issues it has', () => {
+    const textarea = document.createElement('textarea');
+    textarea.value = 'hello '.repeat(200);
+    document.body.appendChild(textarea);
+    const issues = Array.from({ length: 200 }, (_, i) =>
+      makeIssue({ start: i * 6, end: i * 6 + 5 }),
+    );
+    const mirrors = vi.spyOn(document.documentElement, 'appendChild');
+
+    renderPlan(textarea, buildDecorationPlan(textarea.value, issues));
+
+    expect(getOverlay(textarea)?.querySelectorAll('[data-quill-underline]')).toHaveLength(200);
+    // One to place the first word, one for all of them.
+    expect(mirrors.mock.calls.length).toBeLessThanOrEqual(3);
+    mirrors.mockRestore();
+  });
+
+  it('reads a long rich editor once, however many issues it has', () => {
+    const editor = document.createElement('div');
+    editor.setAttribute('contenteditable', 'true');
+    editor.innerHTML = '<p>hello</p>'.repeat(200);
+    document.body.appendChild(editor);
+    const text = Array(200).fill('hello').join('\n');
+    const issues = Array.from({ length: 200 }, (_, i) =>
+      makeIssue({ start: i * 6, end: i * 6 + 5 }),
+    );
+    let reads = 0;
+    Object.defineProperty(editor.firstChild?.firstChild, 'data', {
+      get: () => {
+        reads += 1;
+        return 'hello';
+      },
+    });
+
+    renderPlan(editor, buildDecorationPlan(text, issues));
+
+    expect(getOverlay(editor)?.querySelectorAll('[data-quill-underline]')).toHaveLength(200);
+    expect(reads).toBeGreaterThan(0);
+    expect(reads).toBeLessThan(20);
+  });
+
+  it('underlines overlapping issues in a textarea, each over its own words', () => {
+    const textarea = document.createElement('textarea');
+    textarea.value = 'hello world again';
+    document.body.appendChild(textarea);
+    const marked: string[] = [];
+    Object.defineProperty(Element.prototype, 'getClientRects', {
+      configurable: true,
+      writable: true,
+      value(this: Element) {
+        marked.push(this.textContent ?? '');
+        return fakeRectList([fakeRect(110, 205, (this.textContent ?? '').length, 14)]);
+      },
+    });
+
+    renderPlan(
+      textarea,
+      buildDecorationPlan(textarea.value, [
+        makeIssue({ start: 0, end: 11 }),
+        makeIssue({ start: 6, end: 17, ruleId: 'other' }),
+        makeIssue({ start: 12, end: 17 }),
+      ]),
+    );
+
+    const widths = Array.from(
+      getOverlay(textarea)?.querySelectorAll<HTMLElement>('[data-quill-underline]') ?? [],
+      (el) => el.style.width,
+    );
+    expect(widths).toEqual(['11px', '11px', '5px']);
+    expect(marked).toContain('world again');
+  });
+
   it('offsets textarea underline rects by the field scroll position', () => {
     const textarea = document.createElement('textarea');
     textarea.value = 'hello world';

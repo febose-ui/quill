@@ -138,6 +138,12 @@ Offline style rules no longer flag ordinary uses such as "what kind of dog",
   used to re-read the whole text.
 - A list's bullets are no longer called dashes, and "never ever" is left alone.
 
+- Offline extension in long documents: all underlines are now measured in one
+  pass. Before, each one laid out or re-read the whole text, so a 10,000-word
+  rich editor with 627 underlines froze for about 0.8 s after each keystroke.
+  In Chromium it now has no long tasks while typing, and first underlines went
+  from 1.2 s to 0.4 s (textarea 2.0 s to 0.3 s).
+
 ## 2026-11-20 — bug hunt: synonyms flake root-caused; suites green
 
 Baseline gate on a clean tree (main `cf3f802`): `pnpm check` **77 files /

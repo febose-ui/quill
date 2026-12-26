@@ -116,34 +116,33 @@ function toLocalRect(client: DOMRectReadOnly, fieldRect: DOMRect, scrollX = 0, s
   };
 }
 
-/** Measure an issue inside a contenteditable using a DOM Range. */
-function measureContentEditable(field: HTMLElement, range: DecorationRange): Rect[] {
-  const content = readDomText(field);
-  const start = textPointAt(content, range.start);
-  const end = textPointAt(content, range.end);
-  if (!start || !end) return [];
-
-  const domRange = document.createRange();
-  try {
-    domRange.setStart(start.node, start.offset);
-    domRange.setEnd(end.node, end.offset);
-  } catch {
-    return [];
-  }
-
-  const clientRects = domRange.getClientRects();
-  const fieldRect = field.getBoundingClientRect();
-  const out: Rect[] = [];
-  for (let i = 0; i < clientRects.length; i += 1) {
-    const client = clientRects[i];
-    if (!client || (client.width === 0 && client.height === 0)) continue;
-    out.push(toLocalRect(client, fieldRect));
-  }
-  return out;
+function hasSize(rect: DOMRectReadOnly): boolean {
+  return rect.width !== 0 || rect.height !== 0;
 }
 
-/** Measure an issue inside a <textarea> using a hidden mirror element. */
-function measureTextarea(field: HTMLTextAreaElement, range: DecorationRange): Rect[] {
+/** Measure issues inside a contenteditable, reading its text once for all of them. */
+function measureContentEditable(field: HTMLElement, ranges: DecorationRange[]): Rect[][] {
+  const content = readDomText(field);
+  const fieldRect = field.getBoundingClientRect();
+  return ranges.map((range) => {
+    const start = textPointAt(content, range.start);
+    const end = textPointAt(content, range.end);
+    if (!start || !end) return [];
+    const domRange = document.createRange();
+    try {
+      domRange.setStart(start.node, start.offset);
+      domRange.setEnd(end.node, end.offset);
+    } catch {
+      return [];
+    }
+    return Array.from(domRange.getClientRects())
+      .filter(hasSize)
+      .map((rect) => toLocalRect(rect, fieldRect));
+  });
+}
+
+/** Measure issues inside a <textarea> using one hidden mirror element for all of them. */
+function measureTextarea(field: HTMLTextAreaElement, ranges: DecorationRange[]): Rect[][] {
   const value = field.value;
   const computed = window.getComputedStyle(field);
   const fieldRect = field.getBoundingClientRect();
@@ -187,15 +186,26 @@ function measureTextarea(field: HTMLTextAreaElement, range: DecorationRange): Re
   mirror.style.overflowWrap = 'break-word';
   mirror.style.tabSize = computed.tabSize;
 
-  const mark = document.createElement('span');
-  mark.textContent = value.slice(range.start, range.end) || '\u200b';
-  mirror.appendChild(document.createTextNode(value.slice(0, range.start)));
-  mirror.appendChild(mark);
-  mirror.appendChild(document.createTextNode(value.slice(range.end)));
+  // Marks cannot overlap, so a range that starts inside the one before it is
+  // left for another mirror.
+  const marks = new Map<DecorationRange, HTMLElement>();
+  const overlapping: DecorationRange[] = [];
+  let end = 0;
+  for (const range of ranges) {
+    if (range.start < end) {
+      overlapping.push(range);
+      continue;
+    }
+    const mark = document.createElement('span');
+    mark.textContent = value.slice(range.start, range.end) || '\u200b';
+    mirror.append(value.slice(end, range.start), mark);
+    marks.set(range, mark);
+    end = range.end;
+  }
+  mirror.append(value.slice(end));
 
   // Not in <body>, which may be positioned and would shift the mirror.
   document.documentElement.appendChild(mirror);
-  const clientRects = mark.getClientRects();
   // The mirror renders the *whole* value from its top, but a scrolled textarea
   // shows only a slice of that layout. Shift the measured rect by the field's
   // internal scroll so underlines follow the visible text. (contenteditable
@@ -205,25 +215,36 @@ function measureTextarea(field: HTMLTextAreaElement, range: DecorationRange): Re
   // The mirror is laid out unscaled; the field may be zoomed or transformed.
   const scaleX = field.offsetWidth ? fieldRect.width / field.offsetWidth : 1;
   const scaleY = field.offsetHeight ? fieldRect.height / field.offsetHeight : 1;
-  const out: Rect[] = [];
-  for (let i = 0; i < clientRects.length; i += 1) {
-    const client = clientRects[i];
-    if (!client || (client.width === 0 && client.height === 0)) continue;
-    const local = toLocalRect(client, fieldRect, scrollX, scrollY);
-    out.push({
-      left: local.left * scaleX,
-      top: local.top * scaleY,
-      width: local.width * scaleX,
-      height: local.height * scaleY,
-    });
+  const rects = new Map<DecorationRange, Rect[]>();
+  for (const [range, mark] of marks) {
+    const drawn = Array.from(mark.getClientRects()).filter(hasSize);
+    rects.set(
+      range,
+      drawn.map((client) => {
+        const local = toLocalRect(client, fieldRect, scrollX, scrollY);
+        return {
+          left: local.left * scaleX,
+          top: local.top * scaleY,
+          width: local.width * scaleX,
+          height: local.height * scaleY,
+        };
+      }),
+    );
   }
   mirror.remove();
-  return out;
+  if (overlapping.length > 0) {
+    measureTextarea(field, overlapping).forEach((found, i) => {
+      rects.set(overlapping[i] as DecorationRange, found);
+    });
+  }
+  return ranges.map((range) => rects.get(range) ?? []);
 }
 
-function measureDecorationRects(field: HTMLElement, range: DecorationRange): Rect[] {
-  if (field instanceof HTMLTextAreaElement) return measureTextarea(field, range);
-  return measureContentEditable(field, range);
+/** The rects of each decoration, in the field's own coordinates. */
+function measureDecorations(field: HTMLElement, decorations: Decoration[]): Rect[][] {
+  const ranges = decorations.map((decoration) => decoration.range);
+  if (field instanceof HTMLTextAreaElement) return measureTextarea(field, ranges);
+  return measureContentEditable(field, ranges);
 }
 
 /** Everything a drawing depends on, as text: where the field is, how it looks and where its first underlined word is. */
@@ -232,8 +253,7 @@ function layoutKey(field: HTMLElement, plan: DecorationPlan): string {
   if (!shown) return 'hidden';
   const rect = field.getBoundingClientRect();
   const style = getComputedStyle(field);
-  const first = plan.decorations[0];
-  const word = first ? measureDecorationRects(field, first.range) : [];
+  const word = measureDecorations(field, plan.decorations.slice(0, 1)).flat();
   return JSON.stringify([
     [rect.left + window.scrollX, rect.top + window.scrollY, rect.width, rect.height],
     clippedEdges(field),
@@ -264,11 +284,11 @@ export function renderPlan(field: HTMLElement, plan: DecorationPlan): void {
   layoutByField.set(field, layoutKey(field, plan));
   if (overlay.style.display === 'none') return;
 
-  for (const decoration of plan.decorations) {
-    for (const rect of measureDecorationRects(field, decoration.range)) {
-      overlay.appendChild(createUnderline(decoration, rect));
-    }
-  }
+  const measured = measureDecorations(field, plan.decorations);
+  const underlines = plan.decorations.flatMap((decoration, i) =>
+    (measured[i] ?? []).map((rect) => createUnderline(decoration, rect)),
+  );
+  overlay.append(...underlines);
 }
 
 /** Remove one field's overlay and forget its stored plan. */
