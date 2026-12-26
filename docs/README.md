@@ -40,6 +40,14 @@ Depending on the lane and configuration, Quill can check:
 - [Privacy](PRIVACY.md) — what Quill does (and does not do) with your data.
 - [Specification](SPEC.md) — the historical offline-product specification.
 - [Task board](TASKS.md) — the build plan and file ownership.
+- [Status: extension](STATUS-extension.md) — what works in the extensions and
+  how it was checked, newest first.
+- [Status: engine](STATUS-engine.md) — engine accuracy, speed and fixes.
+- [Verification of the bug sweep](VERIFY-BUGFIXES.md) — each finding and its
+  repro.
+- [Final report](FINAL_REPORT.md) — the close-out report for the build.
+- [Engine evals](engine/EVALS.md) and [tuning guide](../packages/engine/evals/tuning/README.md) — how accuracy is measured.
+- [Third-party notices](THIRD_PARTY.md) — bundled components and licences.
 - [Engine README](../packages/engine/README.md) — local engine setup and
   service management.
 

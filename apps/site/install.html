@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="Install Quill, the free, private, open-source, offline, rule-based writing assistant. No telemetry, no network."
+      content="Install Quill: an offline, private, open-source writing assistant with no telemetry, or the engine-backed lane with a local engine."
     />
     <title>Install Quill</title>
     <link rel="stylesheet" href="styles.css" />
@@ -23,19 +23,19 @@
       <main>
         <h1>Install Quill</h1>
         <p class="tagline">
-          Quill is free, private, and open-source. It is local-only: there is no telemetry and no
-          network access at runtime, and every check is rule-based. An AI slot coming later may host
-          an optional provider; until then AI features show "AI not connected".
+          Quill is free, private, and open-source. The offline extension is local-only and
+          rule-based, with no network and no telemetry. The engine-backed extension adds a local
+          engine on your own machine, with optional AI through a proxy you configure.
         </p>
 
-        <h2>Browser extension (Chrome / Brave)</h2>
-        <ol>
-          <li>Build the extension from the repository root:</li>
-        </ol>
-        <pre><code>pnpm install --offline
+        <h2>Offline extension (Chrome / Brave)</h2>
+        <p>No engine, no proxy, nothing to configure.</p>
+        <pre><code>git clone https://github.com/febose-ui/quill.git ~/quill
+cd ~/quill
+pnpm install
 pnpm check
 pnpm --filter @quill/extension build</code></pre>
-        <ol start="2">
+        <ol>
           <li>Open <code>chrome://extensions</code> and enable Developer mode.</li>
           <li>
             Choose <strong>Load unpacked</strong> and select <code>apps/extension/dist</code>.
@@ -50,34 +50,56 @@ pnpm --filter @quill/extension build</code></pre>
           </li>
         </ol>
 
+        <h2>Engine-backed extension (Chrome / Brave)</h2>
+        <p>
+          Needs Node.js 22 or newer and Java 17 or newer. LanguageTool is downloaded once, during
+          setup.
+        </p>
+        <pre><code>cd ~/quill
+pnpm --filter engine run setup
+pnpm --filter engine build
+pnpm --filter engine start
+cd packages/extension
+npm ci
+npm run build</code></pre>
+        <ol>
+          <li>
+            Check <code>curl -s http://127.0.0.1:8730/health</code>. It should report
+            <code>"ok":true,"rules":true</code>; <code>"ai":false</code> is expected without a model
+            proxy.
+          </li>
+          <li>Load <code>packages/extension/dist</code> as an unpacked extension, the same way.</li>
+          <li>
+            To use AI, set <code>QUILL_PROXY_BASE_URL</code> and <code>QUILL_PROXY_API_KEY</code> to
+            your own OpenAI-compatible proxy before starting the engine.
+          </li>
+        </ol>
+
         <h2>macOS menu-bar app</h2>
         <p>
-          The desktop app is a Tauri shell with a Swift accessibility helper. Press
-          <code>Cmd+Shift+.</code> to check the current selection.
+          The desktop app is a Tauri shell with a Swift accessibility helper. It uses the offline
+          core. Press <code>Cmd+Shift+.</code> to check the current selection.
         </p>
-        <pre><code>pnpm --filter @quill/mac build</code></pre>
+        <pre><code>node apps/mac/webview/build.mjs
+cd apps/mac/shell/src-tauri
+cargo build --release</code></pre>
         <p>
           Grant Accessibility permission in System Settings → Privacy &amp; Security → Accessibility
           so the helper can read and replace selected text.
         </p>
 
-        <h2>Offline by design</h2>
+        <h2>Yours to check</h2>
         <p>
-          Quill is local-only. The extension declares no host permissions and ships no remote fonts
-          or scripts. There is no telemetry of any kind, and there is no network component to
-          install. Checks are rule-based and dictionaries are bundled, so Quill works without a
-          connection.
-        </p>
-        <p class="note">
-          There are no AI models or API calls. The AI slot coming later is a single inert seam; all
-          AI features read "AI not connected" today.
+          Both lanes are open-source under the MIT License. The offline lane ships no network
+          component, and the engine-backed lane reaches only your local engine and Google Docs
+          unless you connect a model proxy.
         </p>
       </main>
 
       <footer class="site">
         <p>
-          Quill is free, private, open-source, local-only software. No telemetry. No network.
-          Rule-based checks, with an AI slot coming later.
+          Quill is free, private, open-source software under the MIT License. Offline lane: no
+          network. Both lanes: no telemetry, rule-based checks on your device.
         </p>
       </footer>
     </div>

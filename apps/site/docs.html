@@ -3,40 +3,72 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Quill source documentation: what Quill is and where the code lives."
+    />
     <title>Quill — Source documentation</title>
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
-    <header><h1>Quill source documentation</h1></header>
-    <main>
-      <section>
+    <div class="wrap">
+      <header class="site">
+        <a class="brand" href="index.html">Quill</a>
+        <nav aria-label="Main navigation">
+          <a href="index.html">Home</a>
+          <a href="install.html">Install</a>
+          <a href="privacy.html">Privacy</a>
+        </nav>
+      </header>
+
+      <main>
+        <h1>Quill source documentation</h1>
+
         <h2>What Quill is</h2>
         <p>
-          Quill is a free, private, open-source writing assistant. It is local-only, offline and
-          rule-based: spelling, grammar, style and readability all run on your device with no
-          telemetry and no network calls. AI features are not enabled; the interface shows "AI not
-          connected" until a provider is added.
+          Quill is a free, private, open-source writing assistant. It has two browser-extension
+          lanes. The offline lane checks spelling, grammar, style and readability on your device
+          with bundled dictionaries and rules, and makes no network calls. The engine-backed lane
+          uses a local engine on your own computer for LanguageTool checks, statistics, rewrites and
+          more, with optional AI through a model proxy you configure.
         </p>
-      </section>
-      <section>
+
         <h2>Guides</h2>
         <ul>
           <li><a href="./install.html">Installation guide</a></li>
           <li><a href="./privacy.html">Privacy policy</a></li>
-          <li><a href="./index.html">Back to the home page</a></li>
+          <li><a href="./index.html">Home</a></li>
         </ul>
-      </section>
-      <section>
+
         <h2>Repository layout</h2>
         <ul>
-          <li><code>packages/core</code> — the offline checking engine</li>
-          <li><code>apps/extension</code> — the Chrome Manifest V3 extension</li>
+          <li><code>packages/core</code> — the offline checking core</li>
+          <li><code>apps/extension</code> — the offline Chrome extension</li>
+          <li><code>packages/extension</code> — the engine-backed Chrome extension</li>
+          <li><code>packages/engine</code> — the local HTTP engine and LanguageTool setup</li>
           <li><code>apps/mac</code> — the macOS menu-bar app</li>
+          <li><code>apps/site</code> — these pages</li>
+        </ul>
+
+        <h2>In the repository</h2>
+        <ul>
+          <li><code>docs/DEVBOX.md</code> — fresh-machine setup and verification commands</li>
+          <li><code>docs/PRIVACY.md</code> — the full privacy policy</li>
+          <li><code>docs/CONTRACT.md</code> — the engine's HTTP API</li>
           <li>
-            <code>docs/SPEC.md</code> and <code>docs/TASKS.md</code> — specification and task board
+            <code>docs/STATUS-extension.md</code> and <code>docs/STATUS-engine.md</code> — what
+            works and how it was checked
+          </li>
+          <li>
+            <code>docs/SPEC.md</code> and <code>docs/TASKS.md</code> — the original specification
+            and task board
           </li>
         </ul>
-      </section>
-    </main>
+      </main>
+
+      <footer class="site">
+        <p>Quill is free, private, open-source software under the MIT License.</p>
+      </footer>
+    </div>
   </body>
 </html>

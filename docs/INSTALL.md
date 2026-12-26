@@ -125,7 +125,7 @@ macOS.
   LanguageTool runs locally. Optional AI features use the model proxy you
   configure, so review that proxy's privacy behavior before enabling them.
 
-See [Privacy](PRIVACY.md) for the offline-product privacy statement,
+See [Privacy](PRIVACY.md) for what each lane stores and sends,
 [DEVBOX.md](DEVBOX.md) for fresh-machine setup, and
 [../packages/engine/README.md](../packages/engine/README.md) for engine service
 management.

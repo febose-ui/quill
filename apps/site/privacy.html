@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="Quill is free, private, open-source, local-only software with no telemetry and no network access."
+      content="Quill's privacy policy: an offline, local-only lane with no network, and a local engine lane with no telemetry and optional AI you configure."
     />
     <title>Privacy — Quill</title>
     <link rel="stylesheet" href="styles.css" />
@@ -23,47 +23,69 @@
       <main>
         <h1>Privacy</h1>
         <p class="tagline">
-          Quill is free, private, and open-source. Privacy is a property of the architecture, not a
-          setting: Quill is local-only.
+          Quill is free, private, and open-source. Privacy starts with the architecture: the offline
+          lane is local-only, and the engine-backed lane keeps checking on your own machine.
         </p>
 
         <h2>The short version</h2>
         <ul class="claims">
-          <li><strong>No telemetry</strong> — no analytics, usage stats, or crash reports.</li>
-          <li><strong>No network</strong> — no runtime calls to any server or service.</li>
           <li>
-            <strong>Rule-based</strong> — checks come from local rules and bundled dictionaries.
+            <strong>Offline lane: no network.</strong> Rule-based checks only, with nothing to send.
           </li>
-          <li><strong>Local-only</strong> — your text never leaves your device.</li>
+          <li>
+            <strong>Engine lane: local-only too.</strong> Rules and LanguageTool run in a local
+            engine on your own computer.
+          </li>
+          <li>
+            <strong>No telemetry</strong> in either lane: no analytics, usage reports or crash
+            reports.
+          </li>
+          <li>
+            <strong>AI only if you connect it.</strong> Off until you configure a model proxy.
+          </li>
         </ul>
 
-        <h2>No AI models</h2>
+        <h2>Two lanes</h2>
+        <ul>
+          <li>
+            The <strong>offline extension</strong> (and the macOS app) checks in the browser or app
+            itself and declares no host permissions.
+          </li>
+          <li>
+            The <strong>engine-backed extension</strong> talks to the Quill engine at
+            <code>127.0.0.1</code>, which you start yourself. It reaches Google Docs only to read
+            the document you have open there.
+          </li>
+        </ul>
+
+        <h2>AI is optional</h2>
         <p>
-          Quill does not call any AI or language model, local or remote. An AI slot coming later may
-          host an optional provider; until then AI features are not connected and the UI shows "AI
-          not connected".
+          Without a configured model proxy the engine reports <code>ai: false</code>. If you
+          configure one, features such as AI suggestions, rewrites, replies and explanations send
+          the relevant text to that proxy. What the proxy does with it is up to how you set it up.
         </p>
 
         <h2>What Quill stores</h2>
         <p>
-          Only preferences you choose (locale and enabled check categories) and your personal
-          dictionary. In the browser these live in
-          <code>chrome.storage</code>; in the macOS app they live in local application storage. None
-          of it is uploaded or shared with third parties.
+          Your settings and personal dictionary in <code>chrome.storage</code> (or the app's local
+          storage). The engine keeps statistics counts, paragraph hashes for counting words once,
+          and the suggestions you dismissed so it stops showing them. Originality scans store
+          fingerprints of your own scanned documents, and only when you run a scan. Engine logs
+          never include your text.
         </p>
 
         <h2>What Quill does not do</h2>
         <p>
-          It does not transmit your text, phone home, check for updates over the network, use
-          cookies or trackers, or request broad host permissions. It is free and open-source under
-          the MIT License so you can audit the source and build it yourself.
+          No telemetry. No account. No tracking, cookies or advertising, and no server run by this
+          project. It is open-source under the MIT License, so you can audit these claims in the
+          source.
         </p>
       </main>
 
       <footer class="site">
         <p>
-          Quill is free, private, open-source, local-only software. No telemetry. No network.
-          Rule-based, with an AI slot coming later.
+          Quill is free, private, open-source software under the MIT License. Offline lane: no
+          network. Both lanes: no telemetry, rule-based checks on your device.
         </p>
       </footer>
     </div>

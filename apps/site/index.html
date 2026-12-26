@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="Quill is a free, private, open-source, offline, rule-based writing assistant. No telemetry, no network."
+      content="Quill is a free, private, open-source writing assistant. An offline lane with no network, and a local engine lane with optional AI you configure."
     />
-    <title>Quill — a free, private, offline writing assistant</title>
+    <title>Quill — a free, private, open-source writing assistant</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
@@ -24,59 +24,68 @@
         <h1>A writing assistant that stays on your device</h1>
         <p class="tagline">
           Quill is <strong>free</strong>, <strong>private</strong>, and
-          <strong>open-source</strong> — an offline alternative to Grammarly Premium built entirely
-          from local, deterministic checks.
+          <strong>open-source</strong> — an alternative to Grammarly built from local checks.
         </p>
 
         <p>
-          Quill is <strong>local-only</strong>: there is <strong>no telemetry</strong> and
-          <strong>no network</strong> access at runtime. Every check is <strong>rule-based</strong>,
-          using bundled offline dictionaries and local grammar, style, and readability rules.
+          There are two lanes. The <strong>offline</strong> lane is <strong>local-only</strong>:
+          <strong>rule-based</strong> checks with bundled dictionaries,
+          <strong>no network</strong> calls at all, and <strong>no telemetry</strong>. The
+          <strong>engine-backed</strong> lane adds a small engine that runs on your own computer,
+          with local LanguageTool checks, rewriting, stats and more, and no telemetry either.
         </p>
 
         <p>
           <a class="button" href="install.html">Install Quill</a>
-          <a class="button" href="./docs.html">View source docs</a>
+          <a class="button" href="./docs.html">Source documentation</a>
         </p>
 
         <h2>Why Quill</h2>
         <ul class="claims">
           <li><strong>Free</strong> — no subscription, account, or paywall.</li>
-          <li><strong>Private</strong> — your writing never leaves your device.</li>
-          <li><strong>Open-source</strong> — MIT licensed and fully auditable.</li>
-          <li><strong>Local-only</strong> — all checks run on your own machine.</li>
-          <li><strong>No telemetry</strong> — no analytics or crash reporting.</li>
-          <li><strong>No network</strong> — no remote services, fonts, or scripts.</li>
-          <li><strong>Rule-based</strong> — deterministic checks, not a model.</li>
           <li>
-            <strong>AI slot coming later</strong> — a provider seam exists for a future optional
-            feature; today AI features show "AI not connected".
+            <strong>Private</strong> — your writing stays on your device; there is no server to send
+            it to.
+          </li>
+          <li><strong>Open-source</strong> — MIT licensed and fully auditable.</li>
+          <li>
+            <strong>Offline lane: local-only</strong> — rule-based, with no network at runtime.
+          </li>
+          <li>
+            <strong>Engine lane: local engine</strong> — rules and LanguageTool run at 127.0.0.1.
+          </li>
+          <li><strong>No telemetry</strong> — no analytics or crash reporting.</li>
+          <li>
+            <strong>AI is optional</strong> — off until you connect your own local model proxy.
           </li>
         </ul>
 
         <h2>What it checks</h2>
         <p>
           Spelling with bundled Hunspell dictionaries (en-GB and en-US), grammar and style rules,
-          and readability scores (Flesch Reading Ease and Flesch–Kincaid grade). All of it runs
-          offline, on your device.
+          and readability scores (Flesch Reading Ease and Flesch–Kincaid grade). The engine lane
+          adds LanguageTool, writing statistics, goals, rewrite and reply, citations, originality
+          against your own scanned documents, and an AI-written signal with a clear disclaimer.
         </p>
 
-        <h2>Available everywhere you write</h2>
+        <h2>Where it works</h2>
         <p>
-          Quill is a Chrome / Brave Manifest V3 extension with no host permissions, and a macOS
-          menu-bar app with a Cmd+Shift+. shortcut.
+          A Chrome / Brave Manifest V3 extension — in ordinary text boxes, and in Gmail and Google
+          Docs — and a macOS menu-bar app with a Cmd+Shift+. shortcut. The offline extension asks
+          for no host permissions. The engine-backed extension reaches only your local engine and
+          Google Docs.
         </p>
 
         <p class="note">
-          Quill makes no AI or API calls. The single AI slot coming later is inert in this release;
-          any AI feature currently shows "AI not connected".
+          AI features, when you configure a proxy, send text only to that proxy. Without one, the
+          engine reports that AI is off and checks with rules and LanguageTool alone.
         </p>
       </main>
 
       <footer class="site">
         <p>
-          Quill is free, private, open-source, local-only software, released under the MIT License.
-          No telemetry. No network. Rule-based by design.
+          Quill is free, private, open-source software under the MIT License. Offline lane: no
+          network. Both lanes: no telemetry, local checks on your device.
         </p>
       </footer>
     </div>

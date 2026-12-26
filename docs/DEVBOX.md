@@ -109,7 +109,25 @@ npm run build
 ```
 
 The full `packages/extension` Playwright suite is `npm test`; it is much
-heavier than the smoke verification above.
+heavier than the smoke verification above. It needs Playwright's Chromium
+(`npx playwright install --with-deps chromium` in `packages/extension`) and a
+running engine:
+
+```sh
+cd ~/quill/packages/extension
+npx playwright test --workers=2                 # against the mock engine
+QUILL_ENGINE=real npx playwright test --workers=2   # against the running engine
+```
+
+The offline extension's own browser specs need its build:
+
+```sh
+npx playwright test offline --workers=2
+```
+
+The two headless smokes run the built extensions in Chromium; point
+`QUILL_BROWSER` at a Chromium or Chrome binary (on Linux the Playwright one
+works) before `./verify-headless.sh`.
 
 ## Update an existing dev-box checkout
 
