@@ -26,6 +26,15 @@ describe("whole-document consistency", () => {
     expect(sugs.find((s) => s.original === "github")?.replacements[0]).toBe("GitHub");
   });
 
+  it.each([
+    "The United States has 50 states.",
+    "The Board met on Friday, and every board member voted.",
+    "The Prime Minister met a minister from France.",
+    "This is IMPORTANT, and I mean important.",
+  ])("leaves a word that is both a title and an ordinary word: %s", (text) => {
+    expect(findNameCapitalizationIssues(text, none)).toEqual([]);
+  });
+
   it("catches a content word repeated across three paragraphs", () => {
     const text = [
       "The architecture review covered the gateway service and its caching layer.",

@@ -365,3 +365,17 @@ it("treats an amount of money as one thing, but not a group of people", () => {
   expect(ignored("Ten pounds is too much.")).toBe(true);
   expect(ignored("Ten dogs is barking.")).toBe(false);
 });
+
+it("hyphenates year on year only before a noun", () => {
+  const ignored = (text: string) =>
+    shouldIgnoreLanguageToolMatch(text, {
+      offset: text.indexOf("year on year"),
+      length: 12,
+      message: "This word is normally spelled with a hyphen.",
+      rule: { id: "EN_COMPOUNDS_YEAR_ON_YEAR", issueType: "misspelling", category: { id: "MISC" } },
+      replacements: [{ value: "year-on-year" }],
+    });
+  expect(ignored("Revenue rose 12% year on year to 4.2m.")).toBe(true);
+  expect(ignored("Sales fell year on year.")).toBe(true);
+  expect(ignored("We saw year on year growth.")).toBe(false);
+});

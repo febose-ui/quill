@@ -75,6 +75,11 @@ Engine suite: 45 files / 480 tests pass.
 - Everyday sentences: "ten pounds is too much", "2 tbsp", "1 tsp" and "25-30
   minutes" are no longer flagged. Engine tests 740; frozen v2 unchanged (rules
   98.3/49.6/65.9, rules-lt 90.8/84.6/87.6, 0 errors).
+- "Rose 12% year on year" and "lasagne" are no longer flagged; "year on year
+  growth" still is.
+- "Inconsistent capitalisation" flagged any word used both as a title and as an
+  ordinary word ("The Board met ... every board member"). It now needs a form
+  with a capital inside the word, such as "GitHub". Engine tests 745.
 
 ## 2026-11-20 — bug-hunt hardening (huge pastes, LT OOM, observability)
 

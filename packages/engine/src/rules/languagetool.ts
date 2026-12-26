@@ -120,6 +120,7 @@ const BUILTIN_ALLOWED_SPELLING_WORDS = new Set([
   "agentic",
   "ramen",
   "gyoza",
+  "lasagne",
   "tsp",
   "tbsp",
 ]);
@@ -393,6 +394,8 @@ export function shouldIgnoreLanguageToolMatch(text: string, match: LtMatch): boo
   // "2 tbsp" has no plural, and "ten pounds is too much" is one amount.
   if (match.rule?.id === "CD_NN" && /^(?:tbsp|tsp|oz|lb|kg|ml|cm|km|mph)$/.test(original)) return true;
   if (match.rule?.id === "AGREEMENT_SENT_START_2" && /^(?:is|was)$/.test(original) && /\b(?:pounds|dollars|euros|pence|cents|percent) $/i.test(text.slice(0, start))) return true;
+  // "Revenue rose 12% year on year" is an adverb; only "year-on-year growth" takes hyphens.
+  if (match.rule?.id === "EN_COMPOUNDS_YEAR_ON_YEAR" && !/^ (?!(?:to|and|in|from|while|but|as|at|by|for|with|because|since|despite|after)\b)[a-z]/.test(text.slice(end))) return true;
   // "Do he like": "Does" is the whole fix, and "Does he likes" would be wrong.
   if (match.rule?.id === "HE_VERB_AGR" && /(?:^|[.!?]\s+)Do(?:n['’]t)? (?:he|she|it) $/.test(text.slice(0, start))) return true;
   // "I no the answer" means "I know"; "most of people" means "most people". Usage rules say so.

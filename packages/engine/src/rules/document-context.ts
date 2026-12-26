@@ -138,6 +138,9 @@ export function findNameCapitalizationIssues(text: string, dict: Set<string>): S
   const out: Suggestion[] = [];
   for (const forms of byFold.values()) {
     if (forms.size < 2) continue;
+    // "The Board" and "a board member" are both right. Only a capital inside the
+    // word ("GitHub") shows that it is a name with one fixed spelling.
+    if (![...forms.keys()].some((form) => /\p{Ll}\p{Lu}/u.test(form))) continue;
     const capFirst = (form: string) => (/[A-Z]/.test(form) ? 0 : 1);
     const ranked = [...forms.entries()].sort(
       (a, b) =>
