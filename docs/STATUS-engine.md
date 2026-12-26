@@ -111,6 +111,9 @@ Engine suite: 45 files / 480 tests pass.
   "He is honest man"), a wider "good in <subject>" and "suggested me to stay";
   clean controls include "teacher of the year" and "student body". Engine tests 889. Offline checker: US/UK variant spelling goes first ("math" → "maths",
   "organize" → "organise", "jewellery" → "jewelry").
+- "There's five people waiting" and "There is several shops" are corrected to
+  "There are ..."; "There's ten minutes left", "five dollars" and "many a slip"
+  are left alone. Engine tests 895; frozen v2 unchanged.
 
 ## 2026-11-20 — bug-hunt hardening (huge pastes, LT OOM, observability)
 

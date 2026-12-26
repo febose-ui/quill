@@ -58,7 +58,7 @@ export const TUNING_USAGE: V2Item[] = [
   bad('64', 'Are you interested [[on|in]] learning Greek?', 'word_choice'),
   bad('65', 'My brother [[has|is]] 15 years old.', 'word_choice'),
   bad('66', 'I [[have|am]] 30 years old.', 'word_choice'),
-  bad('67', 'There [[is|are]] several shops nearby.', 'grammar_agreement'),
+  bad('67', '[[There is|There are]] several shops nearby.', 'grammar_agreement'),
   bad('68', 'One of my [[teacher|teachers]] lives in Porto.', 'grammar_agreement'),
   bad('69', 'We arrived [[to|at]] the station too early.', 'word_choice'),
   bad('70', 'They arrived [[to|in]] Lisbon at noon.', 'word_choice'),
@@ -207,6 +207,7 @@ export const TUNING_USAGE: V2Item[] = [
   bad('338', 'He is [[honest man|an honest man]].', 'articles'),
   bad('339', 'She is good [[in|at]] English.', 'word_choice'),
   bad('340', 'He [[suggested me to |suggested that I ]]stay.', 'grammar_agreement'),
+  bad('341', "[[There's|There are]] five people waiting.", 'grammar_agreement'),
 ];
 
 export const TUNING_USAGE_CLEAN: V2Item[] = [
@@ -443,4 +444,9 @@ export const TUNING_USAGE_CLEAN: V2Item[] = [
   clean('371', 'My father is an engineer.'),
   clean('372', 'It is a good idea to ask.'),
   clean('373', 'He is a doctor at the hospital.'),
+  clean('374', "There's ten minutes left."),
+  clean('375', "There's five dollars on the table."),
+  clean('376', "There's many a slip between cup and lip."),
+  clean('377', 'There were several books here.'),
+  clean('378', 'Are there many people coming?'),
 ];
