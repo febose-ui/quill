@@ -149,3 +149,27 @@ for (const ed of EDITORS) {
     expect(errors).toEqual([]);
   });
 }
+
+for (const ed of EDITORS) {
+  test(`${ed.name}: typing goes on where the writer was after Fix all and Undo all`, async ({ page, ext, fixture, context }) => {
+    await page.goto(fixture(ed.page));
+    await waitReady(page);
+    await page.locator(await page.evaluate(() => (window as any).__fixture.editor as string)).first().click();
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.type(" Next");
+    const p = await panelPort(page, ext, context);
+    const batch = async () => (await p.lastState())?.undoBatch ?? null;
+    await expect.poll(async () => (await p.lastState())?.suggestions.filter((s: any) => s.category === "correctness").length ?? 0, { timeout: 15_000 }).toBeGreaterThan(1);
+    expect(await p.command({ kind: "fixAll", category: "correctness" })).toMatchObject({ ok: true });
+    await expect.poll(batch).not.toBeNull();
+    await page.waitForTimeout(100);
+    await page.keyboard.type("Q");
+    await expect.poll(() => modelText(page), "after Fix all").toContain("NextQ");
+    await page.keyboard.press("Backspace");
+    await expect.poll(batch).not.toBeNull();
+    expect(await p.command({ kind: "undoFixAll", batchId: (await batch()).id })).toMatchObject({ ok: true });
+    await page.waitForTimeout(100);
+    await page.keyboard.type("Q");
+    await expect.poll(() => modelText(page), "after Undo all").toContain("NextQ");
+  });
+}

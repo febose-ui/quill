@@ -20,3 +20,13 @@ export function invertEdits(edits: readonly BatchEdit[]): BatchEdit[] {
   });
   return out.reverse();
 }
+
+/** Where a caret at `offset` belongs once `edits` (non-overlapping, offsets before any of them) are made. */
+export function movedBy(offset: number, edits: readonly BatchEdit[]): number {
+  let shift = 0;
+  for (const e of edits) {
+    if (e.end <= offset) shift += e.replacement.length - (e.end - e.start);
+    else if (e.start < offset) shift += e.start + e.replacement.length - offset;
+  }
+  return offset + shift;
+}

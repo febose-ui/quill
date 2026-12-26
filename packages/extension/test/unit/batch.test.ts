@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { invertEdits, type BatchEdit } from "../../src/content/inline/batch";
+import { movedBy, invertEdits, type BatchEdit } from "../../src/content/inline/batch";
 
 const apply = (text: string, edits: BatchEdit[]) =>
   edits.reduce((t, e) => {
@@ -29,5 +29,19 @@ describe("invertEdits", () => {
     const after = apply(before, edits);
     expect(after).not.toBe(before);
     expect(apply(after, invertEdits(edits))).toBe(before);
+  });
+});
+
+describe("movedBy", () => {
+  const edits = [
+    { start: 10, end: 13, original: "teh", replacement: "the" },
+    { start: 2, end: 6, original: "alot", replacement: "a lot" },
+  ];
+  it("shifts a caret after a fix, leaves one before it, and moves one inside to its end", () => {
+    expect(movedBy(20, edits)).toBe(21);
+    expect(movedBy(0, edits)).toBe(0);
+    expect(movedBy(2, edits)).toBe(2);
+    expect(movedBy(4, edits)).toBe(7);
+    expect(movedBy(12, edits)).toBe(14);
   });
 });

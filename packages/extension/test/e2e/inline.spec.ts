@@ -760,3 +760,26 @@ test.describe("double-click synonyms", () => {
     await expect(page.locator("#ta")).toHaveValue("The zorblat was odd.");
   });
 });
+
+test("a click on a card that has just begun to close still counts, once", async ({ page, fixture }) => {
+  await page.goto(fixture("basic.html"));
+  await page.click("#ta");
+  await page.keyboard.insertText("I recieve letters.");
+  const ul = page.locator(`${QUILL} .q-ul[data-original="recieve"]`);
+  await expect(ul).toBeVisible();
+  const b = (await ul.boundingBox())!;
+  await page.mouse.move(b.x + 8, b.y - 5);
+  await expect(page.locator(`${QUILL} .q-card.q-open`)).toBeVisible();
+  // Scrolling the page closes the card; the button is still on screen while it fades.
+  const open = await page.evaluate(() => {
+    const card = document.querySelector("quill-root")!.shadowRoot!.querySelector(".q-card")!;
+    document.dispatchEvent(new Event("scroll"));
+    const accept = card.querySelector<HTMLElement>(".q-primary")!;
+    const closing = !card.classList.contains("q-open");
+    accept.click();
+    accept.click();
+    return { closing };
+  });
+  expect(open).toEqual({ closing: true });
+  await expect(page.locator("#ta")).toHaveValue("I receive letters.");
+});

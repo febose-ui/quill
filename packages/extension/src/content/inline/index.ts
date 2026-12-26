@@ -7,7 +7,7 @@
 import type { Category, Suggestion } from "../../shared/contract";
 import type { DocState, PanelCommand, UndoBatch } from "../../shared/messages";
 import { emptyCounts } from "../../shared/messages";
-import { UNDO_ALL_MS, invertEdits, type BatchEdit } from "./batch";
+import { UNDO_ALL_MS, invertEdits, type BatchEdit, movedBy } from "./batch";
 import { addToDictionary, hostOf, type Settings } from "../../shared/settings";
 import { engine } from "../../shared/client";
 import type { ContentContext, ContentController, FieldSessionHandle } from "../context";
@@ -86,8 +86,9 @@ export function startInline(ctx: ContentContext): InlineController {
   };
 
   const ownerOfCard = (): Session | null => {
-    if (!card?.ownerId) return null;
-    for (const s of sessions.values()) if (s.id === card.ownerId) return s;
+    const id = card?.ownerId ?? card?.fadingFor;
+    if (!id) return null;
+    for (const s of sessions.values()) if (s.id === id) return s;
     return null;
   };
 
@@ -643,6 +644,12 @@ export function startInline(ctx: ContentContext): InlineController {
     schedule();
   }
 
+  /** A batch moves the selection from word to word; put it back where the writer was. */
+  function returnTo(s: Session, was: Offsets | null, edits: readonly BatchEdit[]) {
+    if (!was || !edits.length) return;
+    try { s.adapter.select(movedBy(was.start, edits), movedBy(was.end, edits)); } catch { /* the editor rebuilt itself */ }
+  }
+
   /** One batch at a time: two interleaved ones would each edit text the other has moved. */
   async function runBatch<T>(fn: () => Promise<T>): Promise<T> {
     if (batchRunning) throw new Error("Quill is still changing this text. Try again in a moment.");
@@ -665,12 +672,15 @@ export function startInline(ctx: ContentContext): InlineController {
       throw new Error("The text changed since Fix all, so nothing was undone. Press Ctrl/Cmd+Z in the text box instead.");
     }
     if (text === b.after) {
-      for (const e of invertEdits(b.edits)) {
+      const was = s.adapter.getSelection() ?? s.lastSelection;
+      const undo = invertEdits(b.edits);
+      for (const e of undo) {
         if (destroyed || s.destroyed) break;
         const now = s.adapter.read();
         if (now.slice(e.start, e.end) !== e.original) break;
         if (!(await s.adapter.replaceRange(e.start, e.end, e.replacement).catch(() => false))) break;
       }
+      if (!destroyed && !s.destroyed && s.adapter.read() === b.before) returnTo(s, was, undo);
     }
     if (destroyed || s.destroyed) throw new Error("That text box is no longer on the page.");
     const restored = s.adapter.read() === b.before;
@@ -686,6 +696,7 @@ export function startInline(ctx: ContentContext): InlineController {
     hideCard();
     s.sync();
     const before = s.text;
+    const was = s.adapter.getSelection() ?? s.lastSelection;
     let expected = before;
     const edits: BatchEdit[] = [];
     const list = s.suggestions.filter((x) => x.category === category && x.replacements.length > 0).sort((a, b) => b.start - a.start);
@@ -708,6 +719,7 @@ export function startInline(ctx: ContentContext): InlineController {
     }
     if (!s.destroyed) {
       if (!s.sync()) s.checkNow();
+      if (s.text === expected) returnTo(s, was, edits);
       // Offer the undo only when the field holds exactly the text this batch produced.
       if (applied) setBatch(s.text === expected ? { id: `b${++batchCounter}`, s, before, after: expected, edits, expired: false } : null);
     }

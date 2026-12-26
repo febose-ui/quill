@@ -222,6 +222,14 @@ Offline style rules no longer flag ordinary uses such as "what kind of dog",
   to be" is no longer corrected to "they're going", and fixes for "Their is" and
   "Their going" keep the capital letter.
 
+- Main extension: Fix all and Undo all put the caret back where the writer was.
+  Before, it stayed inside the first corrected word, so typing went on there.
+  Checked by typing after each in nine editors (`undo-all.spec.ts`).
+
+- Main extension: a click on a suggestion card that is fading out now counts,
+  once. Any page scroll closes the card, and for 180 ms its buttons were visible
+  but dead. This was also why the dialog specs failed now and then.
+
 ## 2026-11-20 — bug hunt: synonyms flake root-caused; suites green
 
 Baseline gate on a clean tree (main `cf3f802`): `pnpm check` **77 files /

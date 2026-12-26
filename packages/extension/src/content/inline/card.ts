@@ -21,6 +21,8 @@ export class HoverCard {
   readonly el: HTMLDivElement;
   suggestion: Suggestion | null = null;
   ownerId: string | null = null;
+  /** Owner of a card that is fading out: its buttons can still be seen, so one click on them still counts. */
+  fadingFor: string | null = null;
   /** Opened by a click: stays until Esc / click outside / typing. */
   pinned = false;
   hovered = false;
@@ -35,6 +37,8 @@ export class HoverCard {
     this.el.addEventListener("mousedown", (e) => e.preventDefault());
     // Keep our clicks away from the page's own (bubbling) handlers, e.g. "click outside closes the editor".
     for (const t of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"]) this.el.addEventListener(t, (e) => e.stopPropagation());
+    // Runs after the button's own handler, so a double click acts once.
+    this.el.addEventListener("click", () => { this.fadingFor = null; });
     this.el.addEventListener("mouseenter", () => { this.hovered = true; this.cancelHide(); actions.hoverChange(true); });
     this.el.addEventListener("mouseleave", () => { this.hovered = false; actions.hoverChange(false); });
     // Keyboard: Tab moves to the next flag, Enter accepts, Esc dismisses.
@@ -108,12 +112,13 @@ export class HoverCard {
     this.cancelHide();
     if (!this.suggestion) return;
     this.suggestion = null;
+    this.fadingFor = this.ownerId;
     this.ownerId = null;
     this.pinned = false;
     this.token++;
     if (this.hovered) { this.hovered = false; this.actions.hoverChange(false); }
     this.el.classList.remove("q-open");
-    this.removeTimer = setTimeout(() => { this.removeTimer = null; if (!this.suggestion) { this.el.remove(); this.hovered = false; } }, 180);
+    this.removeTimer = setTimeout(() => { this.removeTimer = null; if (!this.suggestion) { this.el.remove(); this.hovered = false; this.fadingFor = null; } }, 180);
   }
 
   private build(s: Suggestion) {
