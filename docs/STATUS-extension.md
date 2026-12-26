@@ -247,6 +247,10 @@ Offline style rules no longer flag ordinary uses such as "what kind of dog",
   in a real browser. It now names the tab that became active instead of trusting
   the active-tab query, which returns the panel itself when the panel is a tab.
 
+- Main extension: the popup limits itself to the window width, so a 300 or
+  320 px window no longer scrolls it sideways. Axe on the main popup, options
+  and side panel found no violations in light or dark.
+
 ## 2026-11-20 — bug hunt: synonyms flake root-caused; suites green
 
 Baseline gate on a clean tree (main `cf3f802`): `pnpm check` **77 files /
