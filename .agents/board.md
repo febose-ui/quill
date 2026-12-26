@@ -6,6 +6,24 @@
 
 ## Handoff log
 
+### 2026-12-26 01:50 UTC — Capy cloud loop, pass 2 (same branch, still running)
+
+- Changed, engine: websites refused (403); hung connections, orphaned
+  LanguageTool, 8 s rewrite cut-off, first-word limits for best and think, odd
+  model replies; citations, originality matching, weekly word count; 13 usage
+  rules; 14 common misspellings.
+- Changed, extension: autocorrect and snippets in Lexical and Slate (they
+  scrambled text); synonyms, length limits and fixes that race with other edits;
+  mention chips; settings saved at the same moment. Autocorrect in Google Docs
+  was considered and left out (see `docs/STATUS-extension.md`).
+- Verified: root `pnpm check` 929 tests; engine 541; extension unit 345; mock
+  Playwright 281 passed, 11 skipped, 0 failed; both headless smokes; audits
+  clean. Real engine: 193 passed, 10 failed for want of a model; those 10 pass
+  with a stand-in model that streams made-up text.
+- Frozen v2: rules 98.3/49.6/65.9, clean flags 0.0%; rules+LT 90.8/84.6/87.6,
+  2.4%; no upstream errors.
+- Open: as in pass 1, except that autocorrect in Google Docs is now decided.
+
 ### 2026-12-26 — Capy cloud loop, pass 1 (branch `quill/8h-loop-20261225`, still running)
 
 Based on `9db631c`; `main` and `engine` are untouched and no pull request is open.
