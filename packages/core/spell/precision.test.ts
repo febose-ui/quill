@@ -73,6 +73,8 @@ it.each([
   'The wifi went down during lockdown.',
   'Our onboarding chatbot is on the roadmap.',
   'Two influencers started a vlog.',
+  'The adapter in the webview reads the config from a worktree.',
+  'Each repo has a codebase and a monorepo toolchain.',
 ])('knows everyday modern words: %s', (text) => {
   for (const locale of ['en-GB', 'en-US'] as const) {
     const found = runEngineCheck({ text, locale, personalDictionary });

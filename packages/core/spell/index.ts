@@ -87,7 +87,10 @@ const MODERN_WORDS = new Set(
     'walkthroughs roadmap roadmaps standup standups coworking eco upcycle upcycled upcycling ' +
     'rebrand rebranded rebranding influencer influencers cyberbullying cybersecurity fintech ' +
     'blockchain crypto chatbot chatbots deadlift deadlifts pixelated autocorrect autocorrected ' +
-    'autocomplete clickbait bingeing mums yay aww haha hahaha'
+    'autocomplete clickbait bingeing mums yay aww haha hahaha ' +
+    'adapter adapters dev devs repo repos config configs webview webviews worktree worktrees ' +
+    'dedupe deduped toolchain toolchains tsconfig localhost async enum stdin stdout ' +
+    'codebase codebases monorepo monorepos subagent subagents apis cli sdk json yaml'
   ).split(' '),
 );
 const NAME_PARTICLE = /^(?:da|das|de|del|della|den|der|di|do|dos|du|el|la|le|van|von)$/;
