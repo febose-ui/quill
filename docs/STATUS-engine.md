@@ -114,6 +114,11 @@ Engine suite: 45 files / 480 tests pass.
 - "There's five people waiting" and "There is several shops" are corrected to
   "There are ..."; "There's ten minutes left", "five dollars" and "many a slip"
   are left alone. Engine tests 895; frozen v2 unchanged.
+- Citations: numeric editions become ordinals ("2" → "2nd ed."); ISO dates
+  print as "(2024, March 5)" in APA while in-text citations carry only the
+  year in every style; 21 or more APA authors list the first 19, an ellipsis
+  and the last; Chicago in-text citations with no author include the year.
+  Engine tests 899; frozen v2 unchanged.
 
 ## 2026-11-20 — bug-hunt hardening (huge pastes, LT OOM, observability)
 
