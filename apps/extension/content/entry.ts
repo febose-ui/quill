@@ -16,8 +16,13 @@ import { start } from './index';
 import { registerEditor, stop, unregisterEditor } from './index';
 import { mountGdocsIntegration } from './gdocsPanel';
 
+// Google Docs types into a hidden frame of its own, which is not a text box.
+const insideDocs =
+  window !== window.top &&
+  Array.from(location.ancestorOrigins ?? []).includes('https://docs.google.com');
+
 // Auto-start the controller exactly once when the built content script loads.
-start();
+if (!insideDocs) start();
 
 // Mount the Gmail compose observer after the controller is running and feed
 // every observed editor into the generic controller. Keep the set of editors we

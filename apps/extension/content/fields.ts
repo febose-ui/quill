@@ -54,9 +54,28 @@ export function findEditableField(target: EventTarget | null): HTMLElement | nul
   let node: Node | null = target instanceof Node ? target : null;
   while (node) {
     if (node instanceof Element && isEditableField(node)) return node as HTMLElement;
-    node = node.parentNode;
+    node = node.parentNode ?? (node instanceof ShadowRoot ? node.host : null);
   }
   return null;
+}
+
+/** What an event really happened to, also inside a web component. */
+export function eventTarget(event: Event): EventTarget | null {
+  return event.composedPath()[0] ?? event.target;
+}
+
+/** The focused element, also inside web components. */
+export function focusedElement(): Element | null {
+  let active = document.activeElement;
+  while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+  return active;
+}
+
+/** The selection a field lives in: a web component has its own. */
+export function selectionAround(field: Element): Selection | null {
+  // Chromium puts getSelection() on shadow roots; the DOM types leave it out.
+  const root = field.getRootNode() as { getSelection?: () => Selection | null };
+  return root.getSelection?.() ?? field.ownerDocument.getSelection();
 }
 
 /** Find every editable field within a root (defaults to the whole document). */

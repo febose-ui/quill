@@ -5,6 +5,7 @@
  * the page behind their back never reaches the text they send.
  */
 
+import { focusedElement, selectionAround } from './fields';
 import { plainSpaces, readDomText, textPointAt } from './fieldText';
 
 /** Non-breaking spaces and line breaks vary with how the editor writes the edit. */
@@ -27,9 +28,9 @@ function select(field: HTMLElement, start: number, end: number): boolean {
   const content = readDomText(field);
   const from = textPointAt(content, start);
   const to = textPointAt(content, end);
-  const selection = field.ownerDocument.getSelection();
+  const selection = selectionAround(field);
   if (!from || !to || !selection) return false;
-  if (!field.contains(field.ownerDocument.activeElement)) field.focus({ preventScroll: true });
+  if (!field.contains(focusedElement())) field.focus({ preventScroll: true });
   const range = field.ownerDocument.createRange();
   range.setStart(from.node, from.offset);
   range.setEnd(to.node, to.offset);
@@ -39,7 +40,7 @@ function select(field: HTMLElement, start: number, end: number): boolean {
 }
 
 function selectedElement(field: HTMLElement): HTMLElement {
-  const parent = field.ownerDocument.getSelection()?.anchorNode?.parentElement;
+  const parent = selectionAround(field)?.anchorNode?.parentElement;
   return parent && field.contains(parent) ? parent : field;
 }
 

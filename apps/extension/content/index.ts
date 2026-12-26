@@ -18,7 +18,14 @@ import type { Issue } from '@quill/core';
 import { isMessage, type Message } from '@quill/extension/shared/messages';
 import { changedWords } from './changes';
 import { plainSpaces } from './fieldText';
-import { findEditableField, findEditableFields, isEditableField, readFieldText } from './fields';
+import {
+  eventTarget,
+  findEditableField,
+  findEditableFields,
+  focusedElement,
+  isEditableField,
+  readFieldText,
+} from './fields';
 import { buildDecorationPlan } from './logic';
 import {
   redraw,
@@ -85,7 +92,8 @@ function chromeRuntime(): typeof chrome.runtime | null {
 
 function nextRequestId(): string {
   requestCounter += 1;
-  return `quill-${Date.now()}-${requestCounter}`;
+  // Frames of one page count separately.
+  return `quill-${Date.now()}-${requestCounter}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
 /** Ask the background to check the field's text (contract: CHECK_REQUEST). */
@@ -176,7 +184,7 @@ function setActiveField(field: HTMLElement): void {
 
 /** True when `field` itself or a descendant currently owns DOM focus. */
 function fieldHasFocus(field: HTMLElement): boolean {
-  const active = document.activeElement;
+  const active = focusedElement();
   return active !== null && (field === active || field.contains(active));
 }
 
@@ -372,12 +380,12 @@ function chromeStorageEvents(): typeof chrome.storage.onChanged | null {
 }
 
 function onFocusIn(event: FocusEvent): void {
-  const field = findEditableField(event.target);
+  const field = findEditableField(eventTarget(event));
   if (field) setActiveField(field);
 }
 
 function onInput(event: Event): void {
-  const field = findEditableField(event.target);
+  const field = findEditableField(eventTarget(event));
   if (!field) return;
   if (field !== activeField) setActiveField(field);
   else scheduleCheck(field);
@@ -475,7 +483,7 @@ export function start(): void {
   });
 
   findEditableFields().forEach(registerField);
-  const active = findEditableField(document.activeElement);
+  const active = findEditableField(focusedElement());
   if (active) setActiveField(active);
 }
 

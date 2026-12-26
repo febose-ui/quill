@@ -22,7 +22,8 @@
       "matches": ["<all_urls>"],
       "js": ["content/entry.ts"],
       "run_at": "document_idle",
-      "all_frames": false
+      "all_frames": true,
+      "match_about_blank": true
     }
   ],
   "content_security_policy": {

@@ -6,6 +6,17 @@
 
 ## Handoff log
 
+### 2026-12-26 06:04 UTC — Capy cloud loop, pass 2 continued (same branch, still running)
+
+- Changed, offline extension: underlines follow Enter, undo and paste in
+  library editors; fixes go through the editor (Draft.js lost text, Slate kept
+  the mistake); rewrites keep formatting; frames and web components work.
+- Changed, main extension: AI rewrites keep links, bold text and lists.
+- Changed, offline checker: 14 more grammar rules.
+- Verified: see `docs/STATUS-extension.md`. Mock Playwright 326 passed, 11
+  skipped, before the offline frame specs (7 more, passing) were added.
+- Open: as below. No real model or logged-in site was used.
+
 ### 2026-12-26 05:31 UTC — Capy cloud loop, pass 2 continued (same branch, still running)
 
 - Changed: both extensions stay smooth while typing in 10,000-word documents.

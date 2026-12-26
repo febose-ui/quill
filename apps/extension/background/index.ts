@@ -115,7 +115,11 @@ export interface TabInfo {
  */
 export interface TabsLike {
   query(queryInfo: TabsQueryInfo): Promise<TabInfo[]>;
-  sendMessage(tabId: number, message: Message): Promise<unknown> | void;
+  sendMessage(
+    tabId: number,
+    message: Message,
+    options?: { frameId: number },
+  ): Promise<unknown> | void;
 }
 
 /** Shape of the global `chrome` object we rely on. */
@@ -141,6 +145,7 @@ export interface IgnoredIssue {
 export interface MessageSenderLike {
   url?: string;
   tab?: { id?: number };
+  frameId?: number;
 }
 
 export type CheckFn = (context: CheckContext) => CheckResult;
@@ -461,6 +466,8 @@ export function createBackground(options: BackgroundOptions): BackgroundControll
 
   // Keep edits from extension pages tied to the document mirrored in the panel.
   let lastEditorTabId: number | undefined;
+  /** The frame last written in, per tab. */
+  const editorFrames = new Map<number, number>();
 
   /**
    * The tab a message is about: the sender's own, or for extension pages (which
@@ -588,7 +595,10 @@ export function createBackground(options: BackgroundOptions): BackgroundControll
         target = matches[0]?.id;
       }
       if (typeof target !== 'number') return;
-      await tabs.sendMessage(target, message);
+      // Only the frame being written in: another may hold the same words.
+      const frameId = editorFrames.get(target);
+      if (frameId === undefined) await tabs.sendMessage(target, message);
+      else await tabs.sendMessage(target, message, { frameId });
     } catch {
       // Best effort: the panel already applied the edit locally, and a missing
       // receiver (no tab / no content script) must never break the worker.
@@ -711,6 +721,7 @@ export function createBackground(options: BackgroundOptions): BackgroundControll
       case 'EDITOR_TEXT':
         if (typeof sender?.tab?.id === 'number' && !sender.url?.startsWith('chrome-extension://')) {
           lastEditorTabId = sender.tab.id;
+          if (typeof sender.frameId === 'number') editorFrames.set(sender.tab.id, sender.frameId);
         }
         // Mirror the active editor locally so the side panel can auto-check it.
         await forwardToExtensionPages(message);

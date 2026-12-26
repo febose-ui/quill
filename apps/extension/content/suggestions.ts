@@ -17,7 +17,7 @@ import {
   type SendMessage,
 } from '@quill/extension/cards';
 
-import { isLocked } from './fields';
+import { isLocked, selectionAround } from './fields';
 import { replaceInEditor } from './richEdit';
 import { isShown, keepOver, mountOver } from './placement';
 import { plainSpaces, readDomText, textOffsetOf, textPointAt, type TextPoint } from './fieldText';
@@ -153,12 +153,8 @@ interface DomSelection {
   end: number;
 }
 
-function currentSelection(doc: Document): Selection | null {
-  return doc.defaultView?.getSelection() ?? window.getSelection();
-}
-
 function captureDomSelection(field: HTMLElement): DomSelection | null {
-  const selection = currentSelection(field.ownerDocument);
+  const selection = selectionAround(field);
   if (!selection || selection.rangeCount === 0) return null;
   const range = selection.getRangeAt(0);
   if (!field.contains(range.startContainer) || !field.contains(range.endContainer)) return null;
@@ -180,7 +176,7 @@ function restoreDomSelection(
   const from = textPointAt(content, shiftOffset(captured.start, range, insertedLength));
   const to = textPointAt(content, shiftOffset(captured.end, range, insertedLength));
   if (!from || !to) return;
-  const selection = currentSelection(field.ownerDocument);
+  const selection = selectionAround(field);
   if (!selection) return;
   const domRange = field.ownerDocument.createRange();
   try {

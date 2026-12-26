@@ -184,6 +184,12 @@ Offline style rules no longer flag ordinary uses such as "what kind of dog",
   22 of 105 went unflagged before these rules; the rules were chosen from those
   lists, so the drop says nothing about other text.
 
+- Offline extension: text boxes in embedded frames (`all_frames`,
+  `match_about_blank`) and in open web components are checked. Side-panel edits
+  go only to the frame last written in; if the background worker has restarted
+  since, they go to every frame, each of which still verifies the text first.
+  Google Docs' own hidden frame is skipped. Covered by `offline-frames.spec.ts`.
+
 ## 2026-11-20 — bug hunt: synonyms flake root-caused; suites green
 
 Baseline gate on a clean tree (main `cf3f802`): `pnpm check` **77 files /

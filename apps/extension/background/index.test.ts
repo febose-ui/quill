@@ -315,6 +315,21 @@ describe('APPLY_REPLACEMENT', () => {
     expect(query).not.toHaveBeenCalled();
   });
 
+  it('sends an edit only to the frame last written in', async () => {
+    const sendMessage = vi.fn(() => Promise.resolve());
+    const background = createBackground({
+      storage: createMemoryStorage(),
+      tabs: { query: () => Promise.resolve([{ id: 7 }]), sendMessage },
+      runtimeSend: { sendMessage: () => Promise.resolve() },
+    });
+    const typed: Message = { type: 'EDITOR_TEXT', text: 'This is is it.' };
+    await background.handle(typed, { tab: { id: 7 }, frameId: 0 });
+    await background.handle(typed, { tab: { id: 7 }, frameId: 12 });
+
+    await background.handle(replacement);
+    expect(sendMessage).toHaveBeenLastCalledWith(7, replacement, { frameId: 12 });
+  });
+
   it('falls back to the active tab when the sender has no tab id', async () => {
     const query = vi.fn(() => Promise.resolve([{ id: 99 }]));
     const sendMessage = vi.fn(() => Promise.resolve());

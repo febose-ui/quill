@@ -16,9 +16,16 @@ const matches = (el: Element, selector: string): boolean => {
   }
 };
 
+/** The element around `el`, stepping out of web components and into the slot it is drawn in. */
+function parentOf(el: Element): HTMLElement | null {
+  const root = el.getRootNode();
+  const host = root instanceof ShadowRoot ? root.host : null;
+  return (el.assignedSlot ?? el.parentElement ?? host) as HTMLElement | null;
+}
+
 function topLayerAround(field: HTMLElement): HTMLElement | null {
   const root = document.documentElement;
-  for (let n = field.parentElement; n && n !== root; n = n.parentElement) {
+  for (let n = parentOf(field); n && n !== root; n = parentOf(n)) {
     if (matches(n, ':modal') || matches(n, ':popover-open')) return n;
   }
   return null;
@@ -73,7 +80,7 @@ export function clippedEdges(field: HTMLElement): [number, number, number, numbe
   let right = rect.left + rect.width;
   let bottom = rect.top + rect.height;
   const root = document.documentElement;
-  for (let n = field.parentElement; n && n !== document.body && n !== root; n = n.parentElement) {
+  for (let n = parentOf(field); n && n !== document.body && n !== root; n = parentOf(n)) {
     const { overflowX, overflowY } = getComputedStyle(n);
     if ((overflowX || 'visible') === 'visible' && (overflowY || 'visible') === 'visible') continue;
     const box = n.getBoundingClientRect();
