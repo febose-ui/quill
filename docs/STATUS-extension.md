@@ -346,3 +346,9 @@ typing, a co-author) the fix landed on other words; it is now dropped and the
 suggestion returns at the word's new place. Text the writer cannot edit, such as
 an "@name" chip, is no longer underlined. Mock suite 281 passed, 11 skipped, 0
 failed.
+
+**Model-dependent specs run with a stand-in model (2026-12-26).** The ten
+rewrite and reply specs that fail on a machine without a model all pass against
+the real engine when a small local server streams made-up text in its place
+(rewrite, reply, voice and student-flow specs: 28 passed, 11 skipped). That
+covers streaming, applying, stopping and retrying, not the quality of the text.
