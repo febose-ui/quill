@@ -254,7 +254,7 @@ export function renderSidepanel(
       },
     });
 
-  const panel = element('div', 'quill-panel');
+  const panel = element('main', 'quill-panel');
   root.append(panel);
 
   const header = element('header', 'quill-header');
@@ -530,7 +530,8 @@ export function renderSidepanel(
   undoDismiss.setAttribute('aria-label', 'Dismiss undo message');
   undoBar.append(undoText, undoButton, undoDismiss);
   issuesSection.append(filters, issueNav, issueList, undoBar);
-  panel.append(issuesSection);
+  // What to fix comes before the numbers about it.
+  textSection.after(issuesSection);
 
   interface UndoSnapshot {
     issue: Issue;

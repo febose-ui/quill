@@ -300,6 +300,7 @@ body {
   margin: 0;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 .quill-activity {
   border-top: 1px solid var(--quill-border);

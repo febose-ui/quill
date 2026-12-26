@@ -203,6 +203,9 @@ Offline style rules no longer flag ordinary uses such as "what kind of dog",
   sent to the page. Covered by `offline-panel.spec.ts`; changing tab was not
   tried in a browser.
 
+- Offline panel: the issue list comes right after the text, ahead of scores and
+  goals; the panel is a `main` landmark; the popup says "AI not connected" once.
+
 ## 2026-11-20 — bug hunt: synonyms flake root-caused; suites green
 
 Baseline gate on a clean tree (main `cf3f802`): `pnpm check` **77 files /
