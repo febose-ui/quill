@@ -39,6 +39,8 @@ const DISABLED_RULES = [
   "SERIAL_COMMA_OFF",
   // "covid" is an ordinary dictionary word by now.
   "COVID_19",
+  // "25-30 minutes": nobody types an en dash, and the reader is not misled.
+  "HYPHEN_TO_EN",
 ].join(",");
 
 const DISABLED_CATEGORIES = "REPETITIONS_STYLE";
@@ -116,6 +118,10 @@ const BUILTIN_ALLOWED_SPELLING_WORDS = new Set([
   "situationships",
   "doomscrolling",
   "agentic",
+  "ramen",
+  "gyoza",
+  "tsp",
+  "tbsp",
 ]);
 
 type LtMatch = {
@@ -384,6 +390,9 @@ export function shouldIgnoreLanguageToolMatch(text: string, match: LtMatch): boo
   // "ok" is as standard as "OK", and "the rebrand" is a noun, not a stray verb.
   if (original === "ok" && issueType === "locale-violation") return true;
   if (original === "rebrand" && match.rule?.id === "PREPOSITION_VERB") return true;
+  // "2 tbsp" has no plural, and "ten pounds is too much" is one amount.
+  if (match.rule?.id === "CD_NN" && /^(?:tbsp|tsp|oz|lb|kg|ml|cm|km|mph)$/.test(original)) return true;
+  if (match.rule?.id === "AGREEMENT_SENT_START_2" && /^(?:is|was)$/.test(original) && /\b(?:pounds|dollars|euros|pence|cents|percent) $/i.test(text.slice(0, start))) return true;
   // "Do he like": "Does" is the whole fix, and "Does he likes" would be wrong.
   if (match.rule?.id === "HE_VERB_AGR" && /(?:^|[.!?]\s+)Do(?:n['’]t)? (?:he|she|it) $/.test(text.slice(0, start))) return true;
   // "I no the answer" means "I know"; "most of people" means "most people". Usage rules say so.

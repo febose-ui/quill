@@ -353,3 +353,15 @@ it("leaves \"is depend on\" to the rule that offers \"depends\"", () => {
     }),
   ).toBe(true);
 });
+
+it("treats an amount of money as one thing, but not a group of people", () => {
+  const ignored = (text: string) =>
+    shouldIgnoreLanguageToolMatch(text, {
+      offset: text.indexOf("is"),
+      length: 2,
+      message: "The verb form 'is' does not seem to match the subject.",
+      rule: { id: "AGREEMENT_SENT_START_2", issueType: "grammar", category: { id: "GRAMMAR" } },
+    });
+  expect(ignored("Ten pounds is too much.")).toBe(true);
+  expect(ignored("Ten dogs is barking.")).toBe(false);
+});

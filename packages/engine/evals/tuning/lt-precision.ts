@@ -189,4 +189,20 @@ export const LT_PRECISION_CONTROLS: LtPrecisionControl[] = [
     category: "AMERICAN_ENGLISH",
     replacement: "OK",
   },
+  {
+    text: "Add 2 tbsp of soy sauce.",
+    original: "tbsp",
+    message: "Possible agreement error.",
+    issueType: "misspelling",
+    category: "TYPOS",
+    replacement: "tbsps",
+  },
+  {
+    text: "Add a tsp of salt.",
+    original: "tsp",
+    message: "Possible spelling mistake found.",
+    issueType: "misspelling",
+    category: "TYPOS",
+    replacement: "TSP",
+  },
 ];
