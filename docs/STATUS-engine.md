@@ -98,6 +98,10 @@ Engine suite: 45 files / 480 tests pass.
   unflagged, 40 before; several of those are matters of style. Frozen v2: rules
   100.0/51.3/67.8, rules-lt 91.7/84.6/88.0, clean false flags 0.0% and 2.4%.
   Engine tests 846.
+- 70 correct sentences written to fool those 39 rules drew 16 false flags ("My
+  friends phone every day", "I lead a team that started last year"). The rules
+  are tighter, none remain, and 15 of the sentences are clean controls. Engine
+  tests 862.
 
 ## 2026-11-20 — bug-hunt hardening (huge pastes, LT OOM, observability)
 

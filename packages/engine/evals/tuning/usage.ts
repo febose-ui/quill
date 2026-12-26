@@ -188,6 +188,7 @@ export const TUNING_USAGE: V2Item[] = [
   bad("331", "We like the plan[[, however |; however, ]]we have some questions.", "punctuation"),
   bad("332", "Thank you for your [[support|support.]] I hope to see you soon.", "punctuation"),
   bad("333", "The road was closed[[ so, |, so ]]we took the train.", "punctuation"),
+  bad("334", "My [[sisters|sister's]] phone is broken.", "punctuation"),
 ];
 
 export const TUNING_USAGE_CLEAN: V2Item[] = [
@@ -388,4 +389,19 @@ export const TUNING_USAGE_CLEAN: V2Item[] = [
   clean("335", "Thank you for your help."),
   clean("336", "Although it was raining we walked home."),
   clean("337", "The Queen's are the ones on the left."),
+  clean("338", "My friends phone every day."),
+  clean("339", "My brothers garden at weekends."),
+  clean("340", "Her sisters name every new kitten."),
+  clean("341", "I lead a team that started last year."),
+  clean("342", "We lead the project we began in 2019."),
+  clean("343", "I know that, you know."),
+  clean("344", "I said that, he replied."),
+  clean("345", "The man who came threw the door open."),
+  clean("346", "No I in team."),
+  clean("347", "Mens sana in corpore sano."),
+  clean("348", "At first sight the sources agree."),
+  clean("349", "It is a hole day by day getting bigger."),
+  clean("350", "I like it, however strange it is."),
+  clean("351", "The bias against her was clear."),
+  clean("352", "The report on accident rates is out."),
 ];

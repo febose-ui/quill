@@ -1302,7 +1302,7 @@ export const USAGE_RULES: PatternRule[] = [
   },
   {
     id: "SIGHT_YOUR_SOURCES",
-    pattern: /\b([Ss])ight(?=(?: all)? (?:your|the|my|his|her|their|our) (?:sources|references)\b)/g,
+    pattern: /(?<!\b(?:first|of|in|on|by|at|the|a|this|that) )\b([Ss])ight(?=(?: all)? (?:your|the|my|his|her|their|our) (?:sources|references)\b)/g,
     category: "correctness",
     title: "Sight vs. cite",
     message: 'To name a source is to "cite" it.',
@@ -1318,7 +1318,7 @@ export const USAGE_RULES: PatternRule[] = [
   },
   {
     id: "THREW_THE_WINDOW",
-    pattern: /(?<=\b(?:threw|went|walked|came|ran|climbed|looked|drove|fell|jumped|go|walk|look|run|drive)(?: (?:it|them|him|her|me|right|straight))? )threw(?= (?:the|a|my|his|her|our|their) (?:window|doors?|park|woods|forest|tunnel|gates?|town|city|streets?)\b)/g,
+    pattern: /(?<=\b(?:threw|went|walked|came|ran|climbed|looked|drove|fell|jumped|go|walk|look|run|drive)(?: (?:it|them|him|her|me|right|straight))? )threw(?= (?:the|a|my|his|her|our|their) (?:window|doors?|park|woods|forest|tunnel|gates?|town|city|streets?)\b(?! (?:open|shut|wide|away|down)\b))/g,
     category: "correctness",
     title: "Threw vs. through",
     message: '"Threw" is the past of "throw"; the preposition is "through."',
@@ -1342,7 +1342,7 @@ export const USAGE_RULES: PatternRule[] = [
   },
   {
     id: "THE_HOLE_TEAM",
-    pattern: /(?<=\b(?:[Tt]he|[Mm]y|[Oo]ur|[Aa]|[Hh]is|[Hh]er|[Tt]his|[Tt]heir) )hole(?= (?:team|family|day|week|weekend|night|time|thing|class|school|world|year|country|town)\b)/g,
+    pattern: /(?<=\b(?:[Tt]he|[Mm]y|[Oo]ur|[Aa]|[Hh]is|[Hh]er|[Tt]his|[Tt]heir) )hole(?= (?:team|family|day(?! by\b)|week|weekend|night|time|thing|class|school|world|year|country|town)\b)/g,
     category: "correctness",
     title: "Hole vs. whole",
     message: '"Whole" means "all of"; a "hole" is a gap.',
@@ -1390,7 +1390,7 @@ export const USAGE_RULES: PatternRule[] = [
   },
   {
     id: "HE_LEAD_LAST_YEAR",
-    pattern: new RegExp(String.raw`(?<=${START}(?:I|He|She|We|They|You) )lead(?= [^.!?,;:\n]{2,60}\b(?:last (?:year|month|week|night|season)|yesterday|ago|in (?:19|20)\d\d)[.!?,])`, "g"),
+    pattern: new RegExp(String.raw`(?<=${START}(?:I|He|She|We|They|You) )lead(?= (?![^.!?]*\b(?:that|which|who|since|after|from|than|I|he|she|we|they|you|it)\b)[^.!?,;:\n]{2,60}\b(?:last (?:year|month|week|night|season)|yesterday|ago|in (?:19|20)\d\d)[.!?,])`, "g"),
     category: "correctness",
     title: "Lead vs. led",
     message: 'The past of "lead" is "led."',
@@ -1422,7 +1422,7 @@ export const USAGE_RULES: PatternRule[] = [
   },
   {
     id: "WOMENS_TEAM",
-    pattern: /\b([Ww]omen|[Cc]hildren|[Mm]en)s(?= (?!rea\b)[a-z]+)/g,
+    pattern: /\b([Ww]omen|[Cc]hildren|[Mm]en)s(?= (?!(?:rea|sana)\b)[a-z]+)/g,
     category: "correctness",
     title: "Missing apostrophe",
     message: "This plural already lacks an -s, so the possessive ends in 's.",
@@ -1430,8 +1430,9 @@ export const USAGE_RULES: PatternRule[] = [
   },
   {
     id: "MY_MUMS_CAR",
+    // "My friends phone every day": a noun that is also a verb needs its own verb after it.
     pattern: new RegExp(
-      String.raw`(?<=\b(?:[Mm]y|[Yy]our|[Hh]is|[Hh]er|[Oo]ur|[Tt]heir) )(${FAMILY}|friend|boss|neighbour|neighbor)s(?= (?:car|house|birthday|phone|name|job|bag|room|dog|cat|kitchen|garden|office|flat|wedding|laptop|computer|coat|cooking|advice|voice)\b)`,
+      String.raw`(?<=\b(?:[Mm]y|[Yy]our|[Hh]is|[Hh]er|[Oo]ur|[Tt]heir) )(${FAMILY}|friend|boss|neighbour|neighbor)s(?= (?:(?:car|house|birthday|job|kitchen|office|wedding|laptop|computer|cooking|advice)\b|(?:phone|name|bag|room|dog|cat|garden|flat|coat|voice) (?:is|was|has)\b))`,
       "g",
     ),
     category: "correctness",
@@ -1458,7 +1459,7 @@ export const USAGE_RULES: PatternRule[] = [
   },
   {
     id: "YES_I_AGREE",
-    pattern: new RegExp(String.raw`(?<=${START})(?:Yes|No)(?= (?:I|he|she|we|they|you|it|I['’]m|it['’]s|that['’]s) [a-z]+)`, "g"),
+    pattern: new RegExp(String.raw`(?<=${START})(?:Yes|No)(?= (?:I(?! in\b)|he|she|we|they|you|it|I['’]m|it['’]s|that['’]s) [a-z]+)`, "g"),
     category: "correctness",
     title: "Missing comma",
     message: 'Put a comma after an opening "yes" or "no."',
@@ -1505,7 +1506,7 @@ export const USAGE_RULES: PatternRule[] = [
   },
   {
     id: "SAID_THAT_COMMA",
-    pattern: /(?<=\b(?:said|says|think|thought|know|knew|believe|believed|hope|hoped) that),(?= (?:it|he|she|we|they|I|you) [a-z]+\b[^,.!?;:\n]*[.!?])/g,
+    pattern: /(?<=\b(?:said|says|think|thought|know|knew|believe|believed|hope|hoped) that),(?= (?:it|he|she|we|they|I|you) (?!(?:know|knew|see|suppose|think|thought|guess|mean|believe|say|says|said|added|replied|told|asked|admit|admitted)\b)[a-z]+\b[^,.!?;:\n]*[.!?])/g,
     category: "correctness",
     title: "Extra comma",
     message: 'No comma follows "that" here.',
