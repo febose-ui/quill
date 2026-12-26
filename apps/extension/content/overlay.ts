@@ -141,8 +141,11 @@ function measureContentEditable(field: HTMLElement, ranges: DecorationRange[]): 
   });
 }
 
-/** Measure issues inside a <textarea> using one hidden mirror element for all of them. */
-function measureTextarea(field: HTMLTextAreaElement, ranges: DecorationRange[]): Rect[][] {
+/** Measure issues inside a <textarea> or <input> using one hidden mirror element for all of them. */
+function measureTextControl(
+  field: HTMLTextAreaElement | HTMLInputElement,
+  ranges: DecorationRange[],
+): Rect[][] {
   const value = field.value;
   const computed = window.getComputedStyle(field);
   const fieldRect = field.getBoundingClientRect();
@@ -186,6 +189,20 @@ function measureTextarea(field: HTMLTextAreaElement, ranges: DecorationRange[]):
   mirror.style.overflowWrap = 'break-word';
   mirror.style.tabSize = computed.tabSize;
 
+  let line = mirror;
+  if (field instanceof HTMLInputElement) {
+    // An input draws one line that never wraps, in the middle of its height.
+    const borderTop = Number.parseFloat(computed.borderTopWidth) || 0;
+    mirror.style.height = `${field.clientHeight + borderTop}px`;
+    mirror.style.display = 'flex';
+    mirror.style.alignItems = 'center';
+    line = document.createElement('div');
+    line.style.flex = 'none';
+    line.style.minWidth = '100%';
+    line.style.whiteSpace = 'pre';
+    mirror.append(line);
+  }
+
   // Marks cannot overlap, so a range that starts inside the one before it is
   // left for another mirror.
   const marks = new Map<DecorationRange, HTMLElement>();
@@ -198,11 +215,11 @@ function measureTextarea(field: HTMLTextAreaElement, ranges: DecorationRange[]):
     }
     const mark = document.createElement('span');
     mark.textContent = value.slice(range.start, range.end) || '\u200b';
-    mirror.append(value.slice(end, range.start), mark);
+    line.append(value.slice(end, range.start), mark);
     marks.set(range, mark);
     end = range.end;
   }
-  mirror.append(value.slice(end));
+  line.append(value.slice(end));
 
   // Not in <body>, which may be positioned and would shift the mirror.
   document.documentElement.appendChild(mirror);
@@ -233,7 +250,7 @@ function measureTextarea(field: HTMLTextAreaElement, ranges: DecorationRange[]):
   }
   mirror.remove();
   if (overlapping.length > 0) {
-    measureTextarea(field, overlapping).forEach((found, i) => {
+    measureTextControl(field, overlapping).forEach((found, i) => {
       rects.set(overlapping[i] as DecorationRange, found);
     });
   }
@@ -243,7 +260,9 @@ function measureTextarea(field: HTMLTextAreaElement, ranges: DecorationRange[]):
 /** The rects of each decoration, in the field's own coordinates. */
 function measureDecorations(field: HTMLElement, decorations: Decoration[]): Rect[][] {
   const ranges = decorations.map((decoration) => decoration.range);
-  if (field instanceof HTMLTextAreaElement) return measureTextarea(field, ranges);
+  if (field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement) {
+    return measureTextControl(field, ranges);
+  }
   return measureContentEditable(field, ranges);
 }
 

@@ -170,7 +170,9 @@ Offline style rules no longer flag ordinary uses such as "what kind of dog",
   changed are replaced in a rich editor (`content/changes.ts`). Before, links,
   bold text and lists were lost, and Undo brought back plain text. When a rewrite
   adds or removes lines, the whole text is still replaced.
-- Single-line `<input>` boxes are still not checked by the offline extension.
+- Offline extension: one-line boxes people write in (a subject, a title) are now
+  checked. Boxes for searching, names, addresses, codes and the like are not, and
+  neither are code editors or fields marked `data-gramm="false"`.
 
 - Main extension, AI rewrite of formatted text: each run of equal formatting is
   edited on its own (`splitByStyle`, `styleCuts`), so links, bold text and list

@@ -29,7 +29,6 @@ const accept = async (page: Page, fix: string) => {
   await page.locator(".quill-suggestion-card .quill-card-replacements button", { hasText: fix }).first().click();
 };
 
-// A single-line <input> is not a field the offline extension checks.
 for (const ed of EDITORS.filter((e) => e.name !== "react-input" && e.name !== "notion")) {
   test(`offline, ${ed.name}: fixes and Undo change the editor's own text and nothing else`, async ({ fixture }) => {
     await open(fixture(ed.page), async (page) => {
@@ -92,5 +91,37 @@ test("offline: a rewrite from the panel keeps links, bold text and lists, and ca
     await expect.poll(now).toBe(html.replace("utilize", "use").replace(" in order", "").replace("Furthermore", "Also"));
     await rewrite(after, before);
     await expect.poll(now).toBe(html);
+  });
+});
+
+test("offline, react-input: a fix lands, and underlines sit under the words, also centred and scrolled", async ({ fixture }) => {
+  await open(fixture("editors/react-input.html"), async (page) => {
+    const input = page.locator(await page.evaluate(() => (window as any).__fixture.editor));
+    /** Furthest the underline of a word is from the word, found by asking the browser which character is drawn there. */
+    const under = () => input.evaluate((el: HTMLInputElement) => {
+      const box = el.getBoundingClientRect();
+      const lines = [...document.querySelectorAll("[data-quill-underline]")].map((u) => u.getBoundingClientRect())
+        .filter((b) => b.left > box.left + 2 && b.right < box.right - 2);
+      return lines.map((b) => {
+        const at = (x: number) => document.caretPositionFromPoint(x, box.top + box.height / 2)?.offset ?? -1;
+        return el.value.slice(at(b.left + 1), at(b.right - 1));
+      });
+    });
+    const inside = () => input.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const text = parseFloat(getComputedStyle(el).fontSize);
+      return [...document.querySelectorAll("[data-quill-underline]")].map((u) => u.getBoundingClientRect())
+        .every((b) => Math.abs(b.bottom - (box.top + box.height / 2)) < text);
+    });
+    await expect.poll(under).toEqual(["Thier", "recieve", "alot", "wierd"]);
+    expect(await inside()).toBe(true);
+    await input.evaluate((el) => { el.style.textAlign = "center"; el.style.height = "80px"; el.style.fontSize = "20px"; });
+    await expect.poll(inside).toBe(true);
+    await expect.poll(async () => (await under()).slice(0, 2)).toEqual(["Thier", "recieve"]);
+    await input.evaluate((el) => { el.style.width = "300px"; });
+    await page.keyboard.press("End");
+    await expect.poll(async () => (await under()).at(-1)).toBe("wierd");
+    await accept(page, "Their");
+    await expect.poll(() => modelText(page)).toBe(LINES[1].replace("Thier", "Their"));
   });
 });

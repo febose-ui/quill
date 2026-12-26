@@ -308,7 +308,7 @@ async function replaceDocumentFromMessage(
   if (plainSpaces(readFieldText(field)) !== plainSpaces(expectedText)) return;
 
   const words =
-    field instanceof HTMLTextAreaElement
+    field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement
       ? null
       : changedWords(plainSpaces(expectedText), plainSpaces(text));
   const whole = { start: 0, end: expectedText.length, original: expectedText, value: text };

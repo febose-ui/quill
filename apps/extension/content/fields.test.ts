@@ -48,6 +48,30 @@ describe('editable field detection', () => {
     expect(findEditableFields()).toContain(gmail);
   });
 
+  it.each([
+    ['<input>', true],
+    ['<input type="text" name="subject">', true],
+    ['<input name="post_title" autocomplete="off">', true],
+    ['<input type="search">', false],
+    ['<input type="email">', false],
+    ['<input type="password">', false],
+    ['<input name="q" role="combobox">', false],
+    ['<input id="firstName">', false],
+    ['<input autocomplete="street-address">', false],
+    ['<input inputmode="numeric">', false],
+    ['<input list="towns">', false],
+    ['<input spellcheck="false">', false],
+    ['<input readonly>', false],
+    ['<textarea></textarea>', true],
+    ['<textarea data-gramm="false"></textarea>', false],
+    ['<div class="monaco-editor"><textarea></textarea></div>', false],
+    ['<div class="cm-editor"><div contenteditable="true"></div></div>', false],
+  ])('decides whether %s is for writing: %s', (html, expected) => {
+    document.body.innerHTML = html;
+    const field = document.querySelector('input, textarea, [contenteditable]');
+    expect(isEditableField(field)).toBe(expected);
+  });
+
   it('ignores plain elements', () => {
     const div = document.createElement('div');
     document.body.appendChild(div);
