@@ -618,6 +618,7 @@ export function createBackground(options: BackgroundOptions): BackgroundControll
         type: 'CHECK_RESULT',
         requestId: current.requestId,
         issues,
+        ...(settings.showUnderlines ? {} : { showUnderlines: false as const }),
       });
     })().catch(() => current.resolve(emptyResult(current.requestId)));
   }

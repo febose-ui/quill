@@ -65,7 +65,12 @@ function emptyDictionary(): PersonalDictionary {
  * combined issues; the returned array is safe for the caller to keep.
  */
 export function runEngineCheck(context: CheckContext, options: EngineOptions = {}): Issue[] {
-  const rules = options.rules ?? allRules;
+  const { checkSpelling, checkGrammar, checkStyle } = context.options ?? {};
+  const isStyle = (rule: Rule) => rule.category === 'style' || rule.category === 'readability';
+  // Injected rules always run: they receive the options and decide for themselves.
+  const rules =
+    options.rules ??
+    allRules.filter((rule) => (isStyle(rule) ? checkStyle !== false : checkGrammar !== false));
   // The speller is memoised per locale; `check` honours `context.locale`, so a
   // checker bound to one locale also behaves correctly on a mixed context.
   const speller = getSpeller(context.locale);
@@ -73,9 +78,9 @@ export function runEngineCheck(context: CheckContext, options: EngineOptions = {
   const facade = createQuillCheck({
     locale: context.locale,
     personalDictionary: context.personalDictionary,
-    spell: (ctx) => speller.check(ctx),
+    spell: (ctx) => (checkSpelling === false ? [] : speller.check(ctx)),
     grammar: (ctx) => runRules(ctx, rules),
-    readability: (ctx) => analyzeReadability(ctx.text).issues,
+    readability: (ctx) => (checkStyle === false ? [] : analyzeReadability(ctx.text).issues),
     debounceMs: options.debounceMs,
     options: context.options,
   });

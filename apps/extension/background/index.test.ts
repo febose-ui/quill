@@ -660,6 +660,20 @@ describe('debounced checks', () => {
     expect(c).toEqual({ type: 'CHECK_RESULT', requestId: '3', issues: [] });
   });
 
+  it('tells the page when underlines are turned off', async () => {
+    const background = createBackground({
+      storage: createMemoryStorage(),
+      check: (context) => ({ text: context.text, issues: [] }),
+      debounceMs: 0,
+    });
+    const request = { type: 'CHECK_REQUEST', requestId: '1', text: 'one' } as const;
+
+    await background.handle({ type: 'SET_SETTINGS', patch: { showUnderlines: false } });
+    expect(await background.handle(request)).toMatchObject({ showUnderlines: false });
+    await background.handle({ type: 'SET_SETTINGS', patch: { showUnderlines: true } });
+    expect(await background.handle(request)).not.toHaveProperty('showUnderlines');
+  });
+
   it('keeps newest-text-wins only when the same requestId is re-issued', async () => {
     vi.useFakeTimers();
     const check = vi.fn((context: CheckContext) => ({ text: context.text, issues: [] }));

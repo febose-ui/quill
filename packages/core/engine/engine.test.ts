@@ -139,6 +139,30 @@ describe('real offline engine', () => {
     expect(seen?.options).toEqual({ checkGrammar: false, checkStyle: true });
   });
 
+  it('honours the spelling, grammar and style switches', () => {
+    const text =
+      'I recieve this is is a test. The promulgation of extraordinarily complicated administrative ' +
+      'regulations invariably necessitates considerable deliberation among numerous governmental ' +
+      'representatives before any substantive modification can be meaningfully implemented ' +
+      'throughout the entire organization.';
+    const rulesWith = (options: CheckContext['options']) =>
+      runEngineCheck({ text, locale: 'en-GB', personalDictionary: EMPTY(), options }).map(
+        (issue) => issue.ruleId,
+      );
+
+    const all = ['spelling', 'repeated-word', 'difficult-sentence'];
+    expect(rulesWith({})).toEqual(expect.arrayContaining(all));
+    for (const [option, ruleId] of [
+      ['checkSpelling', 'spelling'],
+      ['checkGrammar', 'repeated-word'],
+      ['checkStyle', 'difficult-sentence'],
+    ] as const) {
+      const found = rulesWith({ [option]: false });
+      expect(found).not.toContain(ruleId);
+      expect(found).toEqual(expect.arrayContaining(all.filter((id) => id !== ruleId)));
+    }
+  });
+
   it('ships no network or model code in the real engine or checker seam', () => {
     const here = path.dirname(fileURLToPath(import.meta.url));
     const files = [

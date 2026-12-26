@@ -42,7 +42,8 @@ export const DEFAULT_SETTINGS: Settings = {
 
 export type Message =
   | { type: 'CHECK_REQUEST'; requestId: string; text: string }
-  | { type: 'CHECK_RESULT'; requestId: string; issues: Issue[] }
+  /** `showUnderlines: false` means the user turned underlines off; list the issues only. */
+  | { type: 'CHECK_RESULT'; requestId: string; issues: Issue[]; showUnderlines?: false }
   | { type: 'ADD_WORD'; word: string }
   | { type: 'IGNORE_ISSUE'; ruleId: string; start: number; end: number }
   /** Suppress every issue from one rule, persisted locally in settings. */

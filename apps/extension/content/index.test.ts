@@ -211,6 +211,39 @@ describe('content controller', () => {
     expect(textarea.value).toBe('hello');
   });
 
+  it('removes underlines when a settings change turns them off', () => {
+    let onChanged: ((changes: Record<string, unknown>, area: string) => void) | undefined;
+    Object.assign(chrome, {
+      storage: {
+        onChanged: {
+          addListener: (fn: typeof onChanged) => (onChanged = fn),
+          removeListener: () => (onChanged = undefined),
+        },
+      },
+    });
+    const textarea = makeTextarea();
+    start();
+    textarea.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    const first = messagesOfType('CHECK_REQUEST')[0] as SentMessage;
+    deliver({ type: 'CHECK_RESULT', requestId: first.requestId, issues: [sampleIssue()] });
+    expect(getOverlay(textarea)).toBeDefined();
+
+    onChanged?.({ wordLog: {} }, 'local');
+    expect(messagesOfType('CHECK_REQUEST')).toHaveLength(1);
+    onChanged?.({ settings: {} }, 'local');
+    const second = messagesOfType('CHECK_REQUEST')[1] as SentMessage;
+    deliver({
+      type: 'CHECK_RESULT',
+      requestId: second.requestId,
+      issues: [sampleIssue()],
+      showUnderlines: false,
+    });
+    expect(getOverlay(textarea)).toBeUndefined();
+
+    stop();
+    expect(onChanged).toBeUndefined();
+  });
+
   it('underlines issues from a CHECK_RESULT returned by the sendMessage promise', async () => {
     // The background replies to CHECK_REQUEST via sendResponse, which Chrome
     // exposes as the value the sendMessage promise resolves to.

@@ -320,10 +320,23 @@ function handleMessage(raw: unknown): void {
   // exact text it is allowed to replace before mutating the field.
   issuesByField.set(field, [...message.issues]);
 
-  renderPlan(field, buildDecorationPlan(text, message.issues));
+  if (message.showUnderlines === false) removeOverlay(field);
+  else renderPlan(field, buildDecorationPlan(text, message.issues));
   if (field === activeField && message.issues.length > 0) {
     dismissSuggestion = showSuggestionFor(field, message.issues);
   }
+}
+
+/** Settings changed in the popup: refresh what this page and the panel show. */
+function onStorageChanged(changes: Record<string, unknown>, area: string): void {
+  if (area !== 'local' || !('settings' in changes) || !activeField) return;
+  requestCheck(activeField);
+  broadcastEditorText(activeField);
+}
+
+function chromeStorageEvents(): typeof chrome.storage.onChanged | null {
+  if (typeof chrome === 'undefined') return null;
+  return chrome.storage?.onChanged ?? null;
 }
 
 function onFocusIn(event: FocusEvent): void {
@@ -406,6 +419,8 @@ export function start(): void {
     }
   }
 
+  chromeStorageEvents()?.addListener(onStorageChanged);
+
   if (typeof ResizeObserver !== 'undefined') {
     fieldResizeObserver = new ResizeObserver(() => {
       if (activeField) redraw(activeField);
@@ -457,6 +472,8 @@ export function stop(): void {
       /* no message bus */
     }
   }
+
+  chromeStorageEvents()?.removeListener(onStorageChanged);
 
   removeAllOverlays();
   pendingByRequest.clear();
