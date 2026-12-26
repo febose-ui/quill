@@ -184,6 +184,7 @@ const undouble = (word: string) => word.toLowerCase().replace(/(\p{L})\1/gu, "$1
 const INTENDED: Record<string, string> = {
   alot: "a lot",
   alway: "always",
+  childrens: "children",
   collegue: "colleague",
   definatly: "definitely",
   fourty: "forty",
@@ -214,6 +215,44 @@ export function rankSpellings(original: string, candidates: string[]): string[] 
   if (!intended) return ranked;
   const first = /^\p{Lu}/u.test(original) ? intended[0].toUpperCase() + intended.slice(1) : intended;
   return [first, ...ranked.filter((candidate) => candidate !== first)];
+}
+
+const OBJECT_PRONOUN: Record<string, string> = { i: "me", he: "him", she: "her", we: "us", they: "them" };
+const PAST_TIME = /\b(?:yesterday|last (?:night|week|weekend|month|year|summer|winter)|ago)\b[^.!?]*$/i;
+
+/**
+ * Several LanguageTool grammar rules list every form that would parse, with the
+ * one that keeps the writer's meaning further down: "They was happy" is offered
+ * "are" before "were", and "to he" becomes "to me". Put that one first.
+ */
+export function rankCorrections(
+  ruleId: string,
+  before: string,
+  original: string,
+  candidates: string[],
+): string[] {
+  const first = (wanted: (candidate: string) => boolean) => [
+    ...candidates.filter(wanted),
+    ...candidates.filter((candidate) => !wanted(candidate)),
+  ];
+  switch (ruleId) {
+    case "PERS_PRONOUN_AGREEMENT":
+      return original.toLowerCase() === "was" ? first((c) => c.toLowerCase() === "were") : candidates;
+    case "HE_VERB_AGR":
+      return PAST_TIME.test(before) ? first((c) => !c.endsWith("s")) : candidates;
+    case "OBJECTIVE_CASE": {
+      const [preposition, pronoun] = original.split(" ");
+      return first((c) => c === `${preposition} ${OBJECT_PRONOUN[pronoun?.toLowerCase() ?? ""]}`);
+    }
+    case "PRP_PAST_PART":
+      return first((c) => !c.includes("'"));
+    case "TWO_CONNECTED_MODAL_VERBS":
+      return candidates.filter((c) => !c.includes(","));
+    case "THIS_NNS":
+      return candidates.map((c) => (/^those\b/i.test(original) ? c.replace(/^This\b/, "That").replace(/^this\b/, "that") : c));
+    default:
+      return candidates;
+  }
 }
 
 /** Strip diacritics: "café" -> "cafe". */
@@ -341,6 +380,10 @@ export function shouldIgnoreLanguageToolMatch(text: string, match: LtMatch): boo
   // "ok" is as standard as "OK", and "the rebrand" is a noun, not a stray verb.
   if (original === "ok" && issueType === "locale-violation") return true;
   if (original === "rebrand" && match.rule?.id === "PREPOSITION_VERB") return true;
+  // "Do he like": "Does" is the whole fix, and "Does he likes" would be wrong.
+  if (match.rule?.id === "HE_VERB_AGR" && /(?:^|[.!?]\s+)Do(?:n['’]t)? (?:he|she|it) $/.test(text.slice(0, start))) return true;
+  // "It is depend on" means "it depends on" (IS_DEPEND_ON), not "is depended".
+  if (match.rule?.id === "BEEN_PART_AGREEMENT" && original === "depend") return true;
   // Both the musical noun and conversational idiom are valid without a hyphen.
   if (original === "low key" && match.replacements?.some(r => r.value === "low-key")) return true;
   return false;
@@ -795,7 +838,9 @@ export class RulesChecker {
         .map((r) => r.value)
         .filter((v) => typeof v === "string" && v !== original);
       const replacements = (
-        issueType === "misspelling" ? rankSpellings(original, candidates) : candidates
+        issueType === "misspelling"
+          ? rankSpellings(original, candidates)
+          : rankCorrections(match.rule?.id ?? "", paragraphText.slice(0, start), original, candidates)
       ).slice(0, 5);
 
       const category = mapLanguageToolCategory(match);

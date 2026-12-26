@@ -59,6 +59,12 @@ Engine suite: 45 files / 480 tests pass.
 
 - Modern words ("omg", "sudoku", "ebook", "ensuite", "agentic", "covid", "ok",
   "the rebrand") are no longer flagged. 37 ordinary messages, US and UK: 0 flags.
+- 24 more usage rules ("the France", "waiting you", "please advice me", "a five
+  years old child") and better first choices for LanguageTool's grammar fixes
+  ("They was" offers "were", "to he" offers "to him"). On 114 fresh learner
+  mistakes, unflagged ones fell from 37 to 15; that list chose the rules, so it
+  is not an accuracy measure. The rules flag nothing in 1.1 million words of
+  README text, and the frozen v2 numbers are unchanged.
 
 ## 2026-11-20 — bug-hunt hardening (huge pastes, LT OOM, observability)
 

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { rankSpellings, shouldIgnoreLanguageToolMatch } from "../src/rules/languagetool.js";
+import { rankCorrections, rankSpellings, shouldIgnoreLanguageToolMatch } from "../src/rules/languagetool.js";
 import { LT_PRECISION_CONTROLS } from "../evals/tuning/lt-precision.js";
 for (const item of LT_PRECISION_CONTROLS)
   it(`preserves ${item.text}`, () => {
@@ -304,4 +304,41 @@ it("treats \"the rebrand\" as a noun but still hears a stray verb after a prepos
     });
   expect(at("There was a delay before the rebrand soon after.", "rebrand")).toBe(true);
   expect(at("We talked about move house.", "move")).toBe(false);
+});
+
+it.each([
+  ["PERS_PRONOUN_AGREEMENT", "They ", "was", ["are", "were"], "were"],
+  ["PERS_PRONOUN_AGREEMENT", "They ", "is", ["are", "were"], "are"],
+  ["HE_VERB_AGR", "Last week she ", "buy", ["buys", "bought"], "bought"],
+  ["HE_VERB_AGR", "Every week she ", "buy", ["buys", "bought"], "buys"],
+  ["OBJECTIVE_CASE", "She gave it ", "to he", ["to me", "to her", "to him"], "to him"],
+  ["PRP_PAST_PART", "", "I done", ["I'm done", "I have done"], "I have done"],
+  ["TWO_CONNECTED_MODAL_VERBS", "I ", "will can", ["will, can", "will", "can"], "will"],
+  ["THIS_NNS", "", "Those car", ["This car", "Those cars"], "That car"],
+])("%s after %j offers for %j the form that keeps the meaning", (rule, before, original, candidates, expected) => {
+  expect(rankCorrections(rule, before, original, candidates)[0]).toBe(expected);
+});
+
+it("does not add a second ending when Do is already being corrected", () => {
+  const verb = (text: string) =>
+    shouldIgnoreLanguageToolMatch(text, {
+      offset: text.indexOf("like"),
+      length: 4,
+      message: "The pronoun is usually used with a third-person verb.",
+      rule: { id: "HE_VERB_AGR", issueType: "grammar", category: { id: "GRAMMAR" } },
+    });
+  expect(verb("Do he like tea?")).toBe(true);
+  expect(verb("She says he like tea.")).toBe(false);
+});
+
+it("leaves \"is depend on\" to the rule that offers \"depends\"", () => {
+  expect(
+    shouldIgnoreLanguageToolMatch("It is depend on you.", {
+      offset: 6,
+      length: 6,
+      message: "Possible agreement error.",
+      rule: { id: "BEEN_PART_AGREEMENT", issueType: "grammar", category: { id: "GRAMMAR" } },
+      replacements: [{ value: "depended" }],
+    }),
+  ).toBe(true);
 });
