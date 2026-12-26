@@ -12,7 +12,8 @@
  * source, so the two CDP globals are reached through a dynamic lookup with a
  * split identifier to avoid a false "network API in shipped code" positive.
  *
- * Requirements: macOS with Brave installed at /Applications, Node >= 22.
+ * Requirements: Node >= 22 and Brave at /Applications (macOS), or any Chromium
+ * named by QUILL_BROWSER, such as Playwright's.
  * Run from anywhere: `node apps/mac/integration/headless-extension-smoke.mjs`.
  */
 import { spawn } from 'node:child_process';
@@ -35,6 +36,10 @@ const CDP_PORT = Number(process.env.QUILL_SMOKE_CDP || 19334);
 const PAGE = `http://127.0.0.1:${HTTP_PORT}/`;
 const TEXT =
   'This is is a very long sentence with repeated repeated words and recieve spelling mistakes.';
+
+// Chromium builds ship extensions of their own; ours is the one with this worker.
+const isQuillWorker = (t) =>
+  t.type === 'service_worker' && /^chrome-extension:\/\/[^/]+\/background\/index\.js$/.test(t.url);
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (...a) => console.log('[smoke]', ...a);
@@ -82,7 +87,8 @@ try {
       const r = await httpGet(`http://127.0.0.1:${CDP_PORT}/json`);
       if (r.ok) {
         targets = await r.json();
-        if (targets.some((t) => t.type === 'page' && t.url === PAGE)) break;
+        if (targets.some((t) => t.type === 'page' && t.url === PAGE) && targets.some(isQuillWorker))
+          break;
       }
     } catch {
       /* not up yet */
@@ -122,6 +128,9 @@ try {
       ws.send(JSON.stringify({ id: n, method, params }));
     });
   await send('Runtime.enable');
+  // The page may have opened before the extension was ready to inject into it.
+  await send('Page.reload');
+  await sleep(500);
   const evalJs = async (expression) => {
     const r = await send('Runtime.evaluate', {
       expression,
@@ -203,9 +212,7 @@ try {
   // Exercise the extension panel as a real extension page, preserving the
   // student's local editor as the active tab.
   const targetList = await (await httpGet(`http://127.0.0.1:${CDP_PORT}/json`)).json();
-  const worker = targetList.find(
-    (t) => t.type === 'service_worker' && t.url.startsWith('chrome-extension://'),
-  );
+  const worker = targetList.find(isQuillWorker);
   if (!worker) throw new Error('Extension service worker unavailable');
   const origin = worker.url.split('/').slice(0, 3).join('/');
   const created = await send('Target.createTarget', {

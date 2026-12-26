@@ -2,7 +2,7 @@
 
 | Agent | Claimed at | Files |
 |---|---|---|
-| (none — claims released; the 2026-12-14 handoff log entry below is the session record) | | |
+| Capy cloud loop (Claude Opus 5.6, branch `quill/8h-loop-20261225`) | 2026-12-25 23:40 UTC | whole repository, on that branch only (owner's 25 Dec 8-hour loop) |
 
 ## Handoff log
 
