@@ -166,6 +166,10 @@ Offline style rules no longer flag ordinary uses such as "what kind of dog",
   and a fix in Slate showed on screen but never reached the editor's own text.
   `offline-editors.spec.ts` checks fixes, Undo, a new line and native undo in the
   real libraries; it needs the offline build and is skipped without it.
+- Offline extension, whole-text rewrite from the panel: only the words that
+  changed are replaced in a rich editor (`content/changes.ts`). Before, links,
+  bold text and lists were lost, and Undo brought back plain text. When a rewrite
+  adds or removes lines, the whole text is still replaced.
 - Single-line `<input>` boxes are still not checked by the offline extension.
 
 ## 2026-11-20 — bug hunt: synonyms flake root-caused; suites green

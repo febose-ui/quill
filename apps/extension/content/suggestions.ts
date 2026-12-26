@@ -20,7 +20,7 @@ import {
 import { isLocked } from './fields';
 import { replaceInEditor } from './richEdit';
 import { isShown, keepOver, mountOver } from './placement';
-import { readDomText, textOffsetOf, textPointAt, type TextPoint } from './fieldText';
+import { plainSpaces, readDomText, textOffsetOf, textPointAt, type TextPoint } from './fieldText';
 
 const CARD_OFFSET_Y = 6;
 const TEXT_NODE = 3;
@@ -57,7 +57,7 @@ function resolveRange(text: string, issue: ReplacementIssue): TextRange | null {
   const end = Math.max(start, Math.min(text.length, Math.floor(issue.end)));
   if (end <= start) return null;
   // Never mutate text that no longer matches the issue we are showing.
-  if (text.slice(start, end) !== issue.original) return null;
+  if (plainSpaces(text.slice(start, end)) !== plainSpaces(issue.original)) return null;
   return { start, end };
 }
 
@@ -271,7 +271,8 @@ function editPageText(field: HTMLElement, value: string, issue: ReplacementIssue
     return false;
   }
   const joined = (part: string): string => part.replaceAll('\n', '');
-  if (joined(domRange.toString()) !== joined(issue.original)) return false;
+  if (plainSpaces(joined(domRange.toString())) !== plainSpaces(joined(issue.original)))
+    return false;
 
   const captured = captureDomSelection(field);
   replaceTextNodesInPlace(field, start, end, value);

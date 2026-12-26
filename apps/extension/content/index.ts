@@ -16,6 +16,8 @@
 
 import type { Issue } from '@quill/core';
 import { isMessage, type Message } from '@quill/extension/shared/messages';
+import { changedWords } from './changes';
+import { plainSpaces } from './fieldText';
 import { findEditableField, findEditableFields, isEditableField, readFieldText } from './fields';
 import { buildDecorationPlan } from './logic';
 import {
@@ -282,30 +284,31 @@ function undoReplacementFromMessage(message: Extract<Message, { type: 'UNDO_REPL
 }
 
 /**
- * Replace the active field's entire text through the same safe, undoable edit
- * path used by suggestion cards. The whole field is covered by one synthetic
- * issue, but we FIRST verify the field still reads exactly `expectedText` — if
- * the user edited it since the rewrite was computed, nothing is touched.
+ * Replace the active field's text with a rewrite of it, through the same safe,
+ * undoable edit path the suggestion cards use. If the user edited the field since
+ * the rewrite was computed, nothing is touched. A plain box takes the rewrite in
+ * one edit; in a rich editor only the words that changed are replaced, so links,
+ * bold text and lists stay.
  */
-function replaceDocumentFromMessage(message: Extract<Message, { type: 'REPLACE_DOCUMENT' }>): void {
+async function replaceDocumentFromMessage(
+  message: Extract<Message, { type: 'REPLACE_DOCUMENT' }>,
+): Promise<void> {
   const field = activeField;
+  const { expectedText, text } = message;
   if (!field) return;
+  // The browser writes some of a rich editor's spaces as non-breaking ones.
+  if (plainSpaces(readFieldText(field)) !== plainSpaces(expectedText)) return;
 
-  if (readFieldText(field) !== message.expectedText) return;
-
-  const issue: Issue = {
-    ruleId: 'humanize',
-    category: 'style',
-    severity: 'suggestion',
-    title: 'Rewrite',
-    message: 'Rewrite the whole document.',
-    start: 0,
-    end: message.expectedText.length,
-    original: message.expectedText,
-    replacements: [{ value: message.text }],
-  };
-
-  applyReplacement(field, message.text, issue);
+  const words =
+    field instanceof HTMLTextAreaElement
+      ? null
+      : changedWords(plainSpaces(expectedText), plainSpaces(text));
+  const whole = { start: 0, end: expectedText.length, original: expectedText, value: text };
+  // Last first, so that the places of the others still hold.
+  for (const change of (words ?? [whole]).reverse()) {
+    const made = applyReplacement(field, change.value, change);
+    if (!(typeof made === 'boolean' ? made : await made)) return;
+  }
 }
 
 function handleMessage(raw: unknown): void {
@@ -320,7 +323,7 @@ function handleMessage(raw: unknown): void {
     return;
   }
   if (message.type === 'REPLACE_DOCUMENT') {
-    replaceDocumentFromMessage(message);
+    void replaceDocumentFromMessage(message);
     return;
   }
   if (message.type === 'IGNORE_ISSUE') {

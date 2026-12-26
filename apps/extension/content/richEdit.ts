@@ -5,14 +5,10 @@
  * the page behind their back never reaches the text they send.
  */
 
-import { readDomText, textPointAt } from './fieldText';
+import { plainSpaces, readDomText, textPointAt } from './fieldText';
 
 /** Non-breaking spaces and line breaks vary with how the editor writes the edit. */
-const comparable = (text: string): string =>
-  text
-    .replace(/\u00a0/g, ' ')
-    .replace(/\n+/g, '\n')
-    .trim();
+const comparable = (text: string): string => plainSpaces(text).replace(/\n+/g, '\n').trim();
 
 /** Let the editor handle events and draw. A hidden tab draws nothing, so do not wait for it. */
 function settle(): Promise<void> {

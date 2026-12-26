@@ -23,6 +23,9 @@ export interface FieldText {
 const BLOCK =
   /^(?:ADDRESS|ARTICLE|ASIDE|BLOCKQUOTE|DD|DIV|DL|DT|FIGCAPTION|FIGURE|FOOTER|H[1-6]|HEADER|HR|LI|MAIN|OL|P|PRE|SECTION|TABLE|TD|TH|TR|UL)$/;
 
+/** `text` with non-breaking spaces as ordinary ones, at the same offsets. */
+export const plainSpaces = (text: string): string => text.replaceAll('\u00a0', ' ');
+
 /** Read `root` with one line break per visual line end. */
 export function readDomText(root: Node): FieldText {
   const segments: Segment[] = [];

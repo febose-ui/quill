@@ -2,7 +2,7 @@
 // text, not only the page, and underlines must follow edits the editor makes without an input event.
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
-import { chromium, type Page } from "@playwright/test";
+import { chromium, type Page, type Worker } from "@playwright/test";
 import { test, expect } from "./harness";
 import { EDITORS, ensureEditorsBuilt, LINES, modelText, waitReady } from "./adapter-hooks";
 
@@ -10,7 +10,7 @@ const OFFLINE = resolve(import.meta.dirname, "../../../../apps/extension/dist");
 test.skip(!existsSync(OFFLINE), "build it first: pnpm --filter @quill/extension build");
 test.beforeAll(() => ensureEditorsBuilt());
 
-async function open(url: string, run: (page: Page) => Promise<void>) {
+async function open(url: string, run: (page: Page, worker: Worker) => Promise<void>) {
   const context = await chromium.launchPersistentContext("", {
     channel: "chromium",
     args: [`--disable-extensions-except=${OFFLINE}`, `--load-extension=${OFFLINE}`],
@@ -20,7 +20,7 @@ async function open(url: string, run: (page: Page) => Promise<void>) {
     await page.goto(url);
     await waitReady(page);
     await page.locator(await page.evaluate(() => (window as any).__fixture.editor)).click();
-    await run(page);
+    await run(page, context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker")));
   } finally {
     await context.close();
   }
@@ -75,3 +75,22 @@ for (const ed of EDITORS.filter((e) => ["prosemirror", "lexical", "slate", "draf
     });
   });
 }
+
+test("offline: a rewrite from the panel keeps links, bold text and lists, and can be taken back", async ({ fixture }) => {
+  await open(fixture("editors/plain-p.html"), async (page, worker) => {
+    const html = `<p>We utilize the <a href="https://x.test/">new plan</a> in order to <b>ship on time</b>.</p><ul><li>Furthermore, it is <i>very</i> good.</li></ul>`;
+    const editor = page.locator(await page.evaluate(() => (window as any).__fixture.editor));
+    await editor.evaluate((el, html) => { el.innerHTML = html; }, html);
+    const rewrite = (from: string, to: string) => worker.evaluate(async ([from, to]) => {
+      const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+      await chrome.tabs.sendMessage(tab!.id!, { type: "REPLACE_DOCUMENT", expectedText: from, text: to }).catch(() => {});
+    }, [from, to] as const);
+    const now = () => editor.evaluate((el) => el.innerHTML.replaceAll("&nbsp;", " "));
+    const before = "We utilize the new plan in order to ship on time.\nFurthermore, it is very good.";
+    const after = "We use the new plan to ship on time.\nAlso, it is very good.";
+    await rewrite(before, after);
+    await expect.poll(now).toBe(html.replace("utilize", "use").replace(" in order", "").replace("Furthermore", "Also"));
+    await rewrite(after, before);
+    await expect.poll(now).toBe(html);
+  });
+});
