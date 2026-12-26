@@ -39,6 +39,13 @@ function formatGoals(goals?: Goals): string {
   return `Target audience: ${g.audience}; Formality: ${g.formality}; Domain: ${g.domain}; Intent: ${g.intent}.`;
 }
 
+function assertComplete<T extends { truncated: boolean }>(result: T): T {
+  if (result.truncated) {
+    throw new Error("The text is too long to finish in one go. Try a shorter passage.");
+  }
+  return result;
+}
+
 export async function streamRewrite(params: {
   text: string;
   mode: RewriteMode;
@@ -71,16 +78,19 @@ export async function streamRewrite(params: {
       { role: "user" as const, content: params.text },
     ],
     temperature: params.mode === "expand" || params.mode === "improve" ? 0.35 : 0.25,
-    maxTokens: 2400,
+    // About four characters a token, with room for "expand" to double the text.
+    maxTokens: Math.min(16_000, Math.max(2400, Math.ceil(params.text.length / 2))),
     signal: params.signal,
     onDelta: params.onDelta,
   };
   // Interactive fast rewrites: whichever of the primary (Haiku 5.5) or the
   // existing fast fallback produces the first content token wins. best/think
   // keep their normal model routing and budgets.
-  return quality === "fast"
-    ? streamChatCompletionFirstWins({ quality, ...common })
-    : streamChatCompletion({ quality, ...common });
+  return assertComplete(
+    quality === "fast"
+      ? await streamChatCompletionFirstWins({ quality, ...common })
+      : await streamChatCompletion({ quality, ...common }),
+  );
 }
 
 export async function streamReply(params: {
@@ -112,7 +122,7 @@ export async function streamReply(params: {
     `User's intent for the reply: ${params.intent}`,
   ].join("\n");
 
-  return streamChatCompletion({
+  const result = await streamChatCompletion({
     quality: params.quality ?? "fast",
     messages: [
       { role: "system", content: system },
@@ -123,6 +133,7 @@ export async function streamReply(params: {
     signal: params.signal,
     onDelta: params.onDelta,
   });
+  return assertComplete(result);
 }
 
 export async function generateExplanation(params: {
@@ -169,7 +180,7 @@ export async function generateExplanation(params: {
     });
 
     const trimmed = res.text.trim();
-    return trimmed.length > 0 ? trimmed : fallbackExplanation;
+    return trimmed.length > 0 && !res.truncated ? trimmed : fallbackExplanation;
   } catch {
     return fallbackExplanation;
   }

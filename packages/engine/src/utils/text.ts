@@ -137,6 +137,19 @@ export function isInDictionary(
   return false;
 }
 
+const WORD_CHAR = /[\p{L}\p{N}\p{M}]/u;
+
+/** Like `indexOf`, but never matches part of a longer word ("form" in "information"). */
+function indexOfWhole(text: string, part: string, from = 0): number {
+  for (let at = text.indexOf(part, from); at !== -1; at = text.indexOf(part, at + 1)) {
+    const end = at + part.length;
+    const startsInside = WORD_CHAR.test(text[at - 1] ?? "") && WORD_CHAR.test(part[0]);
+    const endsInside = WORD_CHAR.test(text[end] ?? "") && WORD_CHAR.test(part[part.length - 1]);
+    if (!startsInside && !endsInside) return at;
+  }
+  return -1;
+}
+
 /**
  * Validates and, if slightly shifted, repairs UTF-16 character offsets against `text`.
  * Returns exact `{ start, end }` if `text.slice(start, end) === original`, or null.
@@ -176,7 +189,7 @@ export function resolveExactOffset(
     let bestDist = Infinity;
     let searchFrom = 0;
     while (searchFrom <= slice.length) {
-      const found = slice.indexOf(original, searchFrom);
+      const found = indexOfWhole(slice, original, searchFrom);
       if (found === -1) break;
       const absStart = windowStart + found;
       const dist = Math.abs(absStart - clampedHint);
@@ -192,11 +205,11 @@ export function resolveExactOffset(
   }
 
   // Otherwise only accept if `original` occurs uniquely in `text`
-  const firstIdx = text.indexOf(original);
+  const firstIdx = indexOfWhole(text, original);
   if (firstIdx === -1) {
     return null;
   }
-  const secondIdx = text.indexOf(original, firstIdx + 1);
+  const secondIdx = indexOfWhole(text, original, firstIdx + 1);
   if (secondIdx !== -1) {
     // Ambiguous without valid hintStart
     return null;

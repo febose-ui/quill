@@ -22,8 +22,17 @@ export type StreamOptions = {
   firstTokenRequiresContent?: boolean;
 };
 
+export type StreamResult = {
+  model: string;
+  fellBack: boolean;
+  /** The model stopped at the token limit, so its text is incomplete. */
+  truncated: boolean;
+};
+
 export type CompleteOptions = Omit<StreamOptions, "onDelta"> & {
   totalTimeoutMs?: number;
+  /** Return what arrived, marked `timedOut`, instead of throwing at `totalTimeoutMs`. */
+  keepPartial?: boolean;
 };
 
 const proxyAgent = new Agent({
@@ -86,7 +95,7 @@ async function streamSingleModel(params: {
   firstTokenRequiresContent?: boolean;
   signal?: AbortSignal;
   onDelta: (delta: string) => void;
-}): Promise<void> {
+}): Promise<{ truncated: boolean }> {
   const {
     model,
     apiKey,
@@ -102,6 +111,8 @@ async function streamSingleModel(params: {
   const localController = new AbortController();
   let timedOutBeforeFirstToken = false;
   let receivedFirstToken = false;
+  let receivedContent = false;
+  let truncated = false;
 
   const onParentAbort = () => localController.abort(signal?.reason);
   if (signal) {
@@ -163,10 +174,12 @@ async function streamSingleModel(params: {
     const decoder = new TextDecoder();
     let buffer = "";
 
-    while (true) {
+    let ended = false;
+    while (!ended) {
       const { value, done } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
+      ended = done;
+      // The last line may arrive without a line break.
+      buffer += done ? `${decoder.decode()}\n` : decoder.decode(value, { stream: true });
 
       let newlineIdx: number;
       while ((newlineIdx = buffer.indexOf("\n")) !== -1) {
@@ -177,7 +190,8 @@ async function streamSingleModel(params: {
 
         const payload = line.slice(5).trim();
         if (payload === "[DONE]") {
-          return;
+          ended = true;
+          break;
         }
         try {
           const parsed = JSON.parse(payload) as {
@@ -185,6 +199,7 @@ async function streamSingleModel(params: {
             choices?: Array<{
               delta?: { content?: string; reasoning_content?: string };
               message?: { content?: string };
+              finish_reason?: string | null;
             }>;
           };
           if (parsed.error) {
@@ -194,8 +209,10 @@ async function streamSingleModel(params: {
             );
           }
           const choice = parsed.choices?.[0];
+          if (choice?.finish_reason === "length") truncated = true;
           const delta = choice?.delta?.content ?? choice?.message?.content;
           if (typeof delta === "string" && delta.length > 0) {
+            receivedContent = true;
             if (!receivedFirstToken) {
               receivedFirstToken = true;
               if (ttftTimer) clearTimeout(ttftTimer);
@@ -219,6 +236,10 @@ async function streamSingleModel(params: {
         }
       }
     }
+    if (!receivedContent) {
+      throw new ProxyUpstreamError(502, `Model ${model} returned no text`);
+    }
+    return { truncated };
   } catch (err) {
     if (timedOutBeforeFirstToken) {
       throw new ProxyUpstreamError(
@@ -237,7 +258,7 @@ async function streamSingleModel(params: {
 
 export async function streamChatCompletion(
   options: StreamOptions,
-): Promise<{ model: string; fellBack: boolean }> {
+): Promise<StreamResult> {
   const apiKey = getProxyApiKey();
   if (!apiKey) {
     throw new ProxyAuthError(
@@ -262,7 +283,7 @@ export async function streamChatCompletion(
   };
 
   try {
-    await streamSingleModel({
+    const { truncated } = await streamSingleModel({
       model: primaryModel,
       apiKey,
       messages: options.messages,
@@ -278,14 +299,14 @@ export async function streamChatCompletion(
       onDelta: wrappedOnDelta,
     });
     options.onModelUsed?.(primaryModel, false);
-    return { model: primaryModel, fellBack: false };
+    return { model: primaryModel, fellBack: false, truncated };
   } catch (err) {
     // Never fall back if caller aborted or we already streamed partial tokens
     if (options.signal?.aborted || emittedAnyDelta || !fallbackModel) {
       throw err;
     }
 
-    await streamSingleModel({
+    const { truncated } = await streamSingleModel({
       model: fallbackModel,
       apiKey,
       messages: options.messages,
@@ -295,7 +316,7 @@ export async function streamChatCompletion(
       onDelta: options.onDelta,
     });
     options.onModelUsed?.(fallbackModel, true);
-    return { model: fallbackModel, fellBack: true };
+    return { model: fallbackModel, fellBack: true, truncated };
   }
 }
 
@@ -308,7 +329,7 @@ export async function streamChatCompletion(
  */
 export async function streamChatCompletionFirstWins(
   options: StreamOptions,
-): Promise<{ model: string; fellBack: boolean }> {
+): Promise<StreamResult> {
   const apiKey = getProxyApiKey();
   if (!apiKey) {
     throw new ProxyAuthError("CLIProxyAPI key missing in /opt/homebrew/etc/cliproxyapi.conf");
@@ -328,16 +349,19 @@ export async function streamChatCompletionFirstWins(
   }
 
   let winner = -1;
+  let truncated = false;
   let failures = 0;
   let lastError: unknown;
   const globalTimer = setTimeout(() => {
     controllers.forEach((c) => c.abort(new Error("Rewrite race timed out")));
-  }, 8000);
+  }, options.ttftTimeoutMs ?? 8000);
 
   const claim = (i: number): boolean => {
     if (winner !== -1 && winner !== i) return false;
     if (winner === -1) {
       winner = i;
+      // The deadline is for the first word: a long rewrite may take longer.
+      clearTimeout(globalTimer);
       controllers.forEach((c, j) => { if (j !== i) c.abort(new Error("Lost rewrite race")); });
     }
     return true;
@@ -356,7 +380,9 @@ export async function streamChatCompletionFirstWins(
           if (claim(i)) options.onDelta(delta);
         },
       }).then(
-        () => { claim(i); },
+        (result) => {
+          if (winner === i) truncated = result.truncated;
+        },
         (err) => {
           if (winner === i) throw err;
           failures++;
@@ -368,7 +394,7 @@ export async function streamChatCompletionFirstWins(
     if (winner === -1) throw lastError ?? new ProxyUpstreamError(502, "No model produced output");
     const usedModel = models[winner];
     options.onModelUsed?.(usedModel, winner > 0);
-    return { model: usedModel, fellBack: winner > 0 };
+    return { model: usedModel, fellBack: winner > 0, truncated };
   } finally {
     clearTimeout(globalTimer);
     if (options.signal) options.signal.removeEventListener("abort", onParentAbort);
@@ -377,7 +403,7 @@ export async function streamChatCompletionFirstWins(
 
 export async function completeChat(
   options: CompleteOptions,
-): Promise<{ text: string; model: string; fellBack: boolean }> {
+): Promise<StreamResult & { text: string; timedOut: boolean }> {
   const controller = new AbortController();
   const onParentAbort = () => controller.abort(options.signal?.reason);
   if (options.signal) {
@@ -388,8 +414,10 @@ export async function completeChat(
   }
 
   let timeoutTimer: NodeJS.Timeout | undefined;
+  let timedOut = false;
   if (options.totalTimeoutMs && options.totalTimeoutMs > 0) {
     timeoutTimer = setTimeout(() => {
+      timedOut = true;
       controller.abort(new Error("AI request timed out"));
     }, options.totalTimeoutMs);
   }
@@ -403,7 +431,10 @@ export async function completeChat(
         output += d;
       },
     });
-    return { text: output, ...result };
+    return { text: output, timedOut: false, ...result };
+  } catch (err) {
+    if (!options.keepPartial || !timedOut || !output) throw err;
+    return { text: output, timedOut, model: "partial", fellBack: false, truncated: true };
   } finally {
     if (timeoutTimer) clearTimeout(timeoutTimer);
     if (options.signal) {

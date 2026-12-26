@@ -226,6 +226,27 @@ export function clearAiCache(): void {
   aiCache.clear();
 }
 
+/**
+ * True when putting `replacement` in place would write a neighbouring word
+ * twice: "your" -> "you're building" in "Is this your building?".
+ */
+function doublesNeighbour(
+  text: string,
+  { start, end }: { start: number; end: number },
+  replacement: string,
+): boolean {
+  const words = (s: string) => s.toLowerCase().match(/[\p{L}\p{N}'’]+/gu) ?? [];
+  const next = words(replacement);
+  if (next.length < 2) return false;
+  const original = words(text.slice(start, end));
+  const before = /([\p{L}\p{N}'’]+)\s+$/u.exec(text.slice(Math.max(0, start - 60), start))?.[1];
+  const after = /^\s+([\p{L}\p{N}'’]+)/u.exec(text.slice(end, end + 60))?.[1];
+  return (
+    (next[0] === before?.toLowerCase() && original[0] !== next[0]) ||
+    (next.at(-1) === after?.toLowerCase() && original.at(-1) !== next.at(-1))
+  );
+}
+
 export function buildCheckSystemPrompt(
   goals: Goals,
   language: LanguageOption,
@@ -270,6 +291,7 @@ export async function analyzeWithAI(params: {
   signal?: AbortSignal;
   modelOverride?: string;
   skipCache?: boolean;
+  totalTimeoutMs?: number;
 }): Promise<AiAnalysisResult> {
   const text = params.text;
   const language = params.language ?? "auto";
@@ -319,7 +341,12 @@ export async function analyzeWithAI(params: {
   let charBudget = 14_000;
   for (const p of paragraphs) {
     if (charBudget <= 0) break;
-    const chunk = p.text.slice(0, charBudget);
+    // Half a sentence reads as a fragment, so stop at the last whole one.
+    const chunk =
+      p.text.length <= charBudget
+        ? p.text
+        : (/^.*[.!?](?=\s)/su.exec(p.text.slice(0, charBudget))?.[0] ?? "");
+    if (!chunk) break;
     numberedLines.push(`[P${p.index}] ${chunk}`);
     charBudget -= chunk.length;
   }
@@ -341,7 +368,8 @@ export async function analyzeWithAI(params: {
     // the weaker model on any warm-up hiccup — the measured run-to-run
     // recall variance), and leave the fallback room inside the total budget.
     ttftTimeoutMs: params.modelOverride ? 12_000 : 4_000,
-    totalTimeoutMs: params.modelOverride ? 35_000 : 12_000,
+    totalTimeoutMs: params.totalTimeoutMs ?? (params.modelOverride ? 35_000 : 12_000),
+    keepPartial: true,
     signal: params.signal,
   });
 
@@ -407,14 +435,17 @@ export async function analyzeWithAI(params: {
       continue;
     }
 
+    const span = resolved;
     const replacements = Array.isArray(raw.replacements)
       ? raw.replacements
           .filter((r): r is string => typeof r === "string" && r.length > 0)
           .filter((r) => r !== raw.original)
+          .filter((r) => !doublesNeighbour(text, span, r))
           .slice(0, 4)
       : [];
 
-    if (replacements.length === 0 && !raw.message) {
+    const offered = Array.isArray(raw.replacements) && raw.replacements.length > 0;
+    if (replacements.length === 0 && (offered || !raw.message)) {
       continue;
     }
 
@@ -498,7 +529,7 @@ export async function analyzeWithAI(params: {
   // text: never correct them, even if a model suggests it.
   const allowedSuggestions = filterProtectedAiSuggestions(validSuggestions, text);
 
-  if (!params.skipCache) {
+  if (!params.skipCache && !completion.timedOut) {
     setAiCache(cacheKey, { suggestions: allowedSuggestions, tone: finalTones });
   }
 

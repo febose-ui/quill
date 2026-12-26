@@ -458,3 +458,20 @@ process running. Every exit now stops it, open rewrite streams no longer delay a
 shutdown, and a LanguageTool killed during startup is reported at once instead
 of after 25 s. Stopping a live engine 0.3, 2 and 14 s after launch took 0.1 to
 0.4 s and left nothing behind.
+
+**AI replies handled more safely (2026-12-26).** Found by reading the code and
+reproduced with made-up model replies (`tests/ai-replies.test.ts`). No model was
+available, so the effect on real accuracy is not measured.
+
+- Fast rewrites were cut off 8 s after they started, however well they were
+  going. The limit now covers only the wait for the first word.
+- A rewrite or reply that hits the token limit is reported as an error instead
+  of being offered as complete, and the limit grows with the length of the text
+  (up to 16,000 tokens).
+- An empty reply from the primary model now goes to the fallback model.
+- "form" no longer matches inside "information", and a fix that would double the
+  neighbouring word ("your" to "you're building" before "building") is dropped.
+- When the 12 s limit cuts a check short, the suggestions that arrived whole are
+  kept, but not cached.
+- In texts over 14,000 characters the model sees whole sentences only. Text after
+  that point is still checked by the rules alone.
