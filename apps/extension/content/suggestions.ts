@@ -17,6 +17,7 @@ import {
   type SendMessage,
 } from '@quill/extension/cards';
 
+import { isShown, keepOver, mountOver } from './placement';
 import { readDomText, textOffsetOf, textPointAt, type TextPoint } from './fieldText';
 
 const CARD_OFFSET_Y = 6;
@@ -315,12 +316,84 @@ export function applyReplacement(
   return applyToContentEditable(field, value, issue);
 }
 
-/** Place the card just below the field so it never covers the caret. */
+/** An accepted fix: `start` identifies it to the sender, `at` is where it is now. */
+interface AcceptedFix {
+  ruleId: string;
+  start: number;
+  at: number;
+  value: string;
+  original: string;
+}
+
+const MAX_REMEMBERED_FIXES = 100;
+/** Newest first. */
+const acceptedFixes = new WeakMap<HTMLElement, AcceptedFix[]>();
+
+/** Later fixes earlier in the text move the ones after them. */
+function shiftFixes(fixes: AcceptedFix[], from: number, delta: number): void {
+  for (const fix of fixes) if (fix.at > from) fix.at += delta;
+}
+
+/** Apply a fix and remember it, so that Undo still works after the text is checked again. */
+export function acceptReplacement(field: HTMLElement, value: string, issue: Issue): boolean {
+  if (!applyReplacement(field, value, issue)) return false;
+  const fixes = acceptedFixes.get(field) ?? [];
+  shiftFixes(fixes, issue.start, value.length - issue.original.length);
+  fixes.unshift({
+    ruleId: issue.ruleId,
+    start: issue.start,
+    at: issue.start,
+    value,
+    original: issue.original,
+  });
+  acceptedFixes.set(field, fixes.slice(0, MAX_REMEMBERED_FIXES));
+  return true;
+}
+
+/** Put the original text back, unless the fixed words were changed since. */
+export function undoReplacement(field: HTMLElement, ruleId: string, start: number): boolean {
+  const fixes = acceptedFixes.get(field) ?? [];
+  const fix = fixes.find((item) => item.ruleId === ruleId && item.start === start);
+  if (!fix) return false;
+  const target = { start: fix.at, end: fix.at + fix.value.length, original: fix.value };
+  if (!applyReplacement(field, fix.original, target)) return false;
+  fixes.splice(fixes.indexOf(fix), 1);
+  shiftFixes(fixes, fix.at, fix.original.length - fix.value.length);
+  return true;
+}
+
+/**
+ * Place the card just below the field so it never covers the caret, or above it
+ * when it would hang off the window. A page behind a dialog does not scroll, so
+ * there the card stays in view even if it has to cover part of the field.
+ */
 function positionCard(card: HTMLElement, field: HTMLElement): void {
   const rect = field.getBoundingClientRect();
   card.style.left = `${Math.max(0, rect.left + window.scrollX)}px`;
-  card.style.top = `${rect.bottom + window.scrollY + CARD_OFFSET_Y}px`;
+  let top = rect.bottom + CARD_OFFSET_Y;
+  if (top + card.offsetHeight > window.innerHeight) {
+    const above = rect.top - CARD_OFFSET_Y - card.offsetHeight;
+    if (above >= 0) top = above;
+    else if (card.hasAttribute('popover')) {
+      top = Math.max(0, window.innerHeight - CARD_OFFSET_Y - card.offsetHeight);
+    }
+  }
+  card.style.top = `${top + window.scrollY}px`;
+  card.style.right = 'auto';
+  card.style.bottom = 'auto';
   card.style.zIndex = '2147483647';
+  card.style.visibility = isShown(field) ? '' : 'hidden';
+}
+
+let shown: { card: HTMLElement; field: HTMLElement } | null = null;
+
+/** Keep the open card beside its field after the page moved or hid the field. */
+export function repositionSuggestion(): void {
+  if (!shown?.card.isConnected) return;
+  const { card, field } = shown;
+  // A dialog that opened again is drawn above a card from last time.
+  keepOver(card, field, card.style.visibility === 'hidden' && isShown(field));
+  positionCard(card, field);
 }
 
 /**
@@ -371,7 +444,8 @@ export function showSuggestionFor(
 
     const handlers = createContractHandlers(issue, {
       send: options.send,
-      applyReplacement: (value, target) => applyReplacement(field, value, target),
+      applyReplacement: (value, target) => acceptReplacement(field, value, target),
+      applyUndo: (_value, target) => undoReplacement(field, target.ruleId, target.start),
     });
 
     const nextCard = renderSuggestionCard(issue, handlers, {
@@ -389,9 +463,10 @@ export function showSuggestionFor(
       },
     });
 
-    positionCard(nextCard, field);
     card = nextCard;
-    document.body.appendChild(card);
+    mountOver(card, field);
+    positionCard(card, field);
+    shown = { card, field };
   };
 
   mount();

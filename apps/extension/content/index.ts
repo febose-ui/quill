@@ -21,12 +21,19 @@ import { buildDecorationPlan } from './logic';
 import {
   redraw,
   redrawAll,
+  refreshMoved,
   removeAllOverlays,
   removeOverlay,
   repositionAll,
   renderPlan,
 } from './overlay';
-import { applyReplacement, showSuggestionFor } from './suggestions';
+import {
+  acceptReplacement,
+  applyReplacement,
+  repositionSuggestion,
+  showSuggestionFor,
+  undoReplacement,
+} from './suggestions';
 
 export { buildDecorationPlan, issueToRange } from './logic';
 export type { Decoration, DecorationPlan, DecorationRange } from './logic';
@@ -39,6 +46,9 @@ export {
   removeAllOverlays,
   removeOverlay,
 } from './overlay';
+
+/** How often to look for fields the page moved or restyled without an event. */
+const LAYOUT_CHECK_MS = 500;
 
 let started = false;
 let activeField: HTMLElement | null = null;
@@ -55,6 +65,7 @@ let fieldResizeObserver: ResizeObserver | null = null;
 /** Desktop browser zoom resizes the visual viewport, not always `window`. */
 let visualViewportTarget: VisualViewport | null = null;
 let dismissSuggestion: (() => void) | null = null;
+let layoutTimer: ReturnType<typeof setInterval> | null = null;
 
 /** Dismiss any suggestion card from a previous result / field. */
 function clearSuggestion(): void {
@@ -228,11 +239,11 @@ function applyReplacementFromMessage(
   // Without a matching checked issue we cannot verify the covered text.
   if (!issue) return;
 
-  applyReplacement(field, message.value, issue);
+  acceptReplacement(field, message.value, issue);
 }
 
 /**
- * Undo an accepted fix. The checked issue still carries the original text; the
+ * Undo an accepted fix, from memory if this page made it. Otherwise the checked issue still carries the original text; the
  * message describes the range now occupied by the replacement. Verify that
  * range reads as `value`, then splice the original back through the same safe
  * edit path. Without a matching cached issue nothing is touched.
@@ -240,6 +251,7 @@ function applyReplacementFromMessage(
 function undoReplacementFromMessage(message: Extract<Message, { type: 'UNDO_REPLACEMENT' }>): void {
   const field = activeField;
   if (!field) return;
+  if (undoReplacement(field, message.ruleId, message.start)) return;
 
   const issues = issuesByField.get(field) ?? [];
   const issue = issues.find(
@@ -391,6 +403,7 @@ function onViewportChange(): void {
   // (reflow) or an internal field scroll would otherwise leave them stale.
   repositionAll();
   redrawAll();
+  repositionSuggestion();
 }
 
 /** Start observing editable fields and listening for check results. Idempotent. */
@@ -428,6 +441,11 @@ export function start(): void {
     if (activeField) fieldResizeObserver.observe(activeField);
   }
 
+  layoutTimer = setInterval(() => {
+    refreshMoved();
+    repositionSuggestion();
+  }, LAYOUT_CHECK_MS);
+
   observer = new MutationObserver(onMutation);
   observer.observe(document.body ?? document.documentElement, {
     childList: true,
@@ -455,6 +473,9 @@ export function stop(): void {
     clearTimeout(inputTimer);
     inputTimer = null;
   }
+
+  if (layoutTimer !== null) clearInterval(layoutTimer);
+  layoutTimer = null;
 
   clearSuggestion();
 

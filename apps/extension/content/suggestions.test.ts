@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
 import type { Issue } from '@quill/core';
 import type { Message } from '@quill/extension/shared/messages';
-import { showSuggestionFor } from './suggestions';
+import { acceptReplacement, showSuggestionFor, undoReplacement } from './suggestions';
 
 let sendMessage: Mock<(message: Message) => void>;
 
@@ -275,5 +275,94 @@ describe('showSuggestionFor', () => {
     expect(card()?.querySelector('.quill-card-position')?.textContent).toBe('3 of 3');
     card()?.querySelector<HTMLButtonElement>('.quill-card-close')?.click();
     expect(card()).toBeNull();
+  });
+});
+
+describe('card position', () => {
+  const place = (top: number, height: number): string => {
+    const field = document.createElement('textarea');
+    field.value = 'teh';
+    document.body.appendChild(field);
+    vi.spyOn(field, 'getBoundingClientRect').mockReturnValue({
+      left: 20,
+      top,
+      bottom: top + height,
+      width: 300,
+      height,
+    } as DOMRect);
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(200);
+    vi.stubGlobal('innerHeight', 600);
+    const dismiss = showSuggestionFor(field, [
+      {
+        ruleId: 'spelling',
+        category: 'spelling',
+        severity: 'error',
+        title: 'Spelling',
+        message: 'Check',
+        start: 0,
+        end: 3,
+        original: 'teh',
+        replacements: [{ value: 'the' }],
+      },
+    ]);
+    const result = document.querySelector<HTMLElement>('.quill-suggestion-card')!.style.top;
+    dismiss();
+    field.remove();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    return result;
+  };
+
+  it('sits below the field when there is room', () => {
+    expect(place(100, 50)).toBe('156px');
+  });
+
+  it('moves above a field near the bottom of the window', () => {
+    expect(place(500, 50)).toBe('294px');
+  });
+
+  it('stays below a field that fills the window, where the page can scroll to it', () => {
+    expect(place(10, 580)).toBe('596px');
+  });
+});
+
+describe('undoing an accepted fix', () => {
+  const setup = () => {
+    const field = document.createElement('textarea');
+    field.value = 'teh recieve teh';
+    document.body.appendChild(field);
+    return { field, issues: navigationIssues() };
+  };
+
+  it('restores each fix, in any order, after fixes of a different length', () => {
+    const { field, issues } = setup();
+    acceptReplacement(field, 'the', issues[2]!);
+    acceptReplacement(field, 'received', issues[1]!);
+    acceptReplacement(field, 'these', issues[0]!);
+    expect(field.value).toBe('these received the');
+
+    expect(undoReplacement(field, 'spelling-c', 12)).toBe(true);
+    expect(field.value).toBe('these received teh');
+    expect(undoReplacement(field, 'spelling-a', 0)).toBe(true);
+    expect(undoReplacement(field, 'spelling-b', 4)).toBe(true);
+    expect(field.value).toBe('teh recieve teh');
+    expect(undoReplacement(field, 'spelling-b', 4)).toBe(false);
+  });
+
+  it('leaves the text alone when the fixed word was edited since', () => {
+    const { field, issues } = setup();
+    acceptReplacement(field, 'the', issues[0]!);
+    field.value = 'thy recieve teh';
+    expect(undoReplacement(field, 'spelling-a', 0)).toBe(false);
+    expect(field.value).toBe('thy recieve teh');
+  });
+
+  it("works from the card's own Undo button", () => {
+    const { field, issues } = setup();
+    showSuggestionFor(field, issues);
+    document.querySelector<HTMLButtonElement>('.quill-card-accept')!.click();
+    expect(field.value).toBe('the recieve teh');
+    document.querySelector<HTMLButtonElement>('.quill-undo-button')!.click();
+    expect(field.value).toBe('teh recieve teh');
   });
 });

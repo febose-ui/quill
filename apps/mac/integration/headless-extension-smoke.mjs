@@ -61,6 +61,7 @@ try {
     BRAVE,
     [
       '--headless=new',
+      '--window-size=1280,900',
       '--disable-gpu',
       '--no-first-run',
       '--no-default-browser-check',
@@ -209,6 +210,88 @@ try {
     }
     log(genre, 'underlines and', genre === 'email' ? 'dismiss' : 'accept', 'passed');
   }
+  // Where the underlines are drawn, against where the browser draws the words.
+  const fieldText = 'I recieve teh letters. We went home.';
+  const drift = `(() => {
+    const field = document.activeElement;
+    const mirror = document.createElement('div');
+    const style = getComputedStyle(field);
+    for (const k of ['font', 'letterSpacing', 'padding', 'border', 'textAlign', 'boxSizing', 'width', 'height']) mirror.style[k] = style[k];
+    Object.assign(mirror.style, { position: 'absolute', top: 0, left: 0, whiteSpace: 'pre-wrap', overflowWrap: 'break-word' });
+    mirror.textContent = field.value;
+    field.parentElement.append(mirror);
+    const from = mirror.getBoundingClientRect();
+    const to = field.getBoundingClientRect();
+    const words = ['recieve', 'teh'].map((w) => {
+      const range = document.createRange();
+      range.setStart(mirror.firstChild, field.value.indexOf(w));
+      range.setEnd(mirror.firstChild, field.value.indexOf(w) + w.length);
+      const r = range.getBoundingClientRect();
+      return [r.left - from.left + to.left, r.bottom - from.top + to.top, r.width];
+    });
+    mirror.remove();
+    const lines = [...document.querySelectorAll('[data-quill-underline]')].filter((u) => u.checkVisibility())
+      .map((u) => u.getBoundingClientRect()).map((r) => [r.left, r.bottom, r.width]);
+    if (lines.length !== 2) return 1e6;
+    return Math.max(...words.flatMap((w, i) => w.map((v, j) => Math.abs(v - lines[i][j]))));
+  })()`;
+  const typeInto = (selector) =>
+    evalJs(
+      `(() => { const t=document.querySelector(${JSON.stringify(selector)}); t.focus(); t.value=''; t.dispatchEvent(new Event('input',{bubbles:true})); t.value=${JSON.stringify(fieldText)}; t.dispatchEvent(new Event('input',{bubbles:true})); })()`,
+    );
+  await typeInto('#t');
+  await waitFor(`${drift} < 2`, 'underlines on their words');
+  for (const [name, change] of [
+    ['border', "t.style.border='10px solid'"],
+    ['positioned body', "document.body.style.cssText='position:relative;margin:40px'"],
+    ['font size', "t.style.fontSize='24px'"],
+    ['alignment', "t.style.textAlign='center'"],
+    ['moved', "t.style.marginTop='37px'"],
+  ]) {
+    await evalJs(`(() => { const t=document.getElementById('t'); ${change}; })()`);
+    await waitFor(`${drift} < 2`, 'underlines after: ' + name);
+  }
+  await evalJs("document.getElementById('t').style.visibility='hidden'");
+  await waitFor(
+    "![...document.querySelectorAll('[data-quill-underline]')].some((u) => u.checkVisibility())",
+    'no underlines over a hidden field',
+  );
+  await evalJs(
+    "document.getElementById('t').removeAttribute('style'); document.body.removeAttribute('style')",
+  );
+  log('underlines follow a restyled page');
+
+  // Inside a modal dialog, clicks only reach what the browser puts on top.
+  const topmost = (selector) =>
+    `(() => { const el=document.querySelector(${JSON.stringify(selector)}); if (!el) return false; const r=el.getBoundingClientRect(); return document.elementFromPoint(r.left+r.width/2, r.top+r.height/2) === el; })()`;
+  await evalJs(
+    `document.body.insertAdjacentHTML('beforeend', '<dialog id="d"><textarea style="width:400px;height:60px"></textarea></dialog>'); document.getElementById('d').showModal()`,
+  );
+  await typeInto('#d textarea');
+  await waitFor(`${drift} < 2`, 'underlines in a dialog');
+  for (const round of ['opened', 'reopened']) {
+    await waitFor(topmost('.quill-card-accept'), 'card on top of a dialog, ' + round);
+    // Underlines let clicks through, so ask for them while they do not.
+    await waitFor(
+      `(() => { const u=document.querySelector('[data-quill-underline]'); const o=u?.parentElement; if (!o) return false; o.style.pointerEvents=u.style.pointerEvents='auto'; const r=u.getBoundingClientRect(); const hit=document.elementFromPoint(r.left+r.width/2, r.top+1)===u; o.style.pointerEvents=u.style.pointerEvents='none'; return hit; })()`,
+      'underline on top of a dialog, ' + round,
+    );
+    if (round === 'opened') {
+      await evalJs("document.getElementById('d').close()");
+      await sleep(700);
+      await evalJs("document.getElementById('d').showModal()");
+    }
+  }
+  await evalJs("document.querySelector('.quill-card-accept').click()");
+  await waitFor(topmost('.quill-undo-button'), 'Undo on top of a dialog');
+  await evalJs("document.querySelector('.quill-undo-button').click()");
+  await waitFor(
+    `document.querySelector('#d textarea').value === ${JSON.stringify(fieldText)}`,
+    'Undo in a dialog',
+  );
+  await evalJs("document.getElementById('d').remove()");
+  log('dialog: underlines, card and Undo passed');
+
   // Exercise the extension panel as a real extension page, preserving the
   // student's local editor as the active tab.
   const targetList = await (await httpGet(`http://127.0.0.1:${CDP_PORT}/json`)).json();

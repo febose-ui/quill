@@ -75,6 +75,21 @@ those above everything else. Quill's root now moves into that element while it
 holds the focus and returns to the page afterwards (`ui/root.ts`,
 `top-layer.spec.ts`). Escape still closes Quill's panel before the dialog.
 
+### The same in the offline extension
+
+`apps/extension` draws its own underlines. They were off by the width of a text
+box's border, far off when the page positions `<body>`, stayed behind when text
+moved or was restyled, painted outside scroll containers and over hidden fields,
+and could not be seen in dialogs. Fixed in `content/placement.ts` and
+`content/overlay.ts`, which now look twice a second for moved text. The headless
+smoke test measures this in a real browser, including Accept and Undo in a
+dialog; it fails on the old code.
+
+Undo after accepting a fix did nothing in the offline extension, from the card
+or the side panel: the two sides disagreed about what the message carries, and
+the fix was forgotten at the next check. The page now remembers its fixes. The
+card also opens above the field when it would hang off the window.
+
 ## 2026-11-20 — bug hunt: synonyms flake root-caused; suites green
 
 Baseline gate on a clean tree (main `cf3f802`): `pnpm check` **77 files /

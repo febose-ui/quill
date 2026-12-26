@@ -3,6 +3,7 @@
  * OWNED BY ext-cards. Pure DOM - no network, no models, no AI calls.
  */
 import type { Issue } from '@quill/core';
+import { mountOver } from '@quill/extension/content/placement';
 import type { CardHandlers } from './handlers';
 import { ensureCardStyles } from './style';
 import { resolveCardTheme } from './theme';
@@ -76,7 +77,12 @@ function dismissUndoToast(): void {
   activeUndoToast = null;
 }
 
-function showUndoToast(handlers: CardHandlers, value: string, issue: Issue): void {
+function showUndoToast(
+  handlers: CardHandlers,
+  value: string,
+  issue: Issue,
+  card: HTMLElement,
+): void {
   if (!handlers.onUndo) return;
   dismissUndoToast();
 
@@ -100,7 +106,9 @@ function showUndoToast(handlers: CardHandlers, value: string, issue: Issue): voi
   close.setAttribute('aria-label', 'Dismiss undo message');
   close.addEventListener('click', dismissUndoToast);
   toast.append(label, undo, close);
-  document.body.appendChild(toast);
+  toast.style.left = 'auto';
+  toast.style.top = 'auto';
+  mountOver(toast, card);
   activeUndoToast = toast;
 
   document.addEventListener(
@@ -195,7 +203,7 @@ export function renderSuggestionCard(
         const value = issue.replacements[acceptIndex]?.value;
         if (value !== undefined) {
           handlers.onAccept(value);
-          showUndoToast(handlers, value, issue);
+          showUndoToast(handlers, value, issue, card);
           close();
         }
         return;
@@ -205,7 +213,7 @@ export function renderSuggestionCard(
         event.stopPropagation();
         const value = issue.replacements[0].value;
         handlers.onAccept(value);
-        showUndoToast(handlers, value, issue);
+        showUndoToast(handlers, value, issue, card);
         close();
       } else if (key === 'i') {
         event.preventDefault();
@@ -306,7 +314,7 @@ export function renderSuggestionCard(
     if (index < 9) button.setAttribute('aria-keyshortcuts', String(index + 1));
     button.addEventListener('click', () => {
       handlers.onAccept(replacement.value);
-      showUndoToast(handlers, replacement.value, issue);
+      showUndoToast(handlers, replacement.value, issue, card);
       close();
     });
     replacements.appendChild(button);
