@@ -46,13 +46,16 @@ same reason the hard-negative run failed on all 44 items and says nothing.
 - Two short statements joined by a comma ("I was tired, I went to bed early.")
   are flagged, except in casual writing. LanguageTool's serial-comma suggestion
   is off: "apples, pears and grapes" is correct.
+- "Repeated across paragraphs" gave a wrong end position unless the word first
+  appeared in the opening paragraph. Found by 250 random edits, undos and pastes,
+  where cached and fresh results otherwise always matched.
 - Stress probe: 20 cold 1,000-word checks p50 54 ms, p95 91 ms; 60 parallel
   checks all succeed, slowest 566 ms; 1,500 documents took memory from 117 MB to
   168 MB.
 - LanguageTool runs with `TCP_NODELAY`. Kept-alive requests on Linux waited about
   40 ms without it; the median fell from about 48 ms to 15–19 ms.
 
-Engine suite: 44 files / 478 tests pass.
+Engine suite: 45 files / 480 tests pass.
 
 ## 2026-11-20 — bug-hunt hardening (huge pastes, LT OOM, observability)
 

@@ -14,7 +14,7 @@ was rebuilt from its descriptions. **Expect conflicts when merging with them.**
 
 - Changed: see the 2026-12-26 sections of `docs/STATUS-engine.md` and
   `docs/STATUS-extension.md`, and `docs/VERIFY-BUGFIXES.md` for the 44 findings.
-- Verified: root `pnpm check` 919 tests; engine 478; mock Playwright 264 passed,
+- Verified: root `pnpm check` 919 tests; engine 480; mock Playwright 264 passed,
   11 skipped; both headless smokes. Real-engine Playwright: 184 passed, 81
   skipped, 10 failed for want of a model.
 - Open: the Mac shortcut and Swift helper need a Mac; the full AI pipeline needs

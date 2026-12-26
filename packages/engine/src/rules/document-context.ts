@@ -201,7 +201,7 @@ export function findCrossParagraphRepetition(text: string, dict: Set<string>): S
       let set = byWord.get(w);
       if (!set) { set = new Set(); byWord.set(w, set); }
       set.add(pi);
-      if (!first.has(w)) first.set(w, { ...o, start: o.start + cursor[pi] });
+      if (!first.has(w)) first.set(w, { ...o, start: o.start + cursor[pi], end: o.end + cursor[pi] });
     }
   });
   const out: Suggestion[] = [];
