@@ -52,8 +52,8 @@ pnpm --filter @quill/extension build</code></pre>
 
         <h2>Engine-backed extension (Chrome / Brave)</h2>
         <p>
-          Needs Node.js 22 or newer and Java 17 or newer. LanguageTool is downloaded once, during
-          setup.
+          Needs Node.js 22 or newer and Java 17 or newer. The grammar checker is downloaded once,
+          during setup.
         </p>
         <pre><code>cd ~/quill
 pnpm --filter engine run setup
@@ -71,7 +71,7 @@ npm run build</code></pre>
           <li>Load <code>packages/extension/dist</code> as an unpacked extension, the same way.</li>
           <li>
             To use AI, set <code>QUILL_PROXY_BASE_URL</code> and <code>QUILL_PROXY_API_KEY</code> to
-            your own OpenAI-compatible proxy before starting the engine.
+            your own local model proxy before starting the engine.
           </li>
         </ol>
 

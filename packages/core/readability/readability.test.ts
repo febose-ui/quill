@@ -41,7 +41,7 @@ describe('sentenceStats', () => {
 
   it('tokenizes accented and non-Latin text without fragmenting or dropping it', () => {
     // Regression for BUGS-core-algorithms 6.
-    expect(sentenceStats('Café naïve résumé.')).toMatchObject({ words: 3, syllables: 3 });
+    expect(sentenceStats('Café naïve résumé.')).toMatchObject({ words: 3, syllables: 7 });
     expect(sentenceStats('The café is nice.').words).toBe(4);
     const greek = sentenceStats('Ελληνικά κείμενο.');
     expect(greek.words).toBe(2);
@@ -74,6 +74,18 @@ describe('syllable counting', () => {
     expect(countSyllables('people')).toBe(2);
     expect(countSyllables('Australian')).toBe(4);
     expect(countSyllables('')).toBe(0);
+  });
+
+  it('counts accented letters as the vowels they are', () => {
+    expect(countSyllables('Café')).toBe(2);
+    expect(countSyllables('naïve')).toBe(2);
+    expect(countSyllables('résumé')).toBe(3);
+    expect(countSyllables('piñata')).toBe(3);
+    expect(countSyllables('jalapeño')).toBe(4);
+    expect(countSyllables('déjà')).toBe(2);
+    expect(countSyllables('crêpe')).toBe(1);
+    expect(countSyllables('fiancée')).toBe(3);
+    expect(sentenceStats('The café serves a piñata.')).toMatchObject({ words: 5, syllables: 8 });
   });
 
   it('handles contractions', () => {

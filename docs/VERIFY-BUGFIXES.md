@@ -5,8 +5,7 @@ covers all 44 findings in the eight `BUGS-*.md` reports against the current
 code: 9 core algorithms, 7 core infrastructure, 5 background, 6 extension UI,
 7 adapters, 6 Mac, 2 integration, 2 privacy.
 
-**43 of 44 are fixed; R1-6 is fixed for word counts and remains approximate for
-syllables.** Three needed new work in this pass (marked **new**). "Probe" means
+**44 of 44 are fixed.** Three needed new work in this pass (marked **new**). "Probe" means
 the finding's own reproduction was run against today's code; "code" means the fix
 was read in the source, where the suite passes but the reproduction was not re-run.
 
@@ -17,7 +16,7 @@ was read in the source, where the suite passes but the reproduction was not re-r
 | R1-3 `i.e.` / `e.g.`                     | fixed          | probe: no flag                                                                                          |
 | R1-4 repeated-word runs                  | fixed          | probe: one issue for "the the the", none across a newline                                               |
 | R1-5 dotted initialisms                  | fixed          | probe: one sentence each                                                                                |
-| R1-6 accented and non-Latin words        | partly         | probe: words count correctly; "Café naïve résumé." scores 3 syllables, true count about 7               |
+| R1-6 accented and non-Latin words        | fixed          | probe: words count correctly; "Café naïve résumé." scores 7 syllables                                   |
 | R1-7 contractions in word counts         | fixed          | probe: no long-sentence flag                                                                            |
 | R1-8 two sentence splitters              | fixed          | probe                                                                                                   |
 | R1-9 malformed issues                    | fixed          | probe: dropped                                                                                          |

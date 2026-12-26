@@ -237,6 +237,9 @@ Offline style rules no longer flag ordinary uses such as "what kind of dog",
   with no pause between keys. Each keystroke is handled once Slate has finished
   and re-rendered, instead of in a timer that fired only after the burst.
 
+- Offline readability: accented letters are read as the vowels they are, so
+  "Café naïve résumé." scores 7 syllables, not 3 (R1-6 now closed).
+
 ## 2026-11-20 — bug hunt: synonyms flake root-caused; suites green
 
 Baseline gate on a clean tree (main `cf3f802`): `pnpm check` **77 files /

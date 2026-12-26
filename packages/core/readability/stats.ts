@@ -159,6 +159,10 @@ const SYLLABLE_EXCEPTIONS: Readonly<Record<string, number>> = {
   committee: 3,
   employee: 3,
   employees: 3,
+  cafe: 2,
+  cafes: 2,
+  naive: 2,
+  naively: 3,
   degree: 2,
   agree: 2,
   agreed: 2,
@@ -183,6 +187,34 @@ const SYLLABLE_EXCEPTIONS: Readonly<Record<string, number>> = {
   regular: 3,
   particular: 4,
   particularly: 5,
+};
+
+/**
+ * Words whose accented spelling is pronounced differently from the same letters
+ * in English ("café" has two syllables, "cafe" in the heuristic one). Keyed by
+ * the accented, lower-cased spelling.
+ */
+const ACCENTED_SYLLABLES: Readonly<Record<string, number>> = {
+  café: 2,
+  cafés: 2,
+  naïve: 2,
+  naïvely: 3,
+  résumé: 3,
+  résumés: 3,
+  fiancé: 3,
+  fiancée: 3,
+  fiancés: 3,
+  fiancées: 3,
+  cliché: 2,
+  clichés: 2,
+  protégé: 3,
+  protégée: 3,
+  protégés: 3,
+  exposé: 3,
+  exposés: 3,
+  attaché: 3,
+  attachée: 3,
+  flambé: 2,
 };
 
 function isVowel(letter: string | undefined): boolean {
@@ -285,10 +317,16 @@ export function countSyllables(word: string): number {
   const contraction = CONTRACTIONS[lower];
   if (contraction !== undefined) return contraction;
 
-  const exception = SYLLABLE_EXCEPTIONS[lower];
+  const accented = ACCENTED_SYLLABLES[lower.normalize('NFC')];
+  if (accented !== undefined) return accented;
+
+  // Read the letters without their accents so "piñata" and "déjà" are counted
+  // like "pinata" and "deja" instead of losing their accented vowels.
+  const plain = lower.normalize('NFD').replace(/\p{M}+/gu, '');
+  const exception = SYLLABLE_EXCEPTIONS[plain];
   if (exception !== undefined) return exception;
 
-  const letters = lower.replace(/[^a-z]/g, '');
+  const letters = plain.replace(/[^a-z]/g, '');
   // A non-Latin word has no a-z letters to run the vowel heuristic on, but it
   // is still a word: give it one syllable so it is counted, not dropped.
   if (letters === '') return /\p{L}/u.test(word) ? 1 : 0;
