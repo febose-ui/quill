@@ -57,6 +57,9 @@ same reason the hard-negative run failed on all 44 items and says nothing.
 
 Engine suite: 45 files / 480 tests pass.
 
+- Modern words ("omg", "sudoku", "ebook", "ensuite", "agentic", "covid", "ok",
+  "the rebrand") are no longer flagged. 37 ordinary messages, US and UK: 0 flags.
+
 ## 2026-11-20 — bug-hunt hardening (huge pastes, LT OOM, observability)
 
 Engine commits (branch `engine`, merged into `main` as `6d71a94`):

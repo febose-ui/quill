@@ -294,3 +294,14 @@ it.each([
 ])("puts the likeliest spelling of %s first", (typo, candidates, best) => {
   expect(rankSpellings(typo, candidates)[0]).toBe(best);
 });
+it("treats \"the rebrand\" as a noun but still hears a stray verb after a preposition", () => {
+  const at = (text: string, original: string) =>
+    shouldIgnoreLanguageToolMatch(text, {
+      offset: text.indexOf(original),
+      length: original.length,
+      message: "The verb form looks wrong here.",
+      rule: { id: "PREPOSITION_VERB", issueType: "grammar", category: { id: "GRAMMAR" } },
+    });
+  expect(at("There was a delay before the rebrand soon after.", "rebrand")).toBe(true);
+  expect(at("We talked about move house.", "move")).toBe(false);
+});

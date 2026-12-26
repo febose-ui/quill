@@ -37,6 +37,8 @@ const DISABLED_RULES = [
   // "Apples, pears and grapes" is correct; the serial comma is house style.
   "SERIAL_COMMA_ON",
   "SERIAL_COMMA_OFF",
+  // "covid" is an ordinary dictionary word by now.
+  "COVID_19",
 ].join(",");
 
 const DISABLED_CATEGORIES = "REPETITIONS_STYLE";
@@ -100,6 +102,20 @@ const BUILTIN_ALLOWED_SPELLING_WORDS = new Set([
   "ngl",
   "repro",
   "npm",
+  "omg",
+  "sudoku",
+  "ebook",
+  "ebooks",
+  "ensuite",
+  "skillset",
+  "skillsets",
+  "matcha",
+  "burrata",
+  "athleisure",
+  "situationship",
+  "situationships",
+  "doomscrolling",
+  "agentic",
 ]);
 
 type LtMatch = {
@@ -322,6 +338,9 @@ export function shouldIgnoreLanguageToolMatch(text: string, match: LtMatch): boo
   if (match.message.includes("unless they are closely connected and short")) return true;
   // Informal contractions are casual English, not errors (gonna, wanna, kinda).
   if (["gonna", "wanna", "kinda"].includes(original) && match.message.includes("informal")) return true;
+  // "ok" is as standard as "OK", and "the rebrand" is a noun, not a stray verb.
+  if (original === "ok" && issueType === "locale-violation") return true;
+  if (original === "rebrand" && match.rule?.id === "PREPOSITION_VERB") return true;
   // Both the musical noun and conversational idiom are valid without a hyphen.
   if (original === "low key" && match.replacements?.some(r => r.value === "low-key")) return true;
   return false;
