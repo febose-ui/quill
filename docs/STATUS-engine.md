@@ -20,7 +20,7 @@ Branch `quill/8h-loop-20261225`, base `9db631c`.
 The full pipeline was **not measured**: this machine has no model proxy. For the
 same reason the hard-negative run failed on all 44 items and says nothing.
 
-- `src/rules/usage-rules.ts`: 20 closed-list rules for agreement, tense, word
+- `src/rules/usage-rules.ts`: 32 closed-list rules for agreement, tense, word
   choice and verb patterns, tuned on `evals/tuning/usage.ts`.
 - Accented, hyphenated and mixed-case names, particles inside names ("Estádio da
   Luz") and camelCase identifiers are no longer spell-checked.
@@ -49,7 +49,7 @@ same reason the hard-negative run failed on all 44 items and says nothing.
 - LanguageTool runs with `TCP_NODELAY`. Kept-alive requests on Linux waited about
   40 ms without it; the median fell from about 48 ms to 15–19 ms.
 
-Engine suite: 44 files / 444 tests pass.
+Engine suite: 44 files / 469 tests pass.
 
 ## 2026-11-20 — bug-hunt hardening (huge pastes, LT OOM, observability)
 

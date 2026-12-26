@@ -26,6 +26,10 @@ const PAST: Record<string, string> = {
   comes: "came", visit: "visited", visits: "visited", travel: "travelled", travels: "travelled",
   forget: "forgot", forgets: "forgot", lose: "lost", loses: "lost",
 };
+const PARTICIPLE: Record<string, string> = {
+  seen: "saw", met: "met", bought: "bought", visited: "visited", finished: "finished", gone: "went", eaten: "ate",
+  written: "wrote", received: "received", watched: "watched", lost: "lost", started: "started", moved: "moved",
+};
 const SUBJECT: Record<string, string> = { me: "I", him: "he", her: "she", us: "we", them: "they" };
 
 const cap = (word: string) => word[0].toUpperCase() + word.slice(1);
@@ -251,5 +255,120 @@ export const USAGE_RULES: PatternRule[] = [
     message: 'Use "I," and put the other person first.',
     explanation: 'The subject of a verb takes "I," "he," "she" and "they."',
     replacements: (_match, [other]) => [`${cap(SUBJECT[other] ?? other)} and I`],
+  },
+  {
+    id: "PERFECT_FINISHED_TIME",
+    pattern: new RegExp(
+      String.raw`(?<=\b(?:I|he|she|we|they) )(?:have|has) (${alternatives(PARTICIPLE)})(?= (?:(?!since|over|in|until|by|for|from|of|during|than|the)[a-z]+ ){1,4}(?:yesterday(?!'s)|last (?:night|week|month|year))\b)`,
+      "gi",
+    ),
+    category: "correctness",
+    title: "Verb tense",
+    message: "Use the simple past with a finished time.",
+    explanation: 'The present perfect cannot go with "yesterday" or "last year": "I saw her yesterday."',
+    replacements: (_match, [participle]) => [PARTICIPLE[participle.toLowerCase()]],
+  },
+  {
+    id: "IS_VING_YESTERDAY",
+    pattern: /(?<=\b(?:I|he|she|it|we|they) )(?:am|is|are)(?= [a-z]+ing (?:[a-z]+ ){0,3}yesterday(?!'s)\b)/gi,
+    category: "correctness",
+    title: "Verb tense",
+    message: 'Use the past tense with "yesterday."',
+    explanation: '"Yesterday" is a finished time, so the verb is in the past.',
+    replacements: (match) => [match.toLowerCase() === "are" ? "were" : "was"],
+  },
+  {
+    id: "AGE_WITH_HAVE",
+    pattern: new RegExp(String.raw`(?<=${START}(?:I|He|She) )(have|has) (1\d|[2-9]\d) years(?=\.| and\b)`, "g"),
+    category: "correctness",
+    title: "Age",
+    message: 'Use "be" for age.',
+    explanation: 'English says "I am 25 years old," not "I have 25 years."',
+    replacements: (_match, [verb, age]) => [`${verb === "have" ? "am" : "is"} ${age} years old`],
+  },
+  {
+    id: "DO_A_DECISION",
+    pattern: /\b(do|does|did|doing|done)(?= (?:a|an) (?:big |small |final |difficult |quick |special )?(?:decision|effort|mistake|suggestion|complaint|phone call)\b)/gi,
+    category: "correctness",
+    title: "Do vs. make",
+    message: 'Use "make" with this noun.',
+    explanation: "You make a decision, an effort, a mistake, a suggestion or a phone call.",
+    replacements: (match) => {
+      const verb = { do: "make", does: "makes", did: "made", doing: "making", done: "made" }[match.toLowerCase()]!;
+      return [/^[A-Z]/.test(match) ? cap(verb) : verb];
+    },
+  },
+  {
+    id: "MAKE_HOMEWORK",
+    // "It made my homework easier" is fine, so the phrase has to end there.
+    pattern: /\b(makes?|made|making)(?= (?:my|your|his|her|our|their) homework(?:[.,!?;]| (?:yesterday|every|last night|before|after|on)\b))/g,
+    category: "correctness",
+    title: "Do vs. make",
+    message: 'Use "do" with "homework."',
+    explanation: 'You do homework; you do not "make" it.',
+    replacements: (match) => [{ make: "do", makes: "does", made: "did", making: "doing" }[match]!],
+  },
+  {
+    id: "PASS_A_GOOD_TIME",
+    pattern: /\bpass(ed)?(?= an? (?:very |really )?(?:good|great|nice|wonderful|amazing) time\b)/g,
+    category: "correctness",
+    title: "Have vs. pass",
+    message: 'You "have" a good time.',
+    explanation: 'Time passes, but people have a good time: "we had a great time."',
+    replacements: (_match, [past]) => [past ? "had" : "have"],
+  },
+  {
+    id: "HOW_IT_WORKS_QUESTION",
+    pattern: new RegExp(String.raw`(?<=${START})How (it|this|that|he|she) (work|look|feel|sound|happen|start|end|know)s\?`, "g"),
+    category: "correctness",
+    title: "Question form",
+    message: 'A question needs "does."',
+    explanation: '"How it works" is a title; the question is "How does it work?"',
+    replacements: (_match, [subject, verb]) => [`How does ${subject} ${verb}?`],
+  },
+  {
+    id: "WHAT_MEANS",
+    pattern: new RegExp(String.raw`(?<=${START})What means (it|(?:this|that|the)(?: [a-z]+)?)\?`, "g"),
+    category: "correctness",
+    title: "Question form",
+    message: 'Ask "What does … mean?"',
+    explanation: 'A question about an object needs "does," and "mean" goes at the end.',
+    replacements: (_match, [subject]) => [`What does ${subject} mean?`],
+  },
+  {
+    id: "POLICE_PEOPLE_SINGULAR_VERB",
+    pattern: new RegExp(String.raw`(?<=${START}(?:The police|People) )(?:is|was|has)\b`, "g"),
+    category: "correctness",
+    title: "Subject-verb agreement",
+    message: "This noun takes a plural verb.",
+    explanation: '"Police" and "people" are plural in English: "the police are here."',
+    replacements: one(PLURAL),
+  },
+  {
+    id: "LONG_HAIRS",
+    pattern: /(?<=\b(?:I have|he has|she has|I had|he had|she had) (?:very |really )?(?:long|short|dark|fair|blonde?|brown|black|red|curly|straight) )hairs(?=[.,!?;]| and\b)/gi,
+    category: "correctness",
+    title: "Uncountable noun",
+    message: 'Use "hair" for all the hair on a head.',
+    explanation: '"Hairs" means single strands; a person has long hair.',
+    replacements: () => ["hair"],
+  },
+  {
+    id: "BORROW_ME",
+    pattern: /\bborrow(?= (?:me|us) (?:an?|the|your|some|that|this)\b)/g,
+    category: "correctness",
+    title: "Borrow vs. lend",
+    message: 'Use "lend" when someone gives you something for a while.',
+    explanation: "You borrow from someone; they lend to you.",
+    replacements: () => ["lend"],
+  },
+  {
+    id: "ASKED_WHERE_WAS",
+    pattern: /(?<=\b(?:asked|told) (?:me|him|her|us|them) where )(was|were|is|are) ((?:the|my|your|his|her|our|their) [a-z]+)(?=[.,])/g,
+    category: "correctness",
+    title: "Indirect question",
+    message: "Put the subject before the verb in an indirect question.",
+    explanation: 'Direct: "Where is the station?" Indirect: "He asked me where the station was."',
+    replacements: (_match, [verb, subject]) => [`${subject} ${verb}`],
   },
 ];
