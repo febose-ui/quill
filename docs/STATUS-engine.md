@@ -497,8 +497,9 @@ and no longer fails the check.
 17 and Harvard rules from memory, not against a published guide.
 
 - In-text references name every author the style asks for: "(Doe & Smith,
-  2026)" in APA, "(Doe et al.)" in MLA. Before, only the first was named. Four
-  assertions in `citation.test.ts` expected the wrong form and were corrected.
+  2026)" in APA, "(Doe et al.)" in MLA. Before, only the first was named. Eight
+  assertions in `citation.test.ts` and `contract.test.ts` expected the wrong
+  form and were corrected.
 - An organisation is one author: "World Health Organization", not
   "Organization, W. H.". Particles stay with the family name ("van Beethoven").
 - APA puts the edition after the title, MLA includes it, and Chicago inverts

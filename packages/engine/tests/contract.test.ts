@@ -616,17 +616,17 @@ describe("Full HTTP Contract Tests (real LanguageTool + deterministic fake proxy
     expect(apa.bibliography).toContain("Doe, J., & Smith, J.");
     expect(apa.bibliography).toContain("(2026)");
     expect(apa.bibliography).toContain("https://naturenotes.example/bees");
-    expect(apa.inText).toBe("(Doe, 2026)");
+    expect(apa.inText).toBe("(Doe & Smith, 2026)");
     const mla = webBody.citations[1];
     expect(mla.bibliography).toContain(`"How Bees Navigate."`);
     expect(mla.bibliography).toContain("Nature Notes");
-    expect(mla.inText).toBe("(Doe)");
+    expect(mla.inText).toBe("(Doe and Smith)");
     const chicago = webBody.citations[2];
     expect(chicago.bibliography).toContain("Accessed November 18, 2026.");
     const harvard = webBody.citations[3];
     expect(harvard.bibliography).toContain("Doe, J. and Smith, J. (2026)");
     expect(harvard.bibliography).toContain("(Accessed: 18 November 2026).");
-    expect(harvard.inText).toBe("(Doe, 2026)");
+    expect(harvard.inText).toBe("(Doe and Smith, 2026)");
 
     // Journal article with volume/issue/pages, subset of styles.
     const journal = await fetch(`${baseUrl}/citation`, {
