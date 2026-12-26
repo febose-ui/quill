@@ -4,7 +4,7 @@ import type { PanelCommand } from "../../shared/messages";
 import { CATEGORY_META } from "../../shared/categories";
 import { CATEGORIES } from "../../shared/contract";
 import { engine } from "../../shared/client";
-import { getSettings, updateSettings, presetGoals, type Settings, type WritingVoice } from "../../shared/settings";
+import { updateSettings, presetGoals, type Settings, type WritingVoice } from "../../shared/settings";
 import { countCharacters, countSentences, countWords, formatNumber, formatReadingTime, readabilityHint, readabilityLabel } from "../format";
 
 // ---------------------------------------------------------------- performance dials
@@ -319,8 +319,7 @@ export function GoalsEditor({ settings }: { settings: Settings | null }) {
     const goals = { ...local, [key]: value };
     setLocal(goals);
     // Merge onto the stored goals so a concurrent edit elsewhere (popup) isn't lost.
-    const stored = await getSettings();
-    await updateSettings({ goals: { ...stored.goals, [key]: value } });
+    await updateSettings((stored) => ({ goals: { ...stored.goals, [key]: value } }));
     setSaved(true);
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setSaved(false), 1600);
@@ -332,11 +331,10 @@ export function GoalsEditor({ settings }: { settings: Settings | null }) {
     const snap = presetGoals(voice);
     const goals = snap ? { ...local, ...snap } : local;
     setLocal(goals);
-    const stored = await getSettings();
-    await updateSettings({
+    await updateSettings((stored) => ({
       voice,
       ...(snap ? { goals: { ...stored.goals, ...snap } } : {}),
-    });
+    }));
     setSaved(true);
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setSaved(false), 1600);

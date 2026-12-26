@@ -6,21 +6,18 @@ import { engine } from "../shared/client";
 import type { HealthResponse } from "../shared/contract";
 
 // ------------------------------------------------------------------ settings
-let queue: Promise<unknown> = Promise.resolve();
+let latest: Promise<unknown> = Promise.resolve();
 
-/**
- * Serialised read-modify-write: `fn` receives the freshest stored settings, so two
- * quick edits on the same page never overwrite each other.
- */
+/** Save a patch computed from the freshest stored settings. */
 export function mutateSettings(fn: (cur: Settings) => Partial<Settings>): Promise<Settings> {
-  const run = queue.then(async () => updateSettings(fn(await getSettings())));
-  queue = run.catch(() => undefined);
+  const run = updateSettings(fn);
+  latest = run.catch(() => undefined);
   return run;
 }
 
 /** Resolves once every queued settings write from this page has landed in storage. */
 export function settingsFlushed(): Promise<void> {
-  return queue.then(() => undefined);
+  return latest.then(() => undefined);
 }
 
 export type SettingsApi = {

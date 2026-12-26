@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import type { PanelCommand } from "../shared/messages";
-import { hostOf, isSiteEnabled, updateSettings, getSettings } from "../shared/settings";
+import { hostOf, isSiteEnabled, updateSettings } from "../shared/settings";
 import { DEFAULT_ENGINE_URL } from "../shared/contract";
 import type { CommandOutcome, PanelConnection } from "./connection";
 import { useConnection, useEngineHealth, useSettings, useWeekly } from "./hooks";
@@ -77,8 +77,7 @@ export function App({ connection, weeklyIntervalMs, healthPollMs }: AppProps) {
     if (send({ kind: "undoFixAll", batchId })) onNotice(null);
   };
   const enableSite = async () => {
-    const s = await getSettings();
-    await updateSettings({ enabled: true, disabledSites: s.disabledSites.filter((h) => h !== host) });
+    await updateSettings((s) => ({ enabled: true, disabledSites: s.disabledSites.filter((h) => h !== host) }));
   };
 
   const nSuggestions = state?.suggestions.length ?? 0;

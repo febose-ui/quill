@@ -206,12 +206,21 @@ export async function getSettings(): Promise<Settings> {
   return normalizeSettings(got[KEY]);
 }
 
-/** Shallow-merge a patch into the stored settings (read-modify-write). */
-export async function updateSettings(patch: Partial<Settings>): Promise<Settings> {
-  const cur = await getSettings();
-  const next = normalizeSettings({ ...cur, ...patch });
-  await chrome.storage.local.set({ [KEY]: next });
-  return next;
+let lastUpdate: Promise<unknown> = Promise.resolve();
+
+/**
+ * Shallow-merge a patch into the stored settings. Updates run one after another:
+ * two at once would both read the old settings and the second would undo the first.
+ */
+export function updateSettings(patch: Partial<Settings> | ((cur: Settings) => Partial<Settings>)): Promise<Settings> {
+  const update = lastUpdate.then(async () => {
+    const cur = await getSettings();
+    const next = normalizeSettings({ ...cur, ...(typeof patch === "function" ? patch(cur) : patch) });
+    await chrome.storage.local.set({ [KEY]: next });
+    return next;
+  });
+  lastUpdate = update.catch(() => {});
+  return update;
 }
 
 export function onSettingsChanged(cb: (s: Settings) => void): () => void {
@@ -240,8 +249,7 @@ export function inDictionary(s: Pick<Settings, "dictionary">, word: string): boo
 }
 
 export async function addToDictionary(word: string): Promise<Settings> {
-  const s = await getSettings();
   const w = word.trim();
-  if (!w || inDictionary(s, w)) return s;
-  return updateSettings({ dictionary: [...s.dictionary, w].sort((a, b) => a.localeCompare(b)) });
+  return updateSettings((s) =>
+    !w || inDictionary(s, w) ? {} : { dictionary: [...s.dictionary, w].sort((a, b) => a.localeCompare(b)) });
 }

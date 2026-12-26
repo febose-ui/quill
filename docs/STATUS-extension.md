@@ -352,3 +352,8 @@ rewrite and reply specs that fail on a machine without a model all pass against
 the real engine when a small local server streams made-up text in its place
 (rewrite, reply, voice and student-flow specs: 28 passed, 11 skipped). That
 covers streaming, applying, stopping and retrying, not the quality of the text.
+
+**Settings saved at the same moment (2026-12-26).** Adding two words to the
+dictionary in quick succession could lose the first: both changes started from
+the same old settings. Changes made on one page now run one after another. Two
+different tabs saving within the same few milliseconds can still collide.

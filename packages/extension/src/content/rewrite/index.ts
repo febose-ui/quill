@@ -271,7 +271,7 @@ export function startRewrite(ctx: ContentContext): ContentController {
     void engine({ kind: "statsEvent", body: { type: "rewrite" } });
     // "Sound like me" learns from rewrites the user actually kept.
     if (result && result.trim().length >= 20) {
-      void updateSettings({ styleSamples: withStyleSample(ctx.settings.styleSamples, result) }).catch(() => {});
+      void updateSettings((s) => ({ styleSamples: withStyleSample(s.styleSamples, result) })).catch(() => {});
     }
     fields.recheck(root);
   }

@@ -213,3 +213,10 @@ describe("sites", () => {
     expect(isSiteEnabled({ ...DEFAULT_SETTINGS, enabled: false }, "x.com")).toBe(false);
   });
 });
+
+it("keeps every change when several are saved at once", async () => {
+  await Promise.all([addToDictionary("Quillon"), addToDictionary("Benfica"), updateSettings({ quality: "best" }), addToDictionary("Sintra")]);
+  const s = await getSettings();
+  expect(s.dictionary).toEqual(["Benfica", "Quillon", "Sintra"]);
+  expect(s.quality).toBe("best");
+});
