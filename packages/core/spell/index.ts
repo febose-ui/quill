@@ -1,6 +1,7 @@
 import type { CheckContext, Issue, Locale, PersonalDictionary, Replacement } from '@quill/core';
 import nspell from 'nspell';
 import { isForeignLine } from './foreignText';
+import { variantSuggestion } from './variants';
 import enGbAff from 'dictionary-en-gb/index.aff?raw';
 import enGbDic from 'dictionary-en-gb/index.dic?raw';
 import enUsAff from 'dictionary-en-us/index.aff?raw';
@@ -256,7 +257,12 @@ export function createSpellChecker(locale?: Locale): SpellingChecker {
       if (typeof word !== 'string' || word.length === 0) return [];
       if (word.length > MAX_SUGGEST_WORD_LENGTH) return [];
       try {
-        return suggestionValues(getSpeller(boundLocale).suggest(word));
+        const speller = getSpeller(boundLocale);
+        const variant = variantSuggestion(word, boundLocale, (candidate) =>
+          speller.correct(candidate),
+        );
+        const rest = suggestionValues(speller.suggest(word));
+        return variant ? suggestionValues([variant, ...rest]) : rest;
       } catch {
         return [];
       }
@@ -297,8 +303,14 @@ export function createSpellChecker(locale?: Locale): SpellingChecker {
         const slips = slipFixes(word, speller);
         // A capitalised word is a name unless it is plainly a slip of the keys.
         if (/^\p{Lu}/u.test(word) && slips.length === 0) continue;
+        const variant = variantSuggestion(word, activeLocale, (candidate) =>
+          speller.correct(candidate),
+        );
         const suggestions = suggestionValues(
-          slips.concat(Array.isArray(rawSuggestions) ? rawSuggestions : []),
+          (variant ? [variant] : []).concat(
+            slips,
+            Array.isArray(rawSuggestions) ? rawSuggestions : [],
+          ),
         );
 
         const replacements: Replacement[] = suggestions.map((value) => ({
