@@ -126,8 +126,9 @@ export const yourYoureRule: Rule = defineRule(
   (context) =>
     fixWords(context, 'your-youre', CATEGORY, 'error', "Your / you're", [
       {
-        pattern: /\byour(?=\s+(?:welcome|the)\b)/gi,
-        fix: "you're",
+        // "Your welcome was warm" is right; the reply to thanks stands alone.
+        pattern: /(?:(?<=(?:^|[.!?]\s+|\n))your(?=\s+welcome(?:[.!,]|$))|\byour(?=\s+the\b))/gi,
+        fix: (match) => (match[0].startsWith('Y') ? "You're" : "you're"),
         note: 'Use "you\'re" (you are) here.',
       },
     ]),
@@ -172,7 +173,9 @@ export const affectEffectRule: Rule = defineRule(
   (context) =>
     fixWords(context, 'affect-effect', CATEGORY, 'warning', 'Affect / effect', [
       {
-        pattern: /\b(will|would|can|could|may|might|does|do|did|to)\s+effect\b/gi,
+        // To "effect a change" is to bring it about.
+        pattern:
+          /\b(will|would|can|could|may|might|does|do|did|to)\s+effect\b(?!\s+(?:a\s+|the\s+|real\s+|this\s+)?(?:change|repairs|transition|transfer))/gi,
         fix: (match) => `${match[1]} affect`,
         note: 'Use the verb "affect" here.',
       },
@@ -265,6 +268,12 @@ export const fewerLessRule: Rule = defineRule(
     ]),
 );
 
+/**
+ * Where a pronoun is certainly the subject of the next verb. Elsewhere it may
+ * not be: "does he have", "make it have", "he and she are", "one of you is".
+ */
+const CLAUSE_START = String.raw`(?<=(?:^|[.!?]\s+|\n\s*|\b(?:because|but|think|thinks|know|knows|says)\s+))`;
+
 export const subjectVerbAgreementRule: Rule = defineRule(
   'subject-verb-agreement',
   CATEGORY,
@@ -278,19 +287,19 @@ export const subjectVerbAgreementRule: Rule = defineRule(
         fix: (match) => `${match[1]} doesn't`,
       },
       {
-        pattern: /\b(he|she|it)\s+are\b/gi,
+        pattern: new RegExp(String.raw`${CLAUSE_START}(he|she|it)\s+are\b`, 'gi'),
         fix: (match) => `${match[1]} is`,
       },
       {
-        pattern: /\b(he|she|it)\s+have\b/gi,
+        pattern: new RegExp(String.raw`${CLAUSE_START}(he|she|it)\s+have\b`, 'gi'),
         fix: (match) => `${match[1]} has`,
       },
       {
-        pattern: /\bthey\s+was\b/gi,
-        fix: 'they were',
+        pattern: /\b(they)\s+was\b/gi,
+        fix: (match) => `${match[1]} were`,
       },
       {
-        pattern: /\b(I|we|you|they)\s+is\b/gi,
+        pattern: new RegExp(String.raw`${CLAUSE_START}(I|we|you|they)\s+is\b`, 'gi'),
         fix: (match) => {
           const subject = match[1] ?? '';
           return subject.toLowerCase() === 'i' ? 'I am' : `${subject} are`;
@@ -324,7 +333,9 @@ export const adviceAdviseRule: Rule = defineRule(
   (context) =>
     fixWords(context, 'advice-advise', CATEGORY, 'warning', 'Advice / advise', [
       {
-        pattern: /\badvice(?=\s+(?:you|me|him|her|them|us)\b)/gi,
+        // The noun also comes before a pronoun: "any advice you give".
+        pattern:
+          /(?<=\b(?:I|we|they|you|to|please|can|could|will|would|should|must)\s+)advice(?=\s+(?:(?:me|him|her|them|us)\b|you(?:\s+(?:to|on|not|against|that)\b|[.!?])))/gi,
         fix: 'advise',
         note: 'Use the verb "advise" here.',
       },

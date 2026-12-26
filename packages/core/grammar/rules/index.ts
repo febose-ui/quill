@@ -10,10 +10,11 @@ import { capitalizationRules } from './capitalization';
 import { grammarRules } from './grammar';
 import { punctuationRules } from './punctuation';
 import { styleRules } from './style';
+import { usageRules } from './usage';
 
-export { grammarRules, styleRules, punctuationRules, capitalizationRules };
+export { grammarRules, styleRules, punctuationRules, capitalizationRules, usageRules };
 
-/** Every rule Quill ships, in a stable order. */
+/** Every rule written for the offline checker, in a stable order. The engine adds `usageRules`. */
 export const allRules: Rule[] = [
   ...grammarRules,
   ...styleRules,

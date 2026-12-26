@@ -1,4 +1,4 @@
-import type { PatternRule } from "./style-rules.js";
+import type { PatternRule } from "./pattern-rule.js";
 
 /**
  * Agreement, word-choice and verb-pattern mistakes that LanguageTool leaves
@@ -49,8 +49,8 @@ const GERUND: Record<string, string> = {
 const COUNTRY = "France|Spain|Italy|Germany|Portugal|England|Brazil|China|India|Japan|Greece|Poland|Mexico|Canada|Ireland|Scotland|Africa|Europe|Asia";
 const TIME_UNIT = "minute|hour|day|week|month|year";
 
-const cap = (word: string) => word[0].toUpperCase() + word.slice(1);
-const one = (table: Record<string, string>) => (match: string) => [table[match.toLowerCase()]];
+const cap = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
+const one = (table: Record<string, string>) => (match: string) => [table[match.toLowerCase()]!];
 const alternatives = (table: Record<string, string>) => Object.keys(table).join("|");
 
 export const USAGE_RULES: PatternRule[] = [
@@ -283,7 +283,7 @@ export const USAGE_RULES: PatternRule[] = [
     title: "Verb tense",
     message: "Use the simple past with a finished time.",
     explanation: 'The present perfect cannot go with "yesterday" or "last year": "I saw her yesterday."',
-    replacements: (_match, [participle]) => [PARTICIPLE[participle.toLowerCase()]],
+    replacements: (_match, [participle]) => [PARTICIPLE[participle.toLowerCase()]!],
   },
   {
     id: "IS_VING_YESTERDAY",
@@ -815,7 +815,7 @@ export const USAGE_RULES: PatternRule[] = [
     title: "Pronoun case",
     message: 'Use subject pronouns here.',
     explanation: 'The subject of a verb takes "I," "he," "she" and "they."',
-    replacements: (_match, [other]) => [`${cap(SUBJECT[other.toLowerCase()])} and I`],
+    replacements: (_match, [other]) => [`${cap(SUBJECT[other.toLowerCase()]!)} and I`],
   },
   {
     id: "ME_AND_HIM_WAS",

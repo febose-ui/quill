@@ -122,6 +122,15 @@ Offline style rules no longer flag ordinary uses such as "what kind of dog",
 - `geometry.spec.ts` also covers fields a page moves, copies, re-inserts or
   refills. Mock Playwright: 303 passed, 11 skipped, 0 failed.
 
+### Offline checker shares the engine's usage rules (pass 2)
+
+- `packages/core/grammar/rules/usage.ts` runs the engine's 126 usage rules from
+  the same file, so the offline extension and the Mac app catch "please advice
+  me", "waiting you" and "I no the answer" with no engine running.
+- No longer flagged: "Does he have", "make it have", "he and she are", "one of
+  you is", "Your welcome was warm", "any advice you give", "to effect change".
+- A misspelled and misused word ("fastly") is reported once.
+
 ## 2026-11-20 — bug hunt: synonyms flake root-caused; suites green
 
 Baseline gate on a clean tree (main `cf3f802`): `pnpm check` **77 files /

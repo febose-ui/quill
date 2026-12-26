@@ -3,24 +3,8 @@ import { suggestionId } from "../utils/hash.js";
 import { isInDictionary } from "../utils/text.js";
 import { findProtectedSpans } from "../utils/protected-spans.js";
 import { runDocumentContextRules } from "./document-context.js";
+import type { PatternRule } from "./pattern-rule.js";
 import { USAGE_RULES } from "./usage-rules.js";
-
-type RuleContext = {
-  text: string;
-  goals?: Goals;
-};
-
-export type PatternRule = {
-  id: string;
-  pattern: RegExp;
-  category: Category;
-  title: string;
-  message: string | ((match: string) => string);
-  /** More than the message says; left out when the message is the whole lesson. */
-  explanation?: string;
-  replacements: (match: string, groups: string[]) => string[];
-  when?: (ctx: RuleContext) => boolean;
-};
 
 function matchCase(source: string, target: string): string {
   if (!source || !target) return target;
@@ -1642,7 +1626,7 @@ export function runStyleRules(params: {
       if (seenSpans.has(spanKey)) continue;
       seenSpans.add(spanKey);
 
-      const groups = match.slice(1);
+      const groups = match.slice(1) as Parameters<PatternRule["replacements"]>[1];
       const rawReplacements = rule.replacements(fullMatch, groups);
       const replacements = Array.from(
         new Set(rawReplacements.filter((r) => r !== fullMatch)),

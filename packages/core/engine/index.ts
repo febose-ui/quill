@@ -21,7 +21,7 @@
 import type { CheckContext, Checker, Issue, Locale, PersonalDictionary, Rule } from '@quill/core';
 import { createSpellChecker, skippedSpans, type SpellingChecker } from '@quill/core/spell';
 import { runRules } from '@quill/core/grammar/engine';
-import { allRules } from '@quill/core/grammar/rules';
+import { allRules, usageRules } from '@quill/core/grammar/rules';
 import { analyzeReadability } from '@quill/core/readability';
 import { createQuillCheck } from '@quill/core/facade';
 
@@ -31,6 +31,8 @@ export interface EngineOptions {
   /** Debounce delay forwarded to the facade/cache (only affects `request`). */
   debounceMs?: number;
 }
+
+const shippedRules: Rule[] = [...allRules, ...usageRules];
 
 /** One speller per locale. Spelling is by far the most expensive module to
  * initialise, so it is created lazily and reused across every check. */
@@ -70,7 +72,7 @@ export function runEngineCheck(context: CheckContext, options: EngineOptions = {
   // Injected rules always run: they receive the options and decide for themselves.
   const rules =
     options.rules ??
-    allRules.filter((rule) => (isStyle(rule) ? checkStyle !== false : checkGrammar !== false));
+    shippedRules.filter((rule) => (isStyle(rule) ? checkStyle !== false : checkGrammar !== false));
   // The speller is memoised per locale; `check` honours `context.locale`, so a
   // checker bound to one locale also behaves correctly on a mixed context.
   const speller = getSpeller(context.locale);
@@ -94,7 +96,14 @@ export function runEngineCheck(context: CheckContext, options: EngineOptions = {
 
   // `flush` is synchronous and always computes from a fresh facade cache, so
   // there is no debounce delay and no cross-call staleness.
-  return facade.flush(context.text).issues;
+  const { issues } = facade.flush(context.text);
+  // "Fastly" is one mistake, not a spelling error and a grammar error.
+  const grammar = issues.filter((issue) => issue.category === 'grammar');
+  return issues.filter(
+    (issue) =>
+      issue.category !== 'spelling' ||
+      !grammar.some(({ start, end }) => start <= issue.start && end >= issue.end),
+  );
 }
 
 /** Build a real {@link CheckContext} and run the full engine over `text`. */
@@ -117,7 +126,7 @@ export function createEngineChecker(
   personalDictionary: PersonalDictionary = emptyDictionary(),
   options: EngineOptions = {},
 ): Checker {
-  const rules = options.rules ?? allRules;
+  const rules = options.rules ?? shippedRules;
   const speller = getSpeller(locale);
   return createQuillCheck({
     locale,
