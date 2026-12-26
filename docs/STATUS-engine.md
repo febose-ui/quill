@@ -478,3 +478,10 @@ available, so the effect on real accuracy is not measured.
 - The first-word limits configured for "best" (12 s) and "think" (20 s) were
   never applied, so a stalled model could hold a rewrite for minutes. They now
   are, and the fallback model gets 20 s before the request ends in an error.
+
+**Intended spelling first (2026-12-26).** On a list of 234 common misspellings,
+214 already got the right word as the first suggestion. For 14 of the others
+("wich" offered "with", "theif" offered "their") a small table now puts the
+intended word first. The list was used to choose them, so it is not a measure of
+accuracy. Frozen v2 is unchanged: rules 98.3/48.7/65.1 with no clean false
+flags, rules+LT 90.8/84.6/87.6 with 2.4%.

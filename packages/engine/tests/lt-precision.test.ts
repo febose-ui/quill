@@ -288,6 +288,9 @@ it.each([
   ["shoping", ["hoping", "shopping"], "shopping"],
   ["centr", ["CENTR", "centre"], "centre"],
   ["teh", ["the", "tech"], "the"],
+  ["Wich", ["With", "Which", "Rich"], "Which"],
+  ["wendsday", ["wends day"], "Wednesday"],
+  ["alot", ["allot", "a lot"], "a lot"],
 ])("puts the likeliest spelling of %s first", (typo, candidates, best) => {
   expect(rankSpellings(typo, candidates)[0]).toBe(best);
 });

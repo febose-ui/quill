@@ -164,6 +164,24 @@ function isNameParticle(text: string, start: number, end: number): boolean {
 
 const undouble = (word: string) => word.toLowerCase().replace(/(\p{L})\1/gu, "$1");
 
+/** Common misspellings whose nearest dictionary word is not the one meant. */
+const INTENDED: Record<string, string> = {
+  alot: "a lot",
+  alway: "always",
+  collegue: "colleague",
+  definatly: "definitely",
+  fourty: "forty",
+  neice: "niece",
+  particulary: "particularly",
+  reconize: "recognize",
+  sieze: "seize",
+  studing: "studying",
+  theif: "thief",
+  vehical: "vehicle",
+  wendsday: "Wednesday",
+  wich: "which",
+};
+
 /**
  * LanguageTool puts the nearest word first, which is often not the one meant.
  * A missing or extra double letter is the commonest slip ("realy" -> "really",
@@ -175,7 +193,11 @@ export function rankSpellings(original: string, candidates: string[]): string[] 
     if (isAcronym && original !== original.toUpperCase()) return 2;
     return undouble(candidate) === undouble(original) ? 0 : 1;
   };
-  return [...candidates].sort((a, b) => rank(a) - rank(b));
+  const ranked = [...candidates].sort((a, b) => rank(a) - rank(b));
+  const intended = INTENDED[original.toLowerCase()];
+  if (!intended) return ranked;
+  const first = /^\p{Lu}/u.test(original) ? intended[0].toUpperCase() + intended.slice(1) : intended;
+  return [first, ...ranked.filter((candidate) => candidate !== first)];
 }
 
 /** Strip diacritics: "café" -> "cafe". */
