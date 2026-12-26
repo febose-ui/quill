@@ -78,7 +78,8 @@ const NAME_PARTICLE = /^(?:da|das|de|del|della|den|der|di|do|dos|du|el|la|le|van
 
 type Span = readonly [start: number, end: number];
 
-function skippedSpans(text: string): Span[] {
+/** Parts of `text` that are not English prose: links, code, other languages. */
+export function skippedSpans(text: string): Span[] {
   const spans: Span[] = [];
   for (const match of text.matchAll(NOT_PROSE)) {
     spans.push([match.index, match.index + match[0].length]);

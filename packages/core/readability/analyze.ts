@@ -14,7 +14,10 @@ import {
 } from './stats';
 
 /** A sentence at or above this US grade level is flagged for the reader. */
-const HARD_SENTENCE_GRADE = 12;
+const HARD_SENTENCE_GRADE = 14;
+
+/** A shorter sentence only scores high because of a few long words. */
+const HARD_SENTENCE_MIN_WORDS = 15;
 
 /** Result of `analyzeReadability`. */
 export interface ReadabilityResult extends SentenceStats {
@@ -28,10 +31,10 @@ export interface ReadabilityResult extends SentenceStats {
   issues: Issue[];
 }
 
-/** Grade level of a single sentence, computed independently of the rest. */
+/** Grade level of a single sentence (0 when too short to judge), computed independently of the rest. */
 function sentenceGrade(text: string): number {
   const words = extractWords(text);
-  if (words.length === 0) return 0;
+  if (words.length < HARD_SENTENCE_MIN_WORDS) return 0;
   let syllables = 0;
   for (const word of words) syllables += countSyllables(word);
   return gradeFromStats({ sentences: 1, words: words.length, syllables });

@@ -310,3 +310,15 @@ builds PASS, both headless smokes PASS (4 underlines / 1 overlay; both Mac
 panels, no JS errors). Legacy HTTP extension (`packages/extension`):
 vitest **19 files / 273 tests**, typecheck, build, Playwright **mock
 225 passed** and **real 179 passed** (0 failed each).
+
+**Autocorrect stays off in Google Docs mode (decided 2026-12-26).** Everywhere
+else it replaces text in the focused editor in one step. In Docs the only way to
+change existing text is Docs' own Find box, which takes focus: anything typed
+while it is open would land in the search field or over the found word. Fixes in
+Docs therefore remain explicit (Accept, Fix all). This is from reading
+`src/content/gdocs/apply.ts`; it was not tried in a real document.
+
+**Offline checker, quieter on real prose:** grammar rules now skip links, code
+and lines in other languages, as spelling already did; "wait... mostly" is not
+asked for a capital; and "Hard-to-read sentence" needs at least 15 words and
+grade 14 (was any length and grade 12).

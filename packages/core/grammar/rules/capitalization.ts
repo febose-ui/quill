@@ -31,6 +31,8 @@ export const sentenceStartLowercaseRule: Rule = defineRule(
       // and those abbreviations (plus a leading "i.e."/"e.g.") are lowercase
       // by convention. Suppress all of those (BUGS-core-algorithms 3).
       if (startsWithDottedAbbreviation(text, start)) return null;
+      // "It works... mostly": an ellipsis can continue the same sentence.
+      if (/(?:\.{2,}|…)\s+$/.test(text.slice(0, start))) return null;
       const prefix = match[0].slice(0, match[0].length - firstLetter.length);
       const dotOffset = prefix.lastIndexOf('.');
       if (dotOffset >= 0 && isAbbreviationDot(text, matchStart + dotOffset)) return null;

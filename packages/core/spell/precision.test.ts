@@ -1,6 +1,7 @@
 import type { Issue, PersonalDictionary } from '@quill/core';
 import { describe, expect, it } from 'vitest';
 import { runEngineCheck } from '@quill/core/engine';
+import { analyzeReadability } from '@quill/core/readability';
 
 const personalDictionary: PersonalDictionary = {
   has: () => false,
@@ -27,6 +28,8 @@ describe('correct writing is left alone', () => {
     'Write to maria.silva@example.com or visit https://example.com/teh-guide?x=1.',
     'The function returns null when userId is undefined.',
     'He had had enough of the noise by then.',
+    'Call `fn(x, i)` and read `eslint:all` in the guide.',
+    'It works... mostly.',
     'I know that that decision was difficult.',
     'Ontem fui ao mercado com a minha irmã e comprámos fruta fresca.',
   ])('%s', (text) => expect(mistakes(text)).toEqual([]));
@@ -48,4 +51,8 @@ describe('mistakes are still found', () => {
   it('reports a word typed three times', () => {
     expect(mistakes('He had had had enough.')).toHaveLength(1);
   });
+});
+
+it('calls a sentence hard to read only when it is also long', () => {
+  expect(analyzeReadability('We intentionally ignore dependency versions.').issues).toEqual([]);
 });

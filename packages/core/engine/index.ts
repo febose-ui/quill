@@ -19,7 +19,7 @@
  */
 
 import type { CheckContext, Checker, Issue, Locale, PersonalDictionary, Rule } from '@quill/core';
-import { createSpellChecker, type SpellingChecker } from '@quill/core/spell';
+import { createSpellChecker, skippedSpans, type SpellingChecker } from '@quill/core/spell';
 import { runRules } from '@quill/core/grammar/engine';
 import { allRules } from '@quill/core/grammar/rules';
 import { analyzeReadability } from '@quill/core/readability';
@@ -79,7 +79,14 @@ export function runEngineCheck(context: CheckContext, options: EngineOptions = {
     locale: context.locale,
     personalDictionary: context.personalDictionary,
     spell: (ctx) => (checkSpelling === false ? [] : speller.check(ctx)),
-    grammar: (ctx) => runRules(ctx, rules),
+    grammar: (ctx) => {
+      const issues = runRules(ctx, rules);
+      if (options.rules) return issues;
+      const skipped = skippedSpans(ctx.text);
+      return issues.filter(
+        (issue) => !skipped.some(([start, end]) => issue.start >= start && issue.end <= end),
+      );
+    },
     readability: (ctx) => (checkStyle === false ? [] : analyzeReadability(ctx.text).issues),
     debounceMs: options.debounceMs,
     options: context.options,
