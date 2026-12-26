@@ -102,6 +102,8 @@ Engine suite: 45 files / 480 tests pass.
   friends phone every day", "I lead a team that started last year"). The rules
   are tighter, none remain, and 15 of the sentences are clean controls. Engine
   tests 862.
+- The same exercise on the 126 older rules (110 sentences) led to 4 fixes. Engine
+  tests 866.
 
 ## 2026-11-20 — bug-hunt hardening (huge pastes, LT OOM, observability)
 

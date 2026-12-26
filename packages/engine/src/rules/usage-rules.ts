@@ -71,7 +71,7 @@ export const USAGE_RULES: PatternRule[] = [
     // "Everyone have a seat" is a command, so "have" needs a following phrase
     // that a command would not use.
     pattern: new RegExp(
-      String.raw`(?<=${START}(?:Everyone|Everybody|Someone|Somebody|Nobody|No one) )(?:are|have(?= (?:to|been|already|got|a different|different|their own|the right)\b))\b`,
+      String.raw`(?<=${START}(?:Everyone|Everybody|Someone|Somebody|Nobody|No one) )(?:are(?! (?:you|we|they)\b)|have(?= (?:to|been|already|got|a different|different|their own|the right)\b))\b`,
       "g",
     ),
     category: "correctness",
@@ -172,7 +172,7 @@ export const USAGE_RULES: PatternRule[] = [
   },
   {
     id: "AMOUNT_OF_PEOPLE",
-    pattern: new RegExp(String.raw`\bamounts?(?= of (?:${PEOPLE})\b)`, "gi"),
+    pattern: new RegExp(String.raw`\bamounts?(?= of (?:${PEOPLE})\b(?! (?:skills?|power|management)\b))`, "gi"),
     category: "correctness",
     title: "Amount vs. number",
     message: 'Use "number" for people you can count.',
@@ -327,7 +327,7 @@ export const USAGE_RULES: PatternRule[] = [
   },
   {
     id: "PASS_A_GOOD_TIME",
-    pattern: /\bpass(ed)?(?= an? (?:very |really )?(?:good|great|nice|wonderful|amazing) time\b)/g,
+    pattern: /\bpass(ed)?(?= an? (?:very |really )?(?:good|great|nice|wonderful|amazing) time\b(?! trial))/g,
     category: "correctness",
     title: "Have vs. pass",
     message: 'You "have" a good time.',
@@ -711,7 +711,7 @@ export const USAGE_RULES: PatternRule[] = [
   },
   {
     id: "CAN_I_TO",
-    pattern: new RegExp(String.raw`(?<=${START}(?:Can|Could|May|Should|Must|Will) (?:I|you|he|she|we|they) )to ([a-z]+)\b`, "g"),
+    pattern: new RegExp(String.raw`(?<=${START}(?:Can|Could|May|Should|Must|Will) (?:I|you|he|she|we|they) )to (?!(?:some|a|an|any|the|this|that)\b)([a-z]+)\b`, "g"),
     category: "correctness",
     title: "Extra word",
     message: 'A verb after "can" or "should" takes no "to."',
