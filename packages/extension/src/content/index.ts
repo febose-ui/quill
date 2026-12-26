@@ -92,6 +92,16 @@ async function main() {
 
   if (ctx.active) start();
 
+  // The panel must not keep showing the text of a page or frame that is gone.
+  window.addEventListener("pagehide", () => {
+    try {
+      void chrome.runtime.sendMessage({ type: "docState", state: null }).catch(() => {});
+    } catch { /* extension reloaded: context invalidated */ }
+  });
+  window.addEventListener("pageshow", (e) => {
+    if (e.persisted) for (const m of modules) m.republish?.();
+  });
+
   onSettingsChanged((s) => {
     const wasActive = isSiteEnabled(settings, host);
     settings = s;

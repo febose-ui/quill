@@ -79,7 +79,13 @@ function setTabState(tabId: number, frameId: number, state: DocState | null) {
 
 chrome.tabs.onRemoved.addListener((tabId) => tabs.delete(tabId));
 chrome.tabs.onUpdated.addListener((tabId, info) => {
-  if (info.status === "loading" && info.url) { tabs.delete(tabId); broadcast(tabId); }
+  if (info.status !== "loading") return;
+  // A page that only changed its address (pushState, #hash) is still there and answers;
+  // one that is gone or reloading does not, and its suggestions go with it.
+  const owner = tabs.get(tabId)?.frameId;
+  setTabState(tabId, owner ?? 0, null);
+  tabs.delete(tabId);
+  if (owner !== undefined) void sendToTab(tabId, { type: "requestState" }, owner).catch(() => {});
 });
 
 /** Chrome's tabs.sendMessage errors are developer-speak; the panel shows this text to the writer. */

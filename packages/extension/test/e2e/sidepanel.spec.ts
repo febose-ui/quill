@@ -8,6 +8,7 @@
 // hub and the engine.
 import type { Page } from "@playwright/test";
 import { test, expect, type Ext } from "./harness";
+import { panelPort } from "./panel-port";
 
 async function openPanel(ext: Ext, page: Page): Promise<Page> {
   const tabId = await ext.tabIdOf(page);
@@ -362,4 +363,27 @@ test.describe("side panel", () => {
     await expect(cite.getByLabel("Journal")).toBeVisible();
     await expect(cite.getByLabel("Pages")).toBeVisible();
   });
+});
+
+test("the panel follows the page: address changes keep its state, a reload or a removed frame clears it", async ({ page, ext, fixture, context }) => {
+  await page.goto(fixture("basic.html"));
+  await page.click("#ta");
+  await page.keyboard.insertText("I recieve letters.");
+  const p = await panelPort(page, ext, context);
+  const shown = async () => (await p.lastState())?.text ?? null;
+  await expect.poll(shown).toBe("I recieve letters.");
+
+  await page.evaluate(() => { history.pushState({}, "", "?step=2"); location.hash = "part"; });
+  await page.waitForTimeout(500);
+  await expect.poll(shown).toBe("I recieve letters.");
+
+  await page.reload();
+  await expect.poll(shown).toBeNull();
+
+  await page.goto(fixture("inline-iframe.html"));
+  await page.frameLocator("#frame").locator("#ta").click();
+  await page.keyboard.insertText("I recieve parcels.");
+  await expect.poll(shown).toBe("I recieve parcels.");
+  await page.evaluate(() => document.getElementById("frame")!.remove());
+  await expect.poll(shown).toBeNull();
 });

@@ -366,3 +366,9 @@ line (`content/fieldText.ts`). A fix that changed a word's length could also be
 applied twice ("alot" became "a lott"), because the browser's own edit was not
 recognised as done. Both were reproduced and rechecked in Chromium. Three
 existing tests described the glued text and now describe the separate lines.
+
+**Side panel follows the page (2026-12-26).** After a reload, or when the frame
+holding the text box was removed, the panel went on showing the old text and
+suggestions; after a change of `#hash` it went empty until the next keystroke.
+Pages now say when they go away, and are asked again when only their address
+changed.
