@@ -301,7 +301,8 @@ export class Session implements FieldSessionHandle {
   /** Replace the shown suggestions (filtered by dictionary / dismissed / validity). */
   setSuggestions(list: Suggestion[]) {
     const st = this.host.settings();
-    const next = filterSuggestions(list, this.text, { dictionary: st.dictionary, dismissed: this.dismissed });
+    const next = filterSuggestions(list, this.text, { dictionary: st.dictionary, dismissed: this.dismissed })
+      .filter((s) => !this.adapter.touchesFixed?.(s.start, s.end));
     if (sameSuggestions(next, this.suggestions)) return;
     this.suggestions = next;
     this.dirtyDom();

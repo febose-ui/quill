@@ -605,6 +605,46 @@ test("stays responsive with a 2,000-word textarea and contenteditable", async ({
   }
 });
 
+test("a fix is dropped when the text moves while it is being applied", async ({ page, fixture, engine }) => {
+  test.skip(engine.real, "mock-engine assertions");
+  await page.goto(fixture("basic.html"));
+  await page.locator("#ce").click();
+  await page.keyboard.insertText("I recieve letters every day.");
+  await expect(page.locator(`${QUILL} .q-ul`)).toHaveCount(1);
+  const word = await page.locator("#ce").evaluate((ce) => {
+    const node = document.createTreeWalker(ce, NodeFilter.SHOW_TEXT).nextNode() as Text;
+    // A co-author's edit that lands between selecting the word and replacing it.
+    const onSelect = () => {
+      if (getSelection()!.toString() !== "recieve") return;
+      document.removeEventListener("selectionchange", onSelect);
+      node.insertData(0, "Yesterday at noon ");
+    };
+    document.addEventListener("selectionchange", onSelect);
+    const r = document.createRange();
+    r.setStart(node, 3);
+    r.setEnd(node, 7);
+    const b = r.getBoundingClientRect();
+    return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  });
+  await page.mouse.move(word.x, word.y);
+  await page.locator(`${QUILL} .q-card`).getByRole("button", { name: "Accept", exact: true }).click();
+  await expect(page.locator("#ce")).toHaveText("Yesterday at noon I recieve letters every day.");
+  // The suggestion comes back at the word's new place.
+  await expect(page.locator(`${QUILL} .q-ul[data-original="recieve"]`)).toHaveCount(1);
+});
+
+test("mention chips are never underlined", async ({ page, fixture, engine }) => {
+  test.skip(engine.real, "mock-engine assertions");
+  await page.goto(fixture("basic.html"));
+  await page.locator("#ce").evaluate((ce) => { ce.innerHTML = 'Ask <span contenteditable="false">@Teh Recieve</span> about teh plan'; });
+  await page.locator("#ce").click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(".");
+  const underlines = page.locator(`${QUILL} .q-ul`);
+  await expect(underlines).toHaveCount(1);
+  await expect(underlines).toHaveAttribute("data-original", "teh");
+});
+
 test.describe("double-click synonyms", () => {
   test.skip(({ engine }) => engine.real, "mock-engine assertions");
 

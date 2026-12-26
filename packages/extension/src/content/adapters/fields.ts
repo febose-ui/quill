@@ -1,6 +1,6 @@
 import type { ApplyStrategy, FieldAdapter, FieldKind, Offsets } from "./types";
 import { TextMirror } from "./mirror";
-import { buildTextModel, offsetOf, rangeFor, rectsFor, type TextModel } from "./textModel";
+import { buildTextModel, offsetOf, rangeFor, rectsFor, touchesAtomic, type TextModel } from "./textModel";
 
 const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
 const tick = () => new Promise<void>((r) => setTimeout(r, 0));
@@ -170,6 +170,10 @@ class EditableFieldAdapter implements FieldAdapter {
     sel.addRange(r);
   }
 
+  touchesFixed(start: number, end: number): boolean {
+    return touchesAtomic(this.model, start, end);
+  }
+
   rangeRects(start: number, end: number): DOMRect[] {
     return rectsFor(this.model, start, end);
   }
@@ -219,6 +223,8 @@ class EditableFieldAdapter implements FieldAdapter {
     this.select(start, end);
     // Let the editor observe the selection (Slate/Lexical sync it on selectionchange).
     await this.settle();
+    // Typing or a co-author may have changed the text meanwhile: these offsets would hit other words.
+    if (this.read() !== before) return done("declined", false);
     // Re-assert the selection in case the editor normalised it.
     this.select(start, end);
     const target = this.target();

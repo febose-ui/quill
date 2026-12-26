@@ -339,3 +339,10 @@ spec that failed before.
   of being cut off mid-word.
 
 Mock suite 279 passed, 11 skipped, 0 failed; unit 344 passed.
+
+**Fixes that race with other edits, and mention chips (2026-12-26).** In rich
+editors a fix takes a frame to apply. If the text changed in that frame (fast
+typing, a co-author) the fix landed on other words; it is now dropped and the
+suggestion returns at the word's new place. Text the writer cannot edit, such as
+an "@name" chip, is no longer underlined. Mock suite 281 passed, 11 skipped, 0
+failed.

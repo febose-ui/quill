@@ -28,6 +28,8 @@ export interface FieldAdapter {
   getSelection(): Offsets | null;
   /** Select [start,end) in the field (focuses it). */
   select(start: number, end: number): void;
+  /** True when [start, end) touches text the writer cannot edit, such as a mention chip. */
+  touchesFixed?(start: number, end: number): boolean;
   /** Viewport-coordinate rects covering [start,end) (one per line fragment). Uses the last read(). */
   rangeRects(start: number, end: number): DOMRect[];
   /**
