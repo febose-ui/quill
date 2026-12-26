@@ -3,7 +3,14 @@
  */
 
 import type { Rule } from '@quill/core';
-import { defineRule, fixWords, isAbbreviationDot, makeIssue, scanAsIssues } from './util';
+import {
+  defineRule,
+  fixWords,
+  isAbbreviationDot,
+  makeIssue,
+  scanAsIssues,
+  sentenceRanges,
+} from './util';
 
 const CATEGORY = 'capitalization' as const;
 
@@ -111,6 +118,14 @@ export const allCapsWordRule: Rule = defineRule(
         return null;
       }
       const start = match.index ?? 0;
+      // "NOTE:", "WARNING:": a label, not shouting.
+      if (text[start + word.length] === ':') return null;
+      // A sentence written wholly in capitals (a heading, a legal notice) is deliberate.
+      const sentence = sentenceRanges(text).find((r) => start >= r.start && start < r.end);
+      const words =
+        (sentence ? text.slice(sentence.start, sentence.end) : word).match(/\p{L}+/gu) ?? [];
+      const cased = words.filter((w) => w.length >= 2);
+      if (cased.length >= 2 && cased.every((w) => w === w.toUpperCase())) return null;
       return makeIssue(
         'all-caps-word',
         CATEGORY,

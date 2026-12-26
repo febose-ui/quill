@@ -73,3 +73,13 @@ it('notes passives only in a text that leans on them', () => {
     passives('The wall was damaged. The boats were moved. The roof was repaired. We waited.'),
   ).toBe(3);
 });
+
+it('leaves sentences written wholly in capitals alone', () => {
+  const issues = (text: string) =>
+    checkText(text, 'en-GB', dictionary).filter(({ ruleId }) => ruleId === 'all-caps-word');
+  expect(issues('THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.')).toEqual([]);
+  expect(issues('IMPORTANT INFORMATION FOR ALL STAFF.')).toEqual([]);
+  expect(issues('NOTE: Bring your ID.')).toEqual([]);
+  expect(issues('This is IMPORTANT.')).toHaveLength(1);
+  expect(issues('This is REALLY IMPORTANT.')).toHaveLength(2);
+});

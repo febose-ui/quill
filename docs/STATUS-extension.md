@@ -254,6 +254,10 @@ Offline style rules no longer flag ordinary uses such as "what kind of dog",
 - Main extension: the hover card says which suggestion you are on ("2 of 5")
   so Tab navigation shows where you are; nothing is added when there is one.
 
+- Offline checker: "Word in all capitals" is quiet in sentences written wholly
+  in capitals (legal notices, ALL-CAPS headings) and after labels such as
+  "NOTE:".
+
 ## 2026-11-20 — bug hunt: synonyms flake root-caused; suites green
 
 Baseline gate on a clean tree (main `cf3f802`): `pnpm check` **77 files /
