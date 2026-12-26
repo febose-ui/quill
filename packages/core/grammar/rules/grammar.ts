@@ -142,7 +142,21 @@ export const toTooRule: Rule = defineRule(
   (context) =>
     fixWords(context, 'to-too', CATEGORY, 'error', 'To / too', [
       {
-        pattern: /\bto(?=\s+(?:much|many|few|late|early|hot|cold|difficult|easy)\b)/gi,
+        // "To" is right in "compared to many others" and "from early to late", so
+        // the word before has to be one that "too" follows.
+        pattern:
+          /(?<=\b(?:am|is|are|was|were|be|been|way|far|not|it[’']s|that[’']s|i[’']m)\s+)to(?=\s+(?:much|late|early|hot|cold|difficult|easy)\b)/gi,
+        fix: 'too',
+        note: 'Use "too" to mean "excessively".',
+      },
+      {
+        pattern:
+          /(?<=\b(?:there (?:are|were)|have|has|had|got|way|far)\s+)to(?=\s+(?:many|few)\b)/gi,
+        fix: 'too',
+        note: 'Use "too" to mean "excessively".',
+      },
+      {
+        pattern: /\bto(?=\s+much\s*(?:[.!?,;]|$))/gi,
         fix: 'too',
         note: 'Use "too" to mean "excessively".',
       },

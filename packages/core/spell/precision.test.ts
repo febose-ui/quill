@@ -30,6 +30,9 @@ describe('correct writing is left alone', () => {
     'He had had enough of the noise by then.',
     'Call `fn(x, i)` and read `eslint:all` in the guide.',
     'It works... mostly.',
+    'It is cheap compared to many others.',
+    'The shop opens from early to late.',
+    'This led to much debate.',
     'I know that that decision was difficult.',
     'Ontem fui ao mercado com a minha irmã e comprámos fruta fresca.',
   ])('%s', (text) => expect(mistakes(text)).toEqual([]));
@@ -56,3 +59,11 @@ describe('mistakes are still found', () => {
 it('calls a sentence hard to read only when it is also long', () => {
   expect(analyzeReadability('We intentionally ignore dependency versions.').issues).toEqual([]);
 });
+
+it.each(['It is to late.', 'There are to many people.', 'You talk to much!', 'It was way to hot.'])(
+  'offers "too" in: %s',
+  (text) => {
+    const [issue] = runEngineCheck({ text, locale: 'en-US', personalDictionary });
+    expect(issue).toMatchObject({ ruleId: 'to-too', original: 'to' });
+  },
+);
