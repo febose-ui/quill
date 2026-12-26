@@ -211,6 +211,24 @@ describe("check cancellation and additive documentId", () => {
     await waitFor(() => !latestByDoc.has("doc-done"));
   });
 
+  it("refuses requests from websites but not from the extension or command line", async () => {
+    const from = async (origin?: string) =>
+      (
+        await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain", ...(origin ? { Origin: origin } : {}) },
+          body: '{"text":"hello"}',
+        })
+      ).status;
+    expect(await from("https://evil.example")).toBe(403);
+    expect(await from("http://localhost.evil.example")).toBe(403);
+    expect(await from("null")).toBe(403);
+    expect(seen).toHaveLength(0);
+    expect(await from("chrome-extension://abcdefghijklmnopabcdefghijklmnop")).toBe(200);
+    expect(await from("http://localhost:3000")).toBe(200);
+    expect(await from()).toBe(200);
+  });
+
   it("keeps the connection usable after an oversized body", async () => {
     const agent = new http.Agent({ keepAlive: true, maxSockets: 1 });
     const send = (body: string) =>

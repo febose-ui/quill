@@ -444,3 +444,10 @@ for the same `documentId` was left unanswered if its rules had already finished;
 its connection is now closed, as it already was in the other case. (3) Finished
 document ids were never forgotten (the listener waited for an event named
 "aborted"; the real name is "abort").
+
+**Requests from websites are refused (2026-12-26).** CORS only hid the reply:
+any page open in the browser could still make the engine run rewrites on the
+user's model quota or write to their stats. A request whose `Origin` is not a
+browser extension or localhost now gets 403. Requests with no `Origin` (curl,
+scripts) work as before. The real-engine browser suite gives the same result as
+before the change: 184 passed, and the 10 tests that need a model failed.

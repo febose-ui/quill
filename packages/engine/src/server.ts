@@ -48,20 +48,23 @@ const VALID_STATS_TYPES = new Set<StatsEventType>([
   "rewrite",
 ]);
 
+function isTrustedOrigin(origin: string): boolean {
+  return (
+    origin.startsWith("chrome-extension://") ||
+    origin.startsWith("http://localhost:") ||
+    origin.startsWith("http://127.0.0.1:") ||
+    origin === "http://localhost" ||
+    origin === "http://127.0.0.1"
+  );
+}
+
 function applyCors(
   req: http.IncomingMessage,
   res: http.ServerResponse,
 ): void {
   const origin = req.headers.origin;
   res.setHeader("Vary", "Origin");
-  if (
-    origin &&
-    (origin.startsWith("chrome-extension://") ||
-      origin.startsWith("http://localhost:") ||
-      origin.startsWith("http://127.0.0.1:") ||
-      origin === "http://localhost" ||
-      origin === "http://127.0.0.1")
-  ) {
+  if (origin && isTrustedOrigin(origin)) {
     res.setHeader("Access-Control-Allow-Origin", origin);
   }
   res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
@@ -346,6 +349,14 @@ export class QuillEngineServer {
     if (req.method === "OPTIONS") {
       res.statusCode = 204;
       res.end();
+      return;
+    }
+
+    // CORS only hides the reply. Without this, any website could still spend the
+    // user's model quota or write to their stats with a plain cross-site POST.
+    const { origin } = req.headers;
+    if (origin && !isTrustedOrigin(origin)) {
+      sendJson(res, 403, { error: "Origin not allowed" });
       return;
     }
 
