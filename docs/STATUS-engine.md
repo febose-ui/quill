@@ -451,3 +451,10 @@ user's model quota or write to their stats. A request whose `Origin` is not a
 browser extension or localhost now gets 403. Requests with no `Origin` (curl,
 scripts) work as before. The real-engine browser suite gives the same result as
 before the change: 184 passed, and the 10 tests that need a model failed.
+
+**LanguageTool no longer outlives the engine (2026-12-26).** Stopping the engine
+while it was starting, or starting it when its port was taken, left the Java
+process running. Every exit now stops it, open rewrite streams no longer delay a
+shutdown, and a LanguageTool killed during startup is reported at once instead
+of after 25 s. Stopping a live engine 0.3, 2 and 14 s after launch took 0.1 to
+0.4 s and left nothing behind.

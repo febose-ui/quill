@@ -302,6 +302,8 @@ export class QuillEngineServer {
     this.latestByDoc.clear();
     await new Promise<void>((resolve) => {
       this.server.close(() => resolve());
+      // An open rewrite stream would otherwise hold the shutdown until it ends.
+      this.server.closeAllConnections();
     });
     this.lazyOriginality?.close();
     this.lazyOriginality = null;

@@ -13,22 +13,13 @@ async function main() {
   });
   const server = new QuillEngineServer({ rules, stats, originality });
 
-  console.log("[quill-engine] Starting LanguageTool rules service...");
-  await rules.start();
-  console.log("[quill-engine] LanguageTool ready.");
-
-  const addr = await server.listen(SERVER_CONFIG.port, SERVER_CONFIG.host);
-  console.log(
-    `[quill-engine] Listening on http://${addr.host}:${addr.port}`,
-  );
-
-  void warmProxyHealth();
-
+  // Registered before anything is started: LanguageTool is a separate process
+  // and would outlive an engine that is stopped, or fails, during startup.
   let shuttingDown = false;
-  const shutdown = async (signal: string) => {
+  const shutdown = async (reason: string, code = 0) => {
     if (shuttingDown) return;
     shuttingDown = true;
-    console.log(`[quill-engine] Received ${signal}, shutting down...`);
+    console.log(`[quill-engine] ${reason}, shutting down...`);
     await Promise.allSettled([
       server.close(),
       rules.stop(),
@@ -36,11 +27,28 @@ async function main() {
     ]);
     stats.close();
     originality.close();
-    process.exit(0);
+    process.exit(code);
   };
 
-  process.on("SIGTERM", () => void shutdown("SIGTERM"));
-  process.on("SIGINT", () => void shutdown("SIGINT"));
+  process.on("SIGTERM", () => void shutdown("Received SIGTERM"));
+  process.on("SIGINT", () => void shutdown("Received SIGINT"));
+
+  try {
+    console.log("[quill-engine] Starting LanguageTool rules service...");
+    await rules.start();
+    console.log("[quill-engine] LanguageTool ready.");
+
+    const addr = await server.listen(SERVER_CONFIG.port, SERVER_CONFIG.host);
+    console.log(
+      `[quill-engine] Listening on http://${addr.host}:${addr.port}`,
+    );
+
+    void warmProxyHealth();
+  } catch (err) {
+    if (shuttingDown) return;
+    console.error("[quill-engine] Fatal startup error:", err);
+    await shutdown("Startup failed", 1);
+  }
 }
 
 main().catch((err) => {

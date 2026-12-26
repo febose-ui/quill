@@ -477,9 +477,9 @@ export class RulesChecker {
 
     const deadline = Date.now() + 25_000;
     while (Date.now() < deadline) {
-      if (proc.exitCode !== null) {
+      if (proc.exitCode !== null || proc.signalCode !== null) {
         throw new Error(
-          `LanguageTool exited prematurely (${proc.exitCode}): ${this.ltStderrTail}`,
+          `LanguageTool exited prematurely (${proc.exitCode ?? proc.signalCode}): ${this.ltStderrTail}`,
         );
       }
       if (await this.isHealthy()) {
