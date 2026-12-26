@@ -435,3 +435,12 @@ The remaining owner-only items are `/rewrite` fast-fallback wording sign-off,
 macOS Accessibility permission, logged-in site checks, and signing/notarization.
 Run-on/fragment held-out recall remains 55.6%; this work does not establish a
 held-out improvement in that category.
+
+**Connection and cancellation fixes (2026-12-26).** Three faults in `server.ts`,
+each with a test that failed before: (1) after a body over 2 MB was refused, a
+later request reusing that keep-alive connection hung without a reply; the rest
+of the body is now read and thrown away. (2) A check superseded by a newer one
+for the same `documentId` was left unanswered if its rules had already finished;
+its connection is now closed, as it already was in the other case. (3) Finished
+document ids were never forgotten (the listener waited for an event named
+"aborted"; the real name is "abort").

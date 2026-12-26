@@ -99,11 +99,12 @@ async function readJsonBody(
   for await (const chunk of req) {
     const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
     total += buf.length;
-    if (total > maxBytes) {
-      throw new BadRequestError("Request body too large");
-    }
-    chunks.push(buf);
+    // Keep reading, without storing: stopping here would leave the rest of the
+    // body on the keep-alive connection and hang the next request that uses it.
+    if (total > maxBytes) chunks.length = 0;
+    else chunks.push(buf);
   }
+  if (total > maxBytes) throw new BadRequestError("Request body too large");
 
   const raw = Buffer.concat(chunks).toString("utf8").trim();
   if (!raw) {
@@ -313,28 +314,17 @@ export class QuillEngineServer {
     res: http.ServerResponse,
   ): AbortController {
     const controller = new AbortController();
-    const onClose = () => {
-      if (!res.writableEnded) controller.abort();
-    };
-    res.on("close", onClose);
-    controller.signal.addEventListener("aborted", () => res.off("close", onClose), {
-      once: true,
-    });
-
     if (documentId) {
-      const previous = this.latestByDoc.get(documentId);
-      if (previous) previous.abort();
+      this.latestByDoc.get(documentId)?.abort();
       this.latestByDoc.set(documentId, controller);
-      controller.signal.addEventListener(
-        "aborted",
-        () => {
-          if (this.latestByDoc.get(documentId) === controller) {
-            this.latestByDoc.delete(documentId);
-          }
-        },
-        { once: true },
-      );
     }
+    // "close" follows every response, whether it was finished or cut off.
+    res.once("close", () => {
+      if (!res.writableEnded) controller.abort();
+      if (documentId && this.latestByDoc.get(documentId) === controller) {
+        this.latestByDoc.delete(documentId);
+      }
+    });
     return controller;
   }
 
@@ -400,7 +390,7 @@ export class QuillEngineServer {
               signal: controller.signal,
             })
           ).filter((s) => !this.deps.stats.isMuted(s));
-          if (controller.signal.aborted) return;
+          controller.signal.throwIfAborted();
           const resp: CheckFastResponse = {
             suggestions,
             aiWriting: detectAiWriting(body.text),
@@ -454,7 +444,7 @@ export class QuillEngineServer {
             })),
           ]);
 
-          if (controller.signal.aborted) return;
+          controller.signal.throwIfAborted();
 
           const suggestions = mergeAndRankSuggestions(
             rulesSuggestions,

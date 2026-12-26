@@ -1,3 +1,4 @@
+import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { RulesChecker } from "../src/rules/languagetool.js";
@@ -106,6 +107,9 @@ describe("check cancellation and additive documentId", () => {
           visibleRange: params.visibleRange,
         };
         seen.push(entry);
+        if (params.text === "slow-ignores-abort") {
+          await new Promise<void>((resolve) => releases.push(resolve));
+        }
         if (params.text === "slow") {
           await new Promise<void>((resolve, reject) => {
             const release = () => resolve();
@@ -187,6 +191,42 @@ describe("check cancellation and additive documentId", () => {
 
     releases.forEach((r) => r());
     await first;
+  });
+
+  it("closes a superseded check even when its rules finish normally", async () => {
+    const first = post({ text: "slow-ignores-abort", documentId: "doc-late" }).then(
+      () => "answered",
+      () => "closed",
+    );
+    await waitFor(() => seen.length === 1);
+    await (await post({ text: "fast", documentId: "doc-late" })).json();
+    releases.forEach((r) => r());
+    const timeout = new Promise((r) => setTimeout(() => r("hung"), 2000));
+    expect(await Promise.race([first, timeout])).toBe("closed");
+  });
+
+  it("forgets a document once its check has finished", async () => {
+    const { latestByDoc } = server as unknown as { latestByDoc: Map<string, unknown> };
+    await (await post({ text: "hello", documentId: "doc-done" })).json();
+    await waitFor(() => !latestByDoc.has("doc-done"));
+  });
+
+  it("keeps the connection usable after an oversized body", async () => {
+    const agent = new http.Agent({ keepAlive: true, maxSockets: 1 });
+    const send = (body: string) =>
+      new Promise<number | undefined>((resolve, reject) => {
+        const req = http.request(url, { method: "POST", agent, timeout: 2000 }, (res) => {
+          res.resume().on("end", () => resolve(res.statusCode));
+        });
+        req.on("timeout", () => req.destroy(new Error("hung"))).on("error", reject);
+        req.end(body);
+      });
+    try {
+      expect(await send(JSON.stringify({ text: "a b ".repeat(750_000) }))).toBe(400);
+      for (let i = 0; i < 3; i++) expect(await send('{"text":"hello"}')).toBe(200);
+    } finally {
+      agent.destroy();
+    }
   });
 
   it("rejects an invalid documentId without touching the rules checker", async () => {
